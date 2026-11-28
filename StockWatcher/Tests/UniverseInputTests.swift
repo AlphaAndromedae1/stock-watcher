@@ -121,6 +121,21 @@ final class UniverseInputTests: XCTestCase {
         XCTAssertNil(input.accruals)
     }
 
+    // MARK: Shared chart snapshot
+
+    /// The one-year chart is cached as JSON for an hour, so it has to survive a round trip.
+    func testChartSnapshotRoundTripsThroughTheCache() throws {
+        let quote = Quote(symbol: "A.TO", shortName: "Alpha", currency: "CAD", price: 20,
+                          previousClose: 19.5, exchange: "TOR", asOf: Date(timeIntervalSince1970: 1_000))
+        let candles = [Candle(date: Date(timeIntervalSince1970: 500), open: 19, high: 21,
+                              low: 18.5, close: 20, volume: 1_000)]
+        let snapshot = UniverseChart.Snapshot(candles: candles, quote: quote)
+
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(UniverseChart.Snapshot.self, from: data)
+        XCTAssertEqual(decoded, snapshot)
+    }
+
     func testMissingStatementsGiveAnUnavailableFactorInput() {
         let input = FactorUniverseRunner.makeInputs(
             symbol: "E.TO", name: "E", latest: nil, prior: nil,

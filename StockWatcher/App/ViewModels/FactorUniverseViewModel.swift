@@ -15,7 +15,8 @@ final class FactorUniverseViewModel: ObservableObject {
         }
     }
 
-    func run() async {
+    /// `refresh` ignores cached prices, as "Run again" does.
+    func run(refresh: Bool = false) async {
         guard !isRunning else { return }
         isRunning = true
         progress = 0
@@ -25,7 +26,7 @@ final class FactorUniverseViewModel: ObservableObject {
             Task { @MainActor in
                 self?.progress = fraction
             }
-        })
+        }, refresh: refresh)
         ranking = result
     }
 }

@@ -80,7 +80,7 @@ struct MagicFormulaCard: View {
             }
             footer(ranking)
             Button {
-                Task { await model.run() }
+                Task { await model.run(refresh: true) }
             } label: {
                 Label("Run again", systemImage: "arrow.clockwise")
             }

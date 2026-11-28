@@ -17,7 +17,8 @@ public enum MagicFormulaRunner {
     }
 
     /// Ranks the universe and caches the result. `progress` reports 0...1 as batches finish.
-    public static func run(progress: @Sendable (Double) -> Void) async -> MagicRanking {
+    /// `refresh` ignores cached prices, as "Run again" does. Otherwise recent chart data is reused.
+    public static func run(progress: @Sendable (Double) -> Void, refresh: Bool = false) async -> MagicRanking {
         let universe = MagicFormula.universe
         let batchSize = 4
         // One exchange rate for the whole run (CAD per USD), used to convert U.S.-dollar statements.
@@ -30,7 +31,7 @@ public enum MagicFormulaRunner {
             let batch = Array(universe[start..<end])
             let results = await withTaskGroup(of: MagicInputs.self) { group -> [MagicInputs] in
                 for entry in batch {
-                    group.addTask { await loadInputs(entry, usdToCad: usdToCad) }
+                    group.addTask { await loadInputs(entry, usdToCad: usdToCad, refresh: refresh) }
                 }
                 var out: [MagicInputs] = []
                 for await item in group {
@@ -54,10 +55,10 @@ public enum MagicFormulaRunner {
     }
 
     /// Fetches one name's statements and price, then builds its inputs.
-    static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?) async -> MagicInputs {
+    static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?, refresh: Bool) async -> MagicInputs {
         let symbol = entry.symbol
         let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
-        let quote = try? await YahooService.shared.fetchQuote(symbol: symbol)
+        let quote = await UniverseChart.load(symbol: symbol, refresh: refresh)?.quote
         let latest = series.flatMap { AnnualYears.build($0, maxYears: 1).first?.values }
         let statementCurrency = series?.values.compactMap { $0.first?.currency }.first
         return makeInputs(symbol: symbol, name: entry.name, latest: latest,

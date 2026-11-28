@@ -17,7 +17,8 @@ public enum FactorUniverseRunner {
     }
 
     /// Ranks the universe and caches the result. `progress` reports 0...1 as batches finish.
-    public static func run(progress: @Sendable (Double) -> Void) async -> FactorRanking {
+    /// `refresh` ignores cached prices, as "Run again" does. Otherwise recent chart data is reused.
+    public static func run(progress: @Sendable (Double) -> Void, refresh: Bool = false) async -> FactorRanking {
         let universe = MagicFormula.universe
         let batchSize = 4
         // One exchange rate for the whole run (CAD per USD), used to convert U.S.-dollar statements.
@@ -30,7 +31,7 @@ public enum FactorUniverseRunner {
             let batch = Array(universe[start..<end])
             let results = await withTaskGroup(of: FactorInputs.self) { group -> [FactorInputs] in
                 for entry in batch {
-                    group.addTask { await loadInputs(entry, usdToCad: usdToCad) }
+                    group.addTask { await loadInputs(entry, usdToCad: usdToCad, refresh: refresh) }
                 }
                 var out: [FactorInputs] = []
                 for await item in group {
@@ -54,14 +55,14 @@ public enum FactorUniverseRunner {
     }
 
     /// Fetches one name's statements and a year of prices, then builds its inputs.
-    static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?) async -> FactorInputs {
+    static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?, refresh: Bool) async -> FactorInputs {
         let symbol = entry.symbol
         let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
-        // One chart request gives a year of daily closes and the quote, so the price and the
-        // return history come from the same response.
-        let chart = try? await YahooService.shared.fetchCandles(symbol: symbol, range: .oneYear)
-        let candles = chart?.candles ?? []
-        let quote = chart.map { YahooService.quote(from: $0.meta, fallbackSymbol: symbol) }
+        // A year of daily closes and the quote, from the same response. The Magic Formula run shares
+        // this chart when it's fresh, so running both rankings together makes one request per name.
+        let snapshot = await UniverseChart.load(symbol: symbol, refresh: refresh)
+        let candles = snapshot?.candles ?? []
+        let quote = snapshot?.quote
         let years = series.map { AnnualYears.build($0, maxYears: 2) } ?? []
         return makeInputs(
             symbol: symbol,
