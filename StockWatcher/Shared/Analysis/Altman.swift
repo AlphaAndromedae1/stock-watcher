@@ -57,7 +57,7 @@ public enum Altman {
     public static let distortionThreshold = 0.2
 
     /// Scores the latest fiscal year (`years` newest first). Returns nil when pre-tax
-    /// income or interest expense is missing for that year, since EBIT can't be built.
+    /// income is missing for that year, or EBIT can't be built even from the shared EBIT rule.
     public static func zScore(_ years: [AnnualYear]) -> AltmanScore? {
         guard let t = years.first else { return nil }
         guard let ca = t.values["annualCurrentAssets"],
@@ -66,12 +66,17 @@ public enum Altman {
               let re = t.values["annualRetainedEarnings"],
               let equity = t.values["annualStockholdersEquity"],
               let liabilities = t.values["annualTotalLiabilitiesNetMinorityInterest"], liabilities > 0,
-              let pretax = t.values["annualPretaxIncome"],
-              let interest = t.values["annualInterestExpense"] else {
+              // Shared with the Magic Formula, so both screens agree on EBIT for every name.
+              let ebitEstimate = EBIT.estimate(
+                  pretax: t.values["annualPretaxIncome"],
+                  interestExpense: t.values["annualInterestExpense"],
+                  interestExpenseNonOperating: t.values["annualInterestExpenseNonOperating"],
+                  netNonOperatingInterest: t.values["annualNetNonOperatingInterestIncomeExpense"])
+        else {
             return nil
         }
 
-        let ebit = pretax + interest
+        let ebit = ebitEstimate.ebit
         let x1 = (ca - cl) / ta
         let x2 = re / ta
         let x3 = ebit / ta

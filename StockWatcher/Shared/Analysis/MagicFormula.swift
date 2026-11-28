@@ -24,12 +24,14 @@ public struct MagicInputs: Equatable, Sendable {
     public let quoteCurrency: String?
     /// Other income or expense for the latest year, used to spot inflated EBIT.
     public let otherIncome: Double?
+    /// True when EBIT is estimated from net interest income, because interest expense wasn't reported.
+    public let ebitEstimated: Bool
 
     public init(symbol: String, name: String, statementsAvailable: Bool, price: Double?,
                 dilutedShares: Double?, ebit: Double?, totalDebt: Double?, cash: Double?,
                 currentAssets: Double?, currentLiabilities: Double?, currentDebt: Double?,
                 netPPE: Double?, statementCurrency: String? = nil, quoteCurrency: String? = nil,
-                otherIncome: Double? = nil) {
+                otherIncome: Double? = nil, ebitEstimated: Bool = false) {
         self.symbol = symbol
         self.name = name
         self.statementsAvailable = statementsAvailable
@@ -45,6 +47,7 @@ public struct MagicInputs: Equatable, Sendable {
         self.statementCurrency = statementCurrency
         self.quoteCurrency = quoteCurrency
         self.otherIncome = otherIncome
+        self.ebitEstimated = ebitEstimated
     }
 }
 
@@ -60,10 +63,14 @@ public struct MagicRow: Codable, Equatable, Sendable, Identifiable {
     public let yieldRank: Int
     public let capitalRank: Int
     public let rank: Int
+    /// True when EBIT was estimated because interest expense wasn't reported. Optional, so older cached
+    /// rankings still decode.
+    public let ebitEstimated: Bool?
     public var id: String { symbol }
 
     public init(symbol: String, name: String, marketCap: Double, earningsYield: Double,
-                returnOnCapital: Double, yieldRank: Int, capitalRank: Int, rank: Int) {
+                returnOnCapital: Double, yieldRank: Int, capitalRank: Int, rank: Int,
+                ebitEstimated: Bool? = nil) {
         self.symbol = symbol
         self.name = name
         self.marketCap = marketCap
@@ -72,6 +79,7 @@ public struct MagicRow: Codable, Equatable, Sendable, Identifiable {
         self.yieldRank = yieldRank
         self.capitalRank = capitalRank
         self.rank = rank
+        self.ebitEstimated = ebitEstimated
     }
 }
 
@@ -244,7 +252,7 @@ public enum MagicFormula {
             rows.append(MagicRow(symbol: s.input.symbol, name: s.input.name, marketCap: s.marketCap,
                                  earningsYield: s.earningsYield, returnOnCapital: s.returnOnCapital,
                                  yieldRank: yieldRank[index], capitalRank: capitalRank[index],
-                                 rank: position + 1))
+                                 rank: position + 1, ebitEstimated: s.input.ebitEstimated ? true : nil))
         }
         return MagicRanking(savedAt: savedAt, universeSize: inputs.count, rows: rows, excluded: excluded)
     }

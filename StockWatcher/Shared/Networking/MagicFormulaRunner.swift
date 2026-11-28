@@ -85,10 +85,11 @@ public enum MagicFormulaRunner {
             latest[key].map { $0 * factor }
         }
 
-        var ebit: Double? = nil
-        if let pretax = scaled("annualPretaxIncome"), let interest = scaled("annualInterestExpense") {
-            ebit = pretax + interest
-        }
+        let estimate = EBIT.estimate(
+            pretax: scaled("annualPretaxIncome"),
+            interestExpense: scaled("annualInterestExpense"),
+            interestExpenseNonOperating: scaled("annualInterestExpenseNonOperating"),
+            netNonOperatingInterest: scaled("annualNetNonOperatingInterestIncomeExpense"))
 
         return MagicInputs(
             symbol: symbol,
@@ -96,7 +97,7 @@ public enum MagicFormulaRunner {
             statementsAvailable: true,
             price: price,
             dilutedShares: latest["annualDilutedAverageShares"],
-            ebit: ebit,
+            ebit: estimate?.ebit,
             totalDebt: scaled("annualTotalDebt"),
             cash: scaled("annualCashCashEquivalentsAndShortTermInvestments"),
             currentAssets: scaled("annualCurrentAssets"),
@@ -106,7 +107,8 @@ public enum MagicFormulaRunner {
             // If conversion wasn't possible, the currencies stay different and the ranker excludes the name.
             statementCurrency: conversion.converted ? quoteCurrency : statementCurrency,
             quoteCurrency: quoteCurrency,
-            otherIncome: scaled("annualOtherIncomeExpense")
+            otherIncome: scaled("annualOtherIncomeExpense"),
+            ebitEstimated: estimate?.estimated ?? false
         )
     }
 }

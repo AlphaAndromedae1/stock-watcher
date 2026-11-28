@@ -102,6 +102,10 @@ struct MagicFormulaCard: View {
                     Text("Gold miner: earnings reflect 2025 gold prices, a cycle high")
                         .font(.caption2).foregroundStyle(Pantone.marigold)
                 }
+                if row.ebitEstimated == true {
+                    Text("Interest expense not reported; EBIT estimated as pretax income less net interest income.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
