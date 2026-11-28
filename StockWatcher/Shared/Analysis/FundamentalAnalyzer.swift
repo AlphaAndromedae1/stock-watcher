@@ -13,19 +13,48 @@ public enum FundamentalAnalyzer {
         public let title: String
         public let verdict: Verdict
         public let detail: String
+        /// Whether the check counts toward the fundamental health score. Dividend yield,
+        /// short interest, insider trades and beta are shown for context but not scored.
+        public let scored: Bool
         public var id: String { title }
+
+        public init(title: String, verdict: Verdict, detail: String, scored: Bool = true) {
+            self.title = title
+            self.verdict = verdict
+            self.detail = detail
+            self.scored = scored
+        }
     }
 
-    public static func evaluate(_ f: Fundamentals) -> [Check] {
+    /// The fewest scored checks a company needs before a health score is shown. Fewer than this
+    /// and one good or bad reading would decide the score.
+    public static let minimumScoredChecks = 3
+
+    /// Peers' P/E within this premium of the sector median counts as fair; beyond it, weak.
+    private static let fairPremium = 0.25
+
+    /// - Parameter peerMedianPE: The median trailing P/E of same-sector peers. When it's available, the
+    ///   P/E check compares the stock with its sector. Otherwise it falls back to fixed bands.
+    public static func evaluate(_ f: Fundamentals, peerMedianPE: Double? = nil) -> [Check] {
         guard !f.isEmpty else { return [] }
         var checks: [Check] = []
 
-        // Valuation — trailing P/E
+        // Valuation — trailing P/E, against sector peers when there are enough of them.
         if let pe = f.trailingPE {
-            let v: Verdict = pe <= 0 ? .weak : (pe < 20 ? .good : (pe < 35 ? .fair : .weak))
-            let note = pe <= 0 ? "No positive trailing earnings." :
-                "Each $1 of annual earnings costs about $\(String(format: "%.0f", pe)). Compare with sector peers."
-            checks.append(Check(title: "Valuation (P/E)", verdict: v, detail: note))
+            if pe <= 0 {
+                checks.append(Check(title: "Valuation (P/E)", verdict: .weak,
+                                    detail: "No positive trailing earnings."))
+            } else if let median = peerMedianPE, median > 0 {
+                let premium = pe / median - 1
+                let v: Verdict = premium <= 0 ? .good : (premium <= fairPremium ? .fair : .weak)
+                let direction = premium >= 0 ? "above" : "below"
+                checks.append(Check(title: "Valuation (P/E)", verdict: v,
+                                    detail: "P/E \(String(format: "%.1f", pe)) is \(Fmt.percentFromFraction(abs(premium), decimals: 0)) \(direction) the sector median of \(String(format: "%.1f", median))."))
+            } else {
+                let v: Verdict = pe < 20 ? .good : (pe < 35 ? .fair : .weak)
+                checks.append(Check(title: "Valuation (P/E)", verdict: v,
+                                    detail: "Each $1 of annual earnings costs about $\(String(format: "%.0f", pe)). Not enough sector peers to compare, so this uses fixed bands."))
+            }
         }
 
         // Growth bias — PEG
@@ -70,48 +99,50 @@ public enum FundamentalAnalyzer {
                                 detail: "Sales \(g < 0 ? "shrank" : "grew") \(Fmt.percentFromFraction(abs(g))) year over year."))
         }
 
-        // Income — dividend yield (informational, not good/bad on its own)
+        // Income — dividend yield. A dividend isn't better quality on its own, so it isn't scored.
         if let dy = f.dividendYield, dy > 0 {
             checks.append(Check(title: "Dividend yield",
                                 verdict: .good,
-                                detail: "Pays \(Fmt.percentFromFraction(dy)) annually. Check the payout ratio is sustainable."))
+                                detail: "Pays \(Fmt.percentFromFraction(dy)) annually. Check the payout ratio is sustainable.",
+                                scored: false))
         }
 
-        // Short interest — crowd betting against the stock (higher = riskier)
+        // Short interest — crowd betting against the stock (higher = riskier). Sentiment, so not scored.
         if let sp = f.shortPercentOfFloat {
             let v: Verdict = sp < 0.03 ? .good : (sp < 0.08 ? .fair : .weak)
             var note = "\(Fmt.percentFromFraction(sp)) of float sold short."
             if let sr = f.shortRatio { note += " ~\(Fmt.number(sr, decimals: 1)) days to cover." }
             if sp >= 0.08 { note += " Heavily shorted — risk, but also squeeze fuel." }
-            checks.append(Check(title: "Short interest", verdict: v, detail: note))
+            checks.append(Check(title: "Short interest", verdict: v, detail: note, scored: false))
         }
 
-        // Insider activity — insiders buying their own stock is a trusted signal
+        // Insider activity — sentiment, so not scored. Insider selling has many benign reasons.
         if let net = f.insiderNetShares, net != 0 {
             let buying = net > 0
             let v: Verdict = buying ? .good : .weak
             let note = buying
                 ? "Insiders were net buyers recently — often a confidence signal."
                 : "Insiders were net sellers recently (note: selling has many benign reasons)."
-            checks.append(Check(title: "Insider activity", verdict: v, detail: note))
+            checks.append(Check(title: "Insider activity", verdict: v, detail: note, scored: false))
         }
 
-        // Volatility — beta
+        // Volatility — beta. Low beta is a risk trait, not a quality one, and the factor section covers volatility.
         if let beta = f.beta {
             let v: Verdict = beta < 1.2 ? .good : (beta < 1.6 ? .fair : .weak)
             checks.append(Check(title: "Volatility (beta)",
                                 verdict: v,
-                                detail: "Moves about \(String(format: "%.2f", beta))× the market. Above 1 is more volatile than the index."))
+                                detail: "Moves about \(String(format: "%.2f", beta))× the market. Above 1 is more volatile than the index.",
+                                scored: false))
         }
 
         return checks
     }
 
-    /// A compact 0–100 "fundamental health" score derived from the checks, for
-    /// a quick glance. Returns nil when there's nothing to score.
-    public static func healthScore(_ f: Fundamentals) -> Int? {
-        let checks = evaluate(f).filter { $0.verdict != .unknown }
-        guard !checks.isEmpty else { return nil }
+    /// A compact 0–100 "fundamental health" score from the scored checks, for a quick glance.
+    /// Returns nil unless at least `minimumScoredChecks` scored checks are available.
+    public static func healthScore(_ f: Fundamentals, peerMedianPE: Double? = nil) -> Int? {
+        let checks = evaluate(f, peerMedianPE: peerMedianPE).filter { $0.scored && $0.verdict != .unknown }
+        guard checks.count >= minimumScoredChecks else { return nil }
         let points = checks.reduce(0.0) { acc, c in
             switch c.verdict {
             case .good: return acc + 1.0

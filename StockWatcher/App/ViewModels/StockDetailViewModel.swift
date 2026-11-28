@@ -146,8 +146,6 @@ final class StockDetailViewModel: ObservableObject {
 
         let f = await fundamentalsTask
         fundamentals = f
-        fundamentalChecks = FundamentalAnalyzer.evaluate(f)
-        healthScore = FundamentalAnalyzer.healthScore(f)
         profile = await profileTask
         earnings = await earningsTask
 
@@ -182,6 +180,11 @@ final class StockDetailViewModel: ObservableObject {
             sectorName: peerInfo?.sector,
             peerPEs: peerPEs,
             account: SettingsStore.shared.taxAccount)
+
+        // The fundamentals checks compare the P/E with the sector median, so they wait for the peer lookup.
+        let peerMedianPE = quant?.sector?.peerMedianPE
+        fundamentalChecks = FundamentalAnalyzer.evaluate(f, peerMedianPE: peerMedianPE)
+        healthScore = FundamentalAnalyzer.healthScore(f, peerMedianPE: peerMedianPE)
 
         // Balance-sheet scores (informational). Piotroski and Altman apply only to a
         // confirmed operating company outside financials.
@@ -222,7 +225,8 @@ final class StockDetailViewModel: ObservableObject {
 
         // Custom Stock Watcher Score blends everything we have (user-tunable weights).
         composite = CompositeEvaluator.evaluate(technical: rating, fundamentals: f, quote: quote,
-                                                weights: SettingsStore.shared.weights)
+                                                weights: SettingsStore.shared.weights,
+                                                peerMedianPE: peerMedianPE)
 
         // Record the score over time so we can show its trend.
         if let c = composite {

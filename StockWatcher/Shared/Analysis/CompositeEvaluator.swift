@@ -2,8 +2,8 @@ import Foundation
 
 /// A custom, transparent "Stock Watcher Score" that blends the signals this app
 /// already computes into one 0–100 reading. It is a weighted blend of:
-///   • Technicals      (trend/momentum rating)        — 40%
-///   • Fundamentals    (valuation/profitability/debt)  — 40%
+///   • Technicals      (trend/momentum rating)        — 20%
+///   • Fundamentals    (valuation/profitability/debt)  — 60%
 ///   • Analyst view    (consensus recommendation)      — 15%
 ///   • Analyst target  (implied upside to mean target) —  5%
 ///
@@ -27,8 +27,15 @@ public enum CompositeEvaluator {
             self.target = target
         }
 
-        public static let `default` = Weights(technical: 0.40, fundamental: 0.40,
+        /// Fundamentals lead, and technicals are a smaller timing input. The Learn tab describes technicals
+        /// as a tiebreaker, not the main signal, so the blend matches that guidance.
+        public static let `default` = Weights(technical: 0.20, fundamental: 0.60,
                                                analyst: 0.15, target: 0.05)
+
+        /// The split used before the rebalance. Settings treats a saved set that matches it exactly as untouched,
+        /// so people who never changed the sliders get the current default.
+        public static let previousDefault = Weights(technical: 0.40, fundamental: 0.40,
+                                                    analyst: 0.15, target: 0.05)
     }
 
     public enum Band: Int, Sendable, CaseIterable {
@@ -62,7 +69,8 @@ public enum CompositeEvaluator {
     public static func evaluate(technical: TechnicalRating?,
                                 fundamentals: Fundamentals,
                                 quote: Quote?,
-                                weights: Weights = .default) -> Result? {
+                                weights: Weights = .default,
+                                peerMedianPE: Double? = nil) -> Result? {
         var comps: [Component] = []
 
         if let t = technical {
@@ -71,7 +79,7 @@ public enum CompositeEvaluator {
                                    detail: t.summary.label))
         }
 
-        if let h = FundamentalAnalyzer.healthScore(fundamentals) {
+        if let h = FundamentalAnalyzer.healthScore(fundamentals, peerMedianPE: peerMedianPE) {
             comps.append(Component(label: "Fundamentals", score: Double(h), weight: weights.fundamental,
                                    detail: "Health \(h)/100"))
         }

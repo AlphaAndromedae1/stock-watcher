@@ -1200,7 +1200,8 @@ struct StockDetailView: View {
                                 Image(systemName: check.verdict.systemImage)
                                     .foregroundStyle(check.verdict.color)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(check.title).font(.subheadline.weight(.medium))
+                                    Text(check.scored ? check.title : "\(check.title) (context only)")
+                                        .font(.subheadline.weight(.medium))
                                     Text(check.detail).font(.caption).foregroundStyle(.secondary)
                                 }
                             }

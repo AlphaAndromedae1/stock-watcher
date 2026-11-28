@@ -75,11 +75,14 @@ public final class SettingsStore: @unchecked Sendable {
 
     public var weights: CompositeEvaluator.Weights {
         get {
-            CompositeEvaluator.Weights(
-                technical: doubleOr(Key.wTechnical, 0.40),
-                fundamental: doubleOr(Key.wFundamental, 0.40),
-                analyst: doubleOr(Key.wAnalyst, 0.15),
-                target: doubleOr(Key.wTarget, 0.05))
+            let fallback = CompositeEvaluator.Weights.default
+            let stored = CompositeEvaluator.Weights(
+                technical: doubleOr(Key.wTechnical, fallback.technical),
+                fundamental: doubleOr(Key.wFundamental, fallback.fundamental),
+                analyst: doubleOr(Key.wAnalyst, fallback.analyst),
+                target: doubleOr(Key.wTarget, fallback.target))
+            // Saved before the rebalance and never changed by the user: use the current default.
+            return stored == CompositeEvaluator.Weights.previousDefault ? fallback : stored
         }
         set {
             defaults.set(newValue.technical, forKey: Key.wTechnical)
