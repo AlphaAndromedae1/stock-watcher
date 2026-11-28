@@ -84,6 +84,13 @@ final class MagicFormulaTests: XCTestCase {
         XCTAssertEqual(ranking.excluded.last?.reason, "Statements in USD, price in CAD, not converted")
     }
 
+    func testGoldMinersAreIdentified() {
+        XCTAssertTrue(MagicFormula.isGoldMiner("K.TO"))
+        XCTAssertTrue(MagicFormula.isGoldMiner("ABX.TO"))
+        XCTAssertFalse(MagicFormula.isGoldMiner("RY.TO"))
+        XCTAssertFalse(MagicFormula.isGoldMiner("TECK-B.TO"))
+    }
+
     /// CGI would rank on these numbers, but it is excluded by a documented judgment.
     func testManualExclusionIsReportedWithItsReason() {
         let cgi = MagicInputs(symbol: "GIB-A.TO", name: "CGI", statementsAvailable: true, price: 10,

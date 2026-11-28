@@ -63,6 +63,10 @@ struct MagicFormulaCard: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("Top \(top.count), best first. The combined rank adds the earnings-yield rank and the return-on-capital rank.")
                 .font(.caption).foregroundStyle(.secondary)
+            if top.contains(where: { MagicFormula.isGoldMiner($0.symbol) }) {
+                Text("Gold miners rank high because 2025 gold prices lifted their earnings. Those earnings can fall as gold moves.")
+                    .font(.caption).foregroundStyle(Pantone.marigold)
+            }
             ForEach(Array(top.enumerated()), id: \.element.id) { index, row in
                 NavigationLink {
                     StockDetailView(symbol: row.symbol, name: row.name)
@@ -94,6 +98,10 @@ struct MagicFormulaCard: View {
                     .font(.headline)
                 Text(row.name)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if MagicFormula.isGoldMiner(row.symbol) {
+                    Text("Gold miner: earnings reflect 2025 gold prices, a cycle high")
+                        .font(.caption2).foregroundStyle(Pantone.marigold)
+                }
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {

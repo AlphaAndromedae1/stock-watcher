@@ -111,6 +111,14 @@ public enum MagicFormula {
         TSXCatalog.all.filter { $0.sector != "Financials" }
     }
 
+    /// Gold miners and royalty companies in the universe. Their earnings move with the gold price,
+    /// so their rank reflects gold prices as well as the business.
+    public static let goldSymbols: Set<String> = ["K.TO", "ABX.TO", "AEM.TO", "FNV.TO", "WPM.TO"]
+
+    public static func isGoldMiner(_ symbol: String) -> Bool {
+        goldSymbols.contains(symbol)
+    }
+
     /// Names excluded by a documented judgment rather than a rule the data can detect.
     /// CGI holds funds for clients, which sit on both sides of its balance sheet. The
     /// working-capital calculation can't separate them, so its return on capital isn't reliable.
