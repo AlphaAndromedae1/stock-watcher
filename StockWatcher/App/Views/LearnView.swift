@@ -173,7 +173,7 @@ enum LearnContent {
             "**Profitability (gross profit ÷ assets):** how much gross profit each dollar of assets earns. Higher profitability has tended to go with better returns.",
             "**Accruals:** profit that isn't yet backed by cash. High accruals have tended to reverse, so lower is better.",
             "**Momentum (≈12-1) and volatility:** stocks that rose over the past year have tended to keep rising for a while, and steadier stocks have tended to hold up better.",
-            "**Raw values for one stock aren't a verdict.** A ranking against the TSX comes once the universe's factors are computed. Informational only, and not part of the Stock Watcher Score."
+            "**Raw values for one stock aren't a verdict.** The Ideas tab's Factor ranking scores the TSX universe. Each factor is a percentile among the ranked names (100 is the best), and the score averages the factors a name has, with at least three of five needed. Informational only, and not part of the Stock Watcher Score."
         ]),
         Topic(title: "Cash yields: free cash flow and shareholder yield", icon: "banknote", points: [
             "**Free cash flow yield = free cash flow ÷ market value.** It's the cash the business generates each year, relative to what the market charges for the whole company.",

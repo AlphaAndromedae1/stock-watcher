@@ -800,7 +800,7 @@ struct StockDetailView: View {
                           value: Fmt.percentFromFraction(q.volatility, decimals: 1),
                           detail: "Typical yearly swing. Lower is steadier.")
             }
-            Text("These are raw values for this one stock. Ranking against the TSX universe comes later. Informational only, and not part of the Stock Watcher Score.")
+            Text("These are raw values for this one stock. The Factor ranking on the Ideas tab scores them against the TSX universe. Informational only, and not part of the Stock Watcher Score.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
