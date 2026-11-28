@@ -81,11 +81,11 @@ enum LearnContent {
         title: "Day trading & the CRA", icon: "exclamationmark.triangle.fill", points: [
         "**There's no fixed \u{201C}day-trader\u{201D} line in Canada.** The U.S. \u{201C}4 trades in 5 days\u{201D} rule is a brokerage margin rule, not a tax test, and Canada has no trade-count test for tax either. The CRA decides *case by case* whether your profits are **capital gains** (only half taxable) or **business income** (fully taxable).",
         "**If your activity looks like a *business* of trading, 100% of the gains are taxed** as ordinary income at your marginal rate — not the one-half (50%) capital-gains inclusion (verify the current rate with the CRA). The flip side: genuine trading losses can then offset other income.",
-        "**Factors the CRA weighs** — no single one decides; it's the overall picture: high **frequency** of trades, **short holding periods** (days/weeks), lots of **time spent** trading, sophisticated market **knowledge**, use of **margin / borrowed money**, **speculative** holdings (options, penny stocks, non-dividend names), and an intent to **flip for a quick profit** rather than hold or earn income.",
-        "**TFSA warning:** a TFSA is **not automatically tax-free.** If the CRA finds you're *carrying on a business* of trading inside it, the profits become **taxable.** The Tax Court (2023 TCC 17) and the Federal Court of Appeal (2024 FCA 108) upheld this in *Ahamed*. Frequent, speculative trading is the classic trigger. (RRSPs/RRIFs have a specific exemption for business income from *qualified investments*; the courts found no equivalent for TFSAs.)",
+        "**Factors the CRA weighs** (IT-479R ¶11–13). No single one decides: high **frequency** of trades, **short holding periods**, lots of **time spent** on markets, **knowledge** of markets, use of **margin / borrowed money**, a **speculative** choice of shares (options, penny stocks, non-dividend names), and trading as part of your **ordinary business.** An intention to sell at a gain isn't enough on its own.",
+        "**TFSA and FHSA warning:** neither is **automatically tax-free.** If the CRA finds you're *carrying on a business* of trading inside one, the profits become **taxable.** The Tax Court (2023 TCC 17) and the Federal Court of Appeal (2024 FCA 108) upheld this for a TFSA in *Ahamed*, and CRA's folio S3-F10-C1 (¶1.86) says the same for TFSAs and FHSAs. Frequent, speculative trading is the classic trigger. RRSPs and RRIFs are treated differently (see below).",
         "**Superficial-loss rule:** sell at a loss and buy the same (or an identical) security back within **30 days** — before or after — and the loss is **denied.** It's added to the cost of the new shares instead of being claimed now.",
         "**Keep records.** Track every trade's proceeds, adjusted cost base (ACB) and fees in **Canadian dollars** — the CRA expects you to report them, and \u{201C}I lost track\u{201D} isn't accepted.",
-        "**Bottom line:** there's no magic number of trades — it's judgment on the factors above. If you trade actively (*especially inside a TFSA*), read the CRA's interpretation bulletin **IT-479R \u{201C}Transactions in Securities\u{201D}** (labelled archived on canada.ca, so check the current CRA guidance too) and talk to a CPA. This is general information, **not tax advice.**"
+        "**Bottom line:** there's no magic number of trades — it's judgment on the factors above. If you trade actively (*especially inside a TFSA*), read CRA's folio **S3-F10-C1** and the bulletin **IT-479R \u{201C}Transactions in Securities\u{201D}** (labelled archived on canada.ca, though CRA's folio still cites it) and talk to a CPA. This is general information, **not tax advice.**"
     ])
 
     /// When day-trading profits are taxed in Canada, and under which treatment.
@@ -93,18 +93,19 @@ enum LearnContent {
         title: "When day-trading profits are taxed", icon: "calendar.badge.clock", points: [
         "**Generally, you're taxed in the year you sell.** Open positions aren't taxed. The year a trade closes is the year its gain or loss counts, under either treatment.",
         "**Investor treatment (capital gains):** only **half** of net gains are taxable, and losses offset only capital gains.",
-        "**Trader treatment (business income):** the whole net profit is taxable at your marginal rate. Losses can offset other income, and self-employed CPP contributions **may** apply.",
+        "**Trader treatment (business income):** the whole net profit is taxable at your marginal rate, and losses can offset other income. Self-employed CPP contributions **may** apply: CRA puts the 2026 rate at 11.9% of net business income.",
         "**Which one applies is a judgment on the pattern** (see the card above). Short holds and frequent trading push toward business income; holds of months push toward capital gains.",
-        "**Inside a TFSA,** business-type trading is taxable too, so the tax-free shelter doesn't cover it.",
-        "**Inside an RRSP or RRIF,** business income from qualified investments is generally exempt while it stays in the plan. Withdrawals are taxed as income anyway.",
+        "**Inside a TFSA or FHSA,** business-type trading is taxable too, so the tax-free shelter doesn't cover it.",
+        "**Inside an RRSP or RRIF,** CRA says day trading *qualified investments* isn't taxable business income while it stays in the plan (folio S3-F10-C1, ¶1.89). Withdrawals are taxed as income anyway.",
         "**Not tax advice.** Classification depends on your facts. Confirm with the CRA's current guidance and a CPA before you file."
     ])
 
-    /// General Canadian tax facts for stock investors. Figures verified for the
-    /// 2026 tax year; always point users to the CRA for the current rules.
+    /// General Canadian tax facts for stock investors. The 2026 brackets come from CRA's rate page
+    /// and the 50% inclusion rate from CRA's 2025 guide. Always point users to the CRA for current rules.
     static let caTaxes = Topic(
         title: "Taxes & investing (Canada)", icon: "building.columns.fill", points: [
-        "**Capital gains:** you're taxed only when you **sell**, not while you hold. For **2026, one-half (50%)** of a gain is taxable at your marginal rate — the proposed rise to 66.7% was cancelled. (Always confirm the current rate with the CRA.)",
+        "**Capital gains:** you're taxed only when you **sell**, not while you hold. CRA's 2025 guide sets the inclusion rate at **one-half (50%)**, so half of a gain is taxable at your marginal rate. The proposed rise to 66.7% was dropped in 2025 (secondary sources; confirm the 2026 rate with CRA).",
+        "**2026 income-tax brackets (CRA):** federal 14% to $58,523, 20.5% to $117,045, 26% to $181,440, 29% to $258,482, and 33% above. Ontario adds 5.05% to $53,891, 9.15% to $107,785, 11.16% to $150,000, 12.16% to $220,000, and 13.16% above, plus the Ontario surtax.",
         "**Capital losses offset capital gains only** — not your salary or other income. Unused losses carry **back 3 years or forward indefinitely.**",
         "**Adjusted cost base (ACB):** your cost is the **average** across every purchase of the same security, in **Canadian dollars.** Broker T5008 slips often omit it, so tracking ACB is **your** responsibility.",
         "**Dividends depend on source:** **eligible Canadian** dividends get the **dividend tax credit** (a lower effective rate); **foreign** dividends (e.g. U.S.) are taxed as **ordinary income** with no credit and usually have **~15% withheld** at source.",
