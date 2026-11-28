@@ -690,7 +690,11 @@ struct StockDetailView: View {
                 Text("Other income is \(Fmt.percentFromFraction(share, decimals: 0)) of EBIT this year, so EBIT includes non-operating items. Read this score with caution.")
                     .font(.caption).foregroundStyle(lossColor)
             }
-            Text("Year-end \(z.latestYear). EBIT is pre-tax income plus interest expense. Informational only, and not part of the Stock Watcher Score.")
+            if z.ebitEstimated {
+                Text("A reported interest figure is missing, so EBIT is estimated from net interest income.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Year-end \(z.latestYear). EBIT is pre-tax income plus interest expense, less interest income. Informational only, and not part of the Stock Watcher Score.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }

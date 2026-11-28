@@ -8,16 +8,17 @@ final class UniverseInputTests: XCTestCase {
 
     // MARK: Magic Formula inputs
 
-    func testEbitIsPretaxIncomePlusInterest() {
+    /// EBIT is pre-tax income plus interest expense, less interest income. 100 + 20 − 5 = 115.
+    func testEbitIsPretaxPlusInterestLessInterestIncome() {
         let input = MagicFormulaRunner.makeInputs(
             symbol: "A.TO", name: "A",
-            latest: ["annualPretaxIncome": 100, "annualInterestExpense": 20],
+            latest: ["annualPretaxIncome": 100, "annualInterestExpense": 20, "annualInterestIncome": 5],
             statementCurrency: "CAD", price: 10, quoteCurrency: "CAD", usdToCad: nil)
-        XCTAssertEqual(input.ebit ?? .nan, 120, accuracy: 1e-9)
+        XCTAssertEqual(input.ebit ?? .nan, 115, accuracy: 1e-9)
     }
 
-    /// Without an interest figure, EBIT can't be formed, so the name is excluded downstream.
-    func testEbitIsUnavailableWithoutInterestExpense() {
+    /// With no interest figure of any kind, EBIT can't be formed, so the name is excluded downstream.
+    func testEbitIsUnavailableWithoutAnyInterestFigure() {
         let input = MagicFormulaRunner.makeInputs(
             symbol: "A.TO", name: "A", latest: ["annualPretaxIncome": 100],
             statementCurrency: "CAD", price: 10, quoteCurrency: "CAD", usdToCad: nil)
@@ -25,9 +26,10 @@ final class UniverseInputTests: XCTestCase {
     }
 
     /// A U.S.-dollar reporter with a Canadian price: amounts scale by the rate, the share count doesn't.
+    /// EBIT is (100 + 20 − 10) × 1.35 = 148.5.
     func testUSDStatementsScaleToCADExceptShares() {
         let latest: [String: Double] = [
-            "annualPretaxIncome": 100, "annualInterestExpense": 20,
+            "annualPretaxIncome": 100, "annualInterestExpense": 20, "annualInterestIncome": 10,
             "annualTotalDebt": 50, "annualCashCashEquivalentsAndShortTermInvestments": 10,
             "annualCurrentAssets": 40, "annualCurrentLiabilities": 20,
             "annualCurrentDebtAndCapitalLeaseObligation": 5, "annualNetPPE": 30,
@@ -37,8 +39,8 @@ final class UniverseInputTests: XCTestCase {
             symbol: "B.TO", name: "B", latest: latest,
             statementCurrency: "USD", price: 10, quoteCurrency: "CAD", usdToCad: 1.35)
 
-        XCTAssertEqual(input.ebit ?? .nan, 162, accuracy: 1e-9)            // 120 × 1.35
-        XCTAssertEqual(input.totalDebt ?? .nan, 67.5, accuracy: 1e-9)      // 50 × 1.35
+        XCTAssertEqual(input.ebit ?? .nan, 148.5, accuracy: 1e-9)         // 110 × 1.35
+        XCTAssertEqual(input.totalDebt ?? .nan, 67.5, accuracy: 1e-9)     // 50 × 1.35
         XCTAssertEqual(input.cash ?? .nan, 13.5, accuracy: 1e-9)
         XCTAssertEqual(input.currentAssets ?? .nan, 54, accuracy: 1e-9)
         XCTAssertEqual(input.currentLiabilities ?? .nan, 27, accuracy: 1e-9)
@@ -53,7 +55,7 @@ final class UniverseInputTests: XCTestCase {
     func testUnsupportedCurrencyPairKeepsTheStatementCurrency() {
         let input = MagicFormulaRunner.makeInputs(
             symbol: "C.TO", name: "C",
-            latest: ["annualPretaxIncome": 100, "annualInterestExpense": 20,
+            latest: ["annualPretaxIncome": 100, "annualInterestExpense": 20, "annualInterestIncome": 0,
                      "annualTotalDebt": 50, "annualDilutedAverageShares": 1000],
             statementCurrency: "EUR", price: 10, quoteCurrency: "CAD", usdToCad: 1.35)
 
@@ -121,6 +123,15 @@ final class UniverseInputTests: XCTestCase {
         XCTAssertNil(input.accruals)
     }
 
+    func testMissingStatementsGiveAnUnavailableFactorInput() {
+        let input = FactorUniverseRunner.makeInputs(
+            symbol: "E.TO", name: "E", latest: nil, prior: nil,
+            statementCurrency: nil, currency: "CAD", price: 20, candles: [], usdToCad: nil)
+        XCTAssertFalse(input.statementsAvailable)
+        XCTAssertNil(input.bookToMarket)
+        XCTAssertEqual(FactorScreen.rank([input]).excluded.first?.reason, "Annual statements unavailable")
+    }
+
     // MARK: Shared chart snapshot
 
     /// The one-year chart is cached as JSON for an hour, so it has to survive a round trip.
@@ -134,14 +145,5 @@ final class UniverseInputTests: XCTestCase {
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(UniverseChart.Snapshot.self, from: data)
         XCTAssertEqual(decoded, snapshot)
-    }
-
-    func testMissingStatementsGiveAnUnavailableFactorInput() {
-        let input = FactorUniverseRunner.makeInputs(
-            symbol: "E.TO", name: "E", latest: nil, prior: nil,
-            statementCurrency: nil, currency: "CAD", price: 20, candles: [], usdToCad: nil)
-        XCTAssertFalse(input.statementsAvailable)
-        XCTAssertNil(input.bookToMarket)
-        XCTAssertEqual(FactorScreen.rank([input]).excluded.first?.reason, "Annual statements unavailable")
     }
 }

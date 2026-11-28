@@ -6,7 +6,7 @@ final class AltmanTests: XCTestCase {
 
     private func year(_ asOf: String, ca: Double, cl: Double, ta: Double, re: Double,
                       equity: Double, liabilities: Double, pretax: Double?, interest: Double?,
-                      other: Double? = nil) -> AnnualYear {
+                      other: Double? = nil, income: Double = 0) -> AnnualYear {
         var values: [String: Double] = [
             "annualCurrentAssets": ca,
             "annualCurrentLiabilities": cl,
@@ -16,7 +16,11 @@ final class AltmanTests: XCTestCase {
             "annualTotalLiabilitiesNetMinorityInterest": liabilities
         ]
         if let pretax { values["annualPretaxIncome"] = pretax }
-        if let interest { values["annualInterestExpense"] = interest }
+        // Interest income is reported alongside expense, as Yahoo does. Zero keeps EBIT = pre-tax + expense.
+        if let interest {
+            values["annualInterestExpense"] = interest
+            values["annualInterestIncome"] = income
+        }
         if let other { values["annualOtherIncomeExpense"] = other }
         return AnnualYear(asOf: asOf, values: values)
     }

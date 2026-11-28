@@ -2,57 +2,78 @@ import Foundation
 import XCTest
 // Shared sources are compiled directly into this test target.
 
-/// The EBIT rule, and the places that use it. Pre-tax income plus interest expense is the usual build.
-/// When no interest expense is reported, the net interest figure can stand in, but only if it's income.
+/// The EBIT rule, and the places that use it. EBIT is pre-tax income, plus interest expense, less interest
+/// income. Where a reported figure is missing, the net interest figure fills the gap and the result is flagged.
 final class EBITTests: XCTestCase {
 
-    /// Reported interest expense is used as it is, and it isn't flagged.
-    func testReportedInterestIsUsedAndNotFlagged() {
-        let e = EBIT.estimate(pretax: 100, interestExpense: 20, interestExpenseNonOperating: 30,
-                              netNonOperatingInterest: -20)
-        XCTAssertEqual(e?.ebit ?? .nan, 120, accuracy: 1e-9)
+    /// Reported expense and income are both used, and the result isn't flagged. 100 + 20 − 15 = 105.
+    func testReportedExpenseAndIncomeGiveTheTextbookEBIT() {
+        let e = EBIT.estimate(pretax: 100, interestExpense: 20, interestExpenseNonOperating: nil,
+                              interestIncome: 15, netNonOperatingInterest: nil)
+        XCTAssertEqual(e?.ebit ?? .nan, 105, accuracy: 1e-9)
         XCTAssertEqual(e?.estimated, false)
     }
 
-    /// With no reported interest expense, the non-operating interest field for the same year stands in.
-    /// It's reported, so it isn't flagged. Weston's 2025 figures: 3,607 + 1,144 = 4,751.
-    func testNonOperatingInterestIsTheFallback() {
+    /// With no reported expense, the non-operating interest field for the same year stands in. Weston's 2025
+    /// figures: 3,607 + 1,144 − 58 = 4,693. Nothing is estimated.
+    func testNonOperatingExpenseStandsInForTheSameYear() {
         let e = EBIT.estimate(pretax: 3607, interestExpense: nil, interestExpenseNonOperating: 1144,
-                              netNonOperatingInterest: -1493)
-        XCTAssertEqual(e?.ebit ?? .nan, 4751, accuracy: 1e-9)
+                              interestIncome: 58, netNonOperatingInterest: -1493)
+        XCTAssertEqual(e?.ebit ?? .nan, 4693, accuracy: 1e-9)
         XCTAssertEqual(e?.estimated, false)
     }
 
-    /// Shopify's 2025 figures: no interest expense, and 331 of net interest income. 1,509 less 331 is 1,178,
-    /// flagged as an estimate.
-    func testNetInterestIncomeIsRemovedAndFlagged() {
+    /// Reported expense but no income: income = net + expense = 110, so EBIT = 200 + 100 − 110 = 190. Flagged.
+    func testMissingIncomeIsDerivedFromNetAndFlagged() {
+        let e = EBIT.estimate(pretax: 200, interestExpense: 100, interestExpenseNonOperating: nil,
+                              interestIncome: nil, netNonOperatingInterest: 10)
+        XCTAssertEqual(e?.ebit ?? .nan, 190, accuracy: 1e-9)
+        XCTAssertEqual(e?.estimated, true)
+    }
+
+    /// Expense is reported but neither income nor net is, so interest income can't be removed. The name stays unavailable.
+    func testMissingIncomeAndNetGivesNil() {
+        XCTAssertNil(EBIT.estimate(pretax: 200, interestExpense: 100, interestExpenseNonOperating: nil,
+                                   interestIncome: nil, netNonOperatingInterest: nil))
+    }
+
+    /// Shopify's 2025 figures: no expense reported, and 331 of interest income. 1,509 − 331 = 1,178, flagged.
+    func testReportedIncomeIsRemovedWhenExpenseIsMissing() {
         let e = EBIT.estimate(pretax: 1509, interestExpense: nil, interestExpenseNonOperating: nil,
-                              netNonOperatingInterest: 331)
+                              interestIncome: 331, netNonOperatingInterest: 331)
         XCTAssertEqual(e?.ebit ?? .nan, 1178, accuracy: 1e-9)
         XCTAssertEqual(e?.estimated, true)
     }
 
-    /// A net interest expense can't be removed from pre-tax income to give EBIT, so the name stays unavailable.
-    func testNetInterestExpenseWithoutReportedInterestGivesNil() {
-        XCTAssertNil(EBIT.estimate(pretax: 93, interestExpense: nil, interestExpenseNonOperating: nil,
-                                   netNonOperatingInterest: -11))
+    /// Kinaxis's 2025 figures: no expense and no income, but net interest of +11. 93 − 11 = 82, flagged.
+    func testNetIncomeAloneIsRemovedAndFlagged() {
+        let e = EBIT.estimate(pretax: 93, interestExpense: nil, interestExpenseNonOperating: nil,
+                              interestIncome: nil, netNonOperatingInterest: 11)
+        XCTAssertEqual(e?.ebit ?? .nan, 82, accuracy: 1e-9)
+        XCTAssertEqual(e?.estimated, true)
     }
 
-    func testMissingNetFieldGivesNil() {
+    /// A net expense with no reported expense or income can't be removed from pre-tax income, so the name stays unavailable.
+    func testNetExpenseWithNothingElseGivesNil() {
         XCTAssertNil(EBIT.estimate(pretax: 93, interestExpense: nil, interestExpenseNonOperating: nil,
-                                   netNonOperatingInterest: nil))
+                                   interestIncome: nil, netNonOperatingInterest: -11))
+    }
+
+    func testMissingNetFieldGivesNilWhenNothingElseIsReported() {
+        XCTAssertNil(EBIT.estimate(pretax: 93, interestExpense: nil, interestExpenseNonOperating: nil,
+                                   interestIncome: nil, netNonOperatingInterest: nil))
     }
 
     func testMissingPretaxGivesNil() {
         XCTAssertNil(EBIT.estimate(pretax: nil, interestExpense: 20, interestExpenseNonOperating: nil,
-                                   netNonOperatingInterest: nil))
+                                   interestIncome: 5, netNonOperatingInterest: nil))
     }
 
     // MARK: Magic Formula inputs
 
     /// The builder converts the net interest figure with the other amounts, and flags the row.
-    /// USD 100 less 10 at 1.35 gives 121.5.
-    func testBuilderConvertsAndFlagsTheNetInterestFallback() {
+    /// USD (100 − 10) at 1.35 gives 121.5.
+    func testBuilderConvertsAndFlagsTheNetFallback() {
         let input = MagicFormulaRunner.makeInputs(
             symbol: "SHOP.TO", name: "Shop",
             latest: ["annualPretaxIncome": 100, "annualNetNonOperatingInterestIncomeExpense": 10,
@@ -63,14 +84,15 @@ final class EBITTests: XCTestCase {
         XCTAssertTrue(input.ebitEstimated)
     }
 
-    func testBuilderDoesNotFlagReportedInterest() {
+    /// Reported interest income is removed from a name's EBIT, and the figure is reported, so it isn't flagged.
+    func testBuilderRemovesReportedInterestIncome() {
         let input = MagicFormulaRunner.makeInputs(
             symbol: "A.TO", name: "A",
-            latest: ["annualPretaxIncome": 100, "annualInterestExpense": 20,
-                     "annualNetNonOperatingInterestIncomeExpense": 10],
+            latest: ["annualPretaxIncome": 100, "annualInterestExpense": 20, "annualInterestIncome": 15,
+                     "annualNetNonOperatingInterestIncomeExpense": 5],
             statementCurrency: "CAD", price: 10, quoteCurrency: "CAD", usdToCad: nil)
 
-        XCTAssertEqual(input.ebit ?? .nan, 120, accuracy: 1e-9)
+        XCTAssertEqual(input.ebit ?? .nan, 105, accuracy: 1e-9)
         XCTAssertFalse(input.ebitEstimated)
     }
 
@@ -93,8 +115,8 @@ final class EBITTests: XCTestCase {
 
     // MARK: Altman
 
-    /// Altman uses the same rule. EBIT is 100 less 20, so 80.
-    func testAltmanUsesTheSharedEBITRule() {
+    /// Altman uses the same rule. With only net interest income of 20, EBIT is 100 − 20 = 80, flagged.
+    func testAltmanUsesTheSharedEBITRuleAndFlagsIt() {
         let values: [String: Double] = [
             "annualCurrentAssets": 100, "annualCurrentLiabilities": 50, "annualTotalAssets": 300,
             "annualRetainedEarnings": 60, "annualStockholdersEquity": 150,
@@ -102,11 +124,24 @@ final class EBITTests: XCTestCase {
             "annualPretaxIncome": 100, "annualNetNonOperatingInterestIncomeExpense": 20
         ]
         let score = Altman.zScore([AnnualYear(asOf: "2025-12-31", values: values)])
-        XCTAssertNotNil(score)
         XCTAssertEqual(score?.ebit ?? .nan, 80, accuracy: 1e-9)
+        XCTAssertEqual(score?.ebitEstimated, true)
     }
 
-    /// With no interest figure of either kind, Altman still has no EBIT, so it stays unavailable.
+    /// Reported expense and income are both used, so Altman's EBIT is 100 + 20 − 15 = 105, and it isn't flagged.
+    func testAltmanRemovesReportedInterestIncome() {
+        let values: [String: Double] = [
+            "annualCurrentAssets": 100, "annualCurrentLiabilities": 50, "annualTotalAssets": 300,
+            "annualRetainedEarnings": 60, "annualStockholdersEquity": 150,
+            "annualTotalLiabilitiesNetMinorityInterest": 150, "annualPretaxIncome": 100,
+            "annualInterestExpense": 20, "annualInterestIncome": 15
+        ]
+        let score = Altman.zScore([AnnualYear(asOf: "2025-12-31", values: values)])
+        XCTAssertEqual(score?.ebit ?? .nan, 105, accuracy: 1e-9)
+        XCTAssertEqual(score?.ebitEstimated, false)
+    }
+
+    /// With no interest figure of any kind, Altman still has no EBIT, so it stays unavailable.
     func testAltmanStaysUnavailableWithoutAnyInterestFigure() {
         let values: [String: Double] = [
             "annualCurrentAssets": 100, "annualCurrentLiabilities": 50, "annualTotalAssets": 300,

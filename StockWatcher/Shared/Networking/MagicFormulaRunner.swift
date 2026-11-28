@@ -89,6 +89,7 @@ public enum MagicFormulaRunner {
             pretax: scaled("annualPretaxIncome"),
             interestExpense: scaled("annualInterestExpense"),
             interestExpenseNonOperating: scaled("annualInterestExpenseNonOperating"),
+            interestIncome: scaled("annualInterestIncome"),
             netNonOperatingInterest: scaled("annualNetNonOperatingInterestIncomeExpense"))
 
         return MagicInputs(

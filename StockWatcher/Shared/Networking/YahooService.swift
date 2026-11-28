@@ -313,7 +313,8 @@ public final class YahooService: @unchecked Sendable {
         "annualStockholdersEquity", "annualTotalLiabilitiesNetMinorityInterest",
         "annualPretaxIncome", "annualInterestExpense", "annualOtherIncomeExpense",
         // EBIT fallbacks when interest expense isn't reported (see EBIT).
-        "annualInterestExpenseNonOperating", "annualNetNonOperatingInterestIncomeExpense",
+        "annualInterestExpenseNonOperating", "annualInterestIncome",
+        "annualNetNonOperatingInterestIncomeExpense",
         // Magic Formula: cash, the current part of debt, and net PP&E.
         "annualCashCashEquivalentsAndShortTermInvestments", "annualCurrentDebtAndCapitalLeaseObligation",
         "annualNetPPE",
@@ -330,8 +331,8 @@ public final class YahooService: @unchecked Sendable {
     /// Annual history for the Piotroski fields, keyed by Yahoo type name. Cached for
     /// 24 hours. Failures are not cached, so a transient error doesn't stick.
     public func fetchAnnualSeries(symbol: String) async -> [String: [AnnualPoint]]? {
-        // "v6" keeps entries cached before the EBIT fallback fields were added from being reused.
-        let key = "annualseries.v6.\(symbol)"
+        // "v7" keeps entries cached before the interest-income field was added from being reused.
+        let key = "annualseries.v7.\(symbol)"
         let cache = DataCache.shared
         if let age = cache.age(key: key), age < Self.annualCacheTTL,
            let hit = cache.load(AnnualSeriesCache.self, key: key) {

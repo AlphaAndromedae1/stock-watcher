@@ -103,7 +103,7 @@ struct MagicFormulaCard: View {
                         .font(.caption2).foregroundStyle(Pantone.marigold)
                 }
                 if row.ebitEstimated == true {
-                    Text("Interest expense not reported; EBIT estimated as pretax income less net interest income.")
+                    Text("A reported interest figure is missing, so EBIT is estimated from net interest income.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }

@@ -33,9 +33,13 @@ public struct AltmanScore: Equatable, Sendable {
     public let flagged: Bool
     /// The fiscal year-end this score describes.
     public let latestYear: String
+    /// True when EBIT rests partly on net interest income, because a reported interest figure was missing.
+    public let ebitEstimated: Bool
 
     public init(z: Double, zone: AltmanZone, x1: Double, x2: Double, x3: Double, x4: Double,
-                ebit: Double, otherIncomeShare: Double?, flagged: Bool, latestYear: String) {
+                ebit: Double, otherIncomeShare: Double?, flagged: Bool, latestYear: String,
+                ebitEstimated: Bool = false) {
+        self.ebitEstimated = ebitEstimated
         self.z = z
         self.zone = zone
         self.x1 = x1
@@ -71,6 +75,7 @@ public enum Altman {
                   pretax: t.values["annualPretaxIncome"],
                   interestExpense: t.values["annualInterestExpense"],
                   interestExpenseNonOperating: t.values["annualInterestExpenseNonOperating"],
+                  interestIncome: t.values["annualInterestIncome"],
                   netNonOperatingInterest: t.values["annualNetNonOperatingInterestIncomeExpense"])
         else {
             return nil
@@ -99,6 +104,7 @@ public enum Altman {
         let flagged = (share ?? 0) >= distortionThreshold
 
         return AltmanScore(z: z, zone: zone, x1: x1, x2: x2, x3: x3, x4: x4, ebit: ebit,
-                           otherIncomeShare: share, flagged: flagged, latestYear: t.asOf)
+                           otherIncomeShare: share, flagged: flagged, latestYear: t.asOf,
+                           ebitEstimated: ebitEstimate.estimated)
     }
 }
