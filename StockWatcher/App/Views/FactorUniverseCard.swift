@@ -101,7 +101,7 @@ struct FactorUniverseCard: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text("Factor \(percent(row.composite))")
                     .font(.caption.bold().monospacedDigit())
-                Text("Avg value \(Fmt.bigNumber(row.averageDollarVolume))")
+                Text(liquidityLabel(row))
                     .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
             }
         }
@@ -148,6 +148,14 @@ struct FactorUniverseCard: View {
         Text("The factor ranking is a screen, not advice, and it isn't part of the Stock Watcher Score. Scores are relative to this universe, not absolute. Factor tendencies have held over long periods but can lag for years.")
             .font(.caption2)
             .foregroundStyle(.secondary)
+    }
+
+    /// Average daily value traded, labelled with the trading currency Yahoo reports for the stock
+    /// (CAD for most TSX names, USD for any that trade in U.S. dollars).
+    private func liquidityLabel(_ row: FactorRow) -> String {
+        let amount = Fmt.bigNumber(row.averageDollarVolume)
+        guard let currency = row.currency else { return "Avg value \(amount)" }
+        return "Avg value \(currency) \(amount)"
     }
 
     private func percent(_ fraction: Double) -> String {
