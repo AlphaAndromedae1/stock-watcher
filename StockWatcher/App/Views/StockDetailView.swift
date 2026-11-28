@@ -51,6 +51,7 @@ struct StockDetailView: View {
                     fundamentalsCard
                     piotroskiCard
                     altmanCard
+                    cashYieldsCard
                     newsCard
                     disclaimer
                 }
@@ -707,6 +708,54 @@ struct StockDetailView: View {
         case .safe: return gainColor
         case .grey: return Pantone.ultimateGray
         case .distress: return lossColor
+        }
+    }
+
+    // MARK: Cash yields (informational, never in the Score)
+
+    @ViewBuilder
+    private var cashYieldsCard: some View {
+        if let c = model.cashYields {
+            Card { cashYieldsContent(c) }
+        } else if let note = model.cashYieldNote {
+            Card {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Cash yields").font(.headline)
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func cashYieldsContent(_ c: CashYields) -> some View {
+        let unit = c.currency.map { " " + $0 } ?? ""
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Cash yields").font(.headline)
+                Spacer()
+                Text("Year-end \(c.latestYear)").font(.caption2).foregroundStyle(.secondary)
+            }
+            if let fcfYield = c.freeCashFlowYield {
+                cashRow("Free cash flow yield",
+                        value: Fmt.percentFromFraction(fcfYield, decimals: 1),
+                        detail: "Free cash flow \(Fmt.bigNumber(c.freeCashFlow))\(unit)")
+            }
+            cashRow("Shareholder yield",
+                    value: Fmt.percentFromFraction(c.shareholderYield, decimals: 1),
+                    detail: "Dividends \(Fmt.bigNumber(c.dividends)) and buybacks \(Fmt.bigNumber(c.buybacks))\(unit), over a market value of \(Fmt.bigNumber(c.marketCap))\(unit)")
+            Text("Built from cash flow and share data, so it doesn't depend on how EBIT is defined. Informational only, and not part of the Stock Watcher Score.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    private func cashRow(_ title: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title).font(.subheadline.bold())
+                Spacer()
+                Text(value).font(.subheadline.monospacedDigit().bold())
+            }
+            Text(detail).font(.caption2).foregroundStyle(.secondary)
         }
     }
 

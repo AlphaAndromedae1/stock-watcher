@@ -314,7 +314,9 @@ public final class YahooService: @unchecked Sendable {
         "annualPretaxIncome", "annualInterestExpense", "annualOtherIncomeExpense",
         // Magic Formula: cash, the current part of debt, and net PP&E.
         "annualCashCashEquivalentsAndShortTermInvestments", "annualCurrentDebtAndCapitalLeaseObligation",
-        "annualNetPPE"
+        "annualNetPPE",
+        // Cash yields: free cash flow, dividends and buybacks.
+        "annualFreeCashFlow", "annualCashDividendsPaid", "annualRepurchaseOfCapitalStock"
     ]
 
     static let annualCacheTTL: TimeInterval = 24 * 60 * 60
@@ -326,8 +328,8 @@ public final class YahooService: @unchecked Sendable {
     /// Annual history for the Piotroski fields, keyed by Yahoo type name. Cached for
     /// 24 hours. Failures are not cached, so a transient error doesn't stick.
     public func fetchAnnualSeries(symbol: String) async -> [String: [AnnualPoint]]? {
-        // "v4" keeps entries cached before currency was recorded from being reused.
-        let key = "annualseries.v4.\(symbol)"
+        // "v5" keeps entries cached before the cash-yield fields were added from being reused.
+        let key = "annualseries.v5.\(symbol)"
         let cache = DataCache.shared
         if let age = cache.age(key: key), age < Self.annualCacheTTL,
            let hit = cache.load(AnnualSeriesCache.self, key: key) {

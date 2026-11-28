@@ -23,6 +23,9 @@ final class StockDetailViewModel: ObservableObject {
     @Published var altman: AltmanScore?
     /// Why there is no Altman score (not applicable, unavailable, or no EBIT).
     @Published var altmanNote: String?
+    @Published var cashYields: CashYields?
+    /// Why there are no cash yields (not applicable, or a missing price, share count or statement).
+    @Published var cashYieldNote: String?
     @Published var composite: CompositeEvaluator.Result?
     @Published var range: ChartRange = .oneYear
 
@@ -184,6 +187,8 @@ final class StockDetailViewModel: ObservableObject {
             altman = nil
             piotroskiNote = note
             altmanNote = note
+            cashYields = nil
+            cashYieldNote = note
         } else if let series = await service.fetchAnnualSeries(symbol: symbol) {
             let years = AnnualYears.build(series)
             piotroski = Piotroski.score(years)
@@ -192,11 +197,16 @@ final class StockDetailViewModel: ObservableObject {
             altmanNote = altman == nil
                 ? "This company doesn't report the pre-tax income and interest expense needed for EBIT in the latest year."
                 : nil
+            let cash = await cashYieldsFor(series: series)
+            cashYields = cash.yields
+            cashYieldNote = cash.note
         } else {
             piotroski = nil
             altman = nil
             piotroskiNote = "Annual statements are unavailable right now."
             altmanNote = piotroskiNote
+            cashYields = nil
+            cashYieldNote = piotroskiNote
         }
 
         // Custom Stock Watcher Score blends everything we have (user-tunable weights).
@@ -210,6 +220,43 @@ final class StockDetailViewModel: ObservableObject {
         }
 
         await runSim()
+    }
+
+    /// Free cash flow yield and shareholder yield for the latest year. Statement amounts are
+    /// converted into the price currency when the company reports in another currency, and the
+    /// yields are skipped when that conversion isn't supported.
+    private func cashYieldsFor(series: [String: [AnnualPoint]]) async -> (yields: CashYields?, note: String?) {
+        guard let price = quote?.price, price > 0 else {
+            return (nil, "The current price is unavailable, so yields can't be calculated.")
+        }
+        guard let year = AnnualYears.build(series, maxYears: 1).first else {
+            return (nil, "Annual statements are unavailable right now.")
+        }
+
+        let statementCurrency = series.values.compactMap { $0.first?.currency }.first
+        let quoteCurrency = quote?.currency
+        var factor = 1.0
+        if statementCurrency != nil, quoteCurrency != nil, statementCurrency != quoteCurrency {
+            let usdToCad = (try? await service.fetchQuote(symbol: "CAD=X"))?.price
+            let conversion = Currency.conversion(from: statementCurrency, to: quoteCurrency, usdToCad: usdToCad)
+            guard conversion.converted else {
+                return (nil, "Reports in \(statementCurrency ?? "") and trades in \(quoteCurrency ?? ""), and that conversion isn't supported.")
+            }
+            factor = conversion.factor
+        }
+
+        let yields = CashYieldCalculator.compute(
+            price: price,
+            dilutedShares: year.values["annualDilutedAverageShares"],
+            freeCashFlow: year.values["annualFreeCashFlow"].map { $0 * factor },
+            dividendsPaid: year.values["annualCashDividendsPaid"].map { $0 * factor },
+            buybacks: year.values["annualRepurchaseOfCapitalStock"].map { $0 * factor },
+            latestYear: year.asOf,
+            currency: quoteCurrency)
+        guard yields != nil else {
+            return (nil, "The share count is unavailable, so yields can't be calculated.")
+        }
+        return (yields, nil)
     }
 
     /// Why the balance-sheet scores don't apply to this stock, or nil when they do.

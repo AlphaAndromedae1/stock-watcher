@@ -71,7 +71,7 @@ public enum MagicFormulaRunner {
         let statementCurrency = series.values.compactMap { $0.first?.currency }.first
 
         // Monetary inputs are converted into the price currency. Shares are counts, so they aren't.
-        let conversion = currencyConversion(from: statementCurrency, to: quoteCurrency, usdToCad: usdToCad)
+        let conversion = Currency.conversion(from: statementCurrency, to: quoteCurrency, usdToCad: usdToCad)
         let factor = conversion.factor
         func scaled(_ key: String) -> Double? {
             guard let value = latest[key] else { return nil }
@@ -103,19 +103,4 @@ public enum MagicFormulaRunner {
         )
     }
 
-    /// Factor that turns statement amounts into the price currency, and whether that
-    /// conversion was possible. Only the USD/CAD pair is converted; anything else is left as is.
-    private static func currencyConversion(from statement: String?, to quote: String?,
-                                           usdToCad: Double?) -> (factor: Double, converted: Bool) {
-        guard let statement, let quote, statement != quote else {
-            return (1, false)
-        }
-        if statement == "USD", quote == "CAD", let rate = usdToCad, rate > 0 {
-            return (rate, true)
-        }
-        if statement == "CAD", quote == "USD", let rate = usdToCad, rate > 0 {
-            return (1 / rate, true)
-        }
-        return (1, false)
-    }
 }

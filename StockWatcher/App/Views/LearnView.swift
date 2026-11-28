@@ -155,6 +155,13 @@ enum LearnContent {
             "**Support & resistance:** recent swing lows (floors) and highs (ceilings) where price has turned before.",
             "**Volume spikes & gaps:** unusually heavy volume or an opening gap usually marks news — *confirmation* of a move, not a reason on its own."
         ]),
+        Topic(title: "Cash yields: free cash flow and shareholder yield", icon: "banknote", points: [
+            "**Free cash flow yield = free cash flow ÷ market value.** It's the cash the business generates each year, relative to what the market charges for the whole company.",
+            "**Shareholder yield = (dividends + buybacks) ÷ market value.** It counts the cash returned to shareholders, including buybacks, which dividend yield alone misses.",
+            "**Cash-based, so no EBIT question.** Both use cash flow and share data, not operating profit, which is harder to define consistently across companies.",
+            "**Cash can be lumpy.** A single year can be unusually high or low, so check several years before relying on one.",
+            "**Informational only.** Neither is part of the Stock Watcher Score."
+        ]),
         Topic(title: "Magic Formula: cheap and productive", icon: "wand.and.stars", points: [
             "**Ranks companies two ways:** earnings yield (operating profit against what the whole company costs) and return on capital (profit earned on the capital the business uses). Good on both ranks higher.",
             "**Earnings yield = EBIT ÷ enterprise value.** Enterprise value is market value plus debt minus cash. Here EBIT is pre-tax income plus interest, and market value is price times diluted shares.",
