@@ -4,6 +4,7 @@ import UIKit
 struct IdeasView: View {
     @StateObject private var model = IdeasViewModel()
     @StateObject private var magic = MagicFormulaViewModel()
+    @StateObject private var factors = FactorUniverseViewModel()
 
     var body: some View {
         NavigationStack {
@@ -17,6 +18,7 @@ struct IdeasView: View {
                     }
                     recommendedCard
                     MagicFormulaCard(model: magic)
+                    FactorUniverseCard(model: factors)
                     disclaimer
                 }
                 .padding()
@@ -36,6 +38,7 @@ struct IdeasView: View {
         .task {
             model.onAppear()
             magic.onAppear()
+            factors.onAppear()
         }
         .refreshable { await model.refresh() }
     }
