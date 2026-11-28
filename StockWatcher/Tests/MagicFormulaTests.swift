@@ -114,4 +114,71 @@ final class MagicFormulaTests: XCTestCase {
         XCTAssertFalse(universe.contains { $0.sector == "Financials" })
         XCTAssertFalse(universe.contains { $0.symbol == "RY.TO" })
     }
+
+    /// A name that passes every check: market cap 100, EV 100, capital 50, EBIT 20. Each test overrides
+    /// the one field it is checking, so every other check still passes.
+    private func make(_ symbol: String, price: Double? = 10, shares: Double? = 10, ebit: Double? = 20,
+                      debt: Double? = 0, cash: Double? = 0, ca: Double? = 50, cl: Double? = 30,
+                      currentDebt: Double? = 0, ppe: Double? = 30, other: Double? = nil) -> MagicInputs {
+        MagicInputs(symbol: symbol, name: symbol, statementsAvailable: true, price: price,
+                    dilutedShares: shares, ebit: ebit, totalDebt: debt, cash: cash,
+                    currentAssets: ca, currentLiabilities: cl, currentDebt: currentDebt,
+                    netPPE: ppe, otherIncome: other)
+    }
+
+    /// Each of these fails one check, and each is excluded with its own reason.
+    func testEachMissingOrNonPositiveInputIsExcludedWithItsReason() {
+        let items = [
+            make("NP", price: nil),
+            make("NS", shares: nil),
+            make("NE", ebit: nil),
+            make("NB", ca: nil),
+            make("EV", cash: 150),                 // EV = 100 + 0 − 150 = −50
+            make("IC", ca: 10, cl: 30, ppe: 0)     // capital = (10 − 30) + 0 = −20
+        ]
+        let ranking = MagicFormula.rank(items)
+
+        XCTAssertTrue(ranking.rows.isEmpty)
+        let reasons = Dictionary(uniqueKeysWithValues: ranking.excluded.map { ($0.symbol, $0.reason) })
+        XCTAssertEqual(reasons["NP"], "No current price")
+        XCTAssertEqual(reasons["NS"], "Share count missing")
+        XCTAssertEqual(reasons["NE"], "EBIT unavailable (no interest expense reported)")
+        XCTAssertEqual(reasons["NB"], "Balance sheet incomplete")
+        XCTAssertEqual(reasons["EV"], "Enterprise value not positive")
+        XCTAssertEqual(reasons["IC"], "Invested capital not positive")
+    }
+
+    /// Other income of exactly 20% of EBIT is excluded, because the rule is 20% or more. Just below it stays.
+    func testTwentyPercentOtherIncomeIsExcludedAndJustBelowIsKept() {
+        let atLimit = make("L", ebit: 20, other: 4)     // 4 ÷ 20 = 20%
+        let below = make("U", ebit: 20, other: 3.8)     // 3.8 ÷ 20 = 19%
+
+        let ranking = MagicFormula.rank([atLimit, below])
+
+        XCTAssertEqual(ranking.rows.map(\.symbol), ["U"])
+        XCTAssertTrue(ranking.excluded.first { $0.symbol == "L" }?.reason.contains("20%") ?? false)
+    }
+
+    /// X has the higher earnings yield (0.30 against 0.20), and Y the higher return on capital (0.50 against 0.30).
+    /// Their rank sums are both 3, so the tie goes to the higher earnings yield, which is X.
+    func testRankSumTieIsBrokenByEarningsYield() {
+        let x = make("X", ebit: 30, ca: 100, cl: 0, ppe: 0)
+        let y = make("Y", ebit: 20, ca: 40, cl: 0, ppe: 0)
+
+        let ranking = MagicFormula.rank([y, x])
+
+        XCTAssertEqual(ranking.rows.map(\.symbol), ["X", "Y"])
+        XCTAssertEqual(ranking.rows[0].yieldRank, 1)
+        XCTAssertEqual(ranking.rows[1].capitalRank, 1)
+    }
+
+    /// The ranking is cached as JSON, so it has to survive a round trip, including exclusions.
+    func testRankingRoundTripsThroughTheCache() throws {
+        let ranking = MagicFormula.rank([make("A"), make("G", other: 8)], savedAt: Date(timeIntervalSince1970: 1_000))
+
+        let data = try JSONEncoder().encode(ranking)
+        let decoded = try JSONDecoder().decode(MagicRanking.self, from: data)
+        XCTAssertEqual(decoded, ranking)
+        XCTAssertEqual(decoded.excluded.count, 1)
+    }
 }

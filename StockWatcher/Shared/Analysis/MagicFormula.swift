@@ -130,7 +130,8 @@ public enum MagicFormula {
         var scored: [Scored] = []
         var excluded: [MagicExclusion] = []
 
-        for item in inputs {
+        // Sorted by symbol first, so the result never depends on the order the data arrived in.
+        for item in inputs.sorted(by: { $0.symbol < $1.symbol }) {
             if let reason = manualExclusions[item.symbol] {
                 excluded.append(MagicExclusion(symbol: item.symbol, reason: reason))
                 continue
@@ -203,8 +204,19 @@ public enum MagicFormula {
         }
 
         // Rank each measure (1 is best), then order by the sum, breaking ties on yield.
-        let yieldOrder = scored.indices.sorted { scored[$0].earningsYield > scored[$1].earningsYield }
-        let capitalOrder = scored.indices.sorted { scored[$0].returnOnCapital > scored[$1].returnOnCapital }
+        // Ties are broken by symbol, so equal values always get the same ranks.
+        let yieldOrder = scored.indices.sorted { a, b in
+            if scored[a].earningsYield != scored[b].earningsYield {
+                return scored[a].earningsYield > scored[b].earningsYield
+            }
+            return scored[a].input.symbol < scored[b].input.symbol
+        }
+        let capitalOrder = scored.indices.sorted { a, b in
+            if scored[a].returnOnCapital != scored[b].returnOnCapital {
+                return scored[a].returnOnCapital > scored[b].returnOnCapital
+            }
+            return scored[a].input.symbol < scored[b].input.symbol
+        }
         var yieldRank = Array(repeating: 0, count: scored.count)
         var capitalRank = Array(repeating: 0, count: scored.count)
         for (position, index) in yieldOrder.enumerated() {
@@ -220,7 +232,10 @@ public enum MagicFormula {
             if sumA != sumB {
                 return sumA < sumB
             }
-            return scored[a].earningsYield > scored[b].earningsYield
+            if scored[a].earningsYield != scored[b].earningsYield {
+                return scored[a].earningsYield > scored[b].earningsYield
+            }
+            return scored[a].input.symbol < scored[b].input.symbol
         }
 
         var rows: [MagicRow] = []

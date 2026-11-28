@@ -53,29 +53,35 @@ public enum MagicFormulaRunner {
         return ranking
     }
 
-    private static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?) async -> MagicInputs {
+    /// Fetches one name's statements and price, then builds its inputs.
+    static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?) async -> MagicInputs {
         let symbol = entry.symbol
         let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
         let quote = try? await YahooService.shared.fetchQuote(symbol: symbol)
-        let price = quote?.price
-        let quoteCurrency = quote?.currency
+        let latest = series.flatMap { AnnualYears.build($0, maxYears: 1).first?.values }
+        let statementCurrency = series?.values.compactMap { $0.first?.currency }.first
+        return makeInputs(symbol: symbol, name: entry.name, latest: latest,
+                          statementCurrency: statementCurrency, price: quote?.price,
+                          quoteCurrency: quote?.currency, usdToCad: usdToCad)
+    }
 
-        guard let series, !series.isEmpty else {
-            return MagicInputs(symbol: symbol, name: entry.name, statementsAvailable: false,
+    /// Builds one name's Magic Formula inputs from plain values, with no network access. Monetary
+    /// amounts are converted into the price currency; share counts are counts, so they aren't.
+    /// When the conversion isn't supported, the statement currency is kept, and the ranker excludes the name.
+    public static func makeInputs(symbol: String, name: String, latest: [String: Double]?,
+                                  statementCurrency: String?, price: Double?, quoteCurrency: String?,
+                                  usdToCad: Double?) -> MagicInputs {
+        guard let latest else {
+            return MagicInputs(symbol: symbol, name: name, statementsAvailable: false,
                                price: price, dilutedShares: nil, ebit: nil, totalDebt: nil,
                                cash: nil, currentAssets: nil, currentLiabilities: nil,
                                currentDebt: nil, netPPE: nil, quoteCurrency: quoteCurrency)
         }
 
-        let latest = AnnualYears.build(series, maxYears: 1).first?.values ?? [:]
-        let statementCurrency = series.values.compactMap { $0.first?.currency }.first
-
-        // Monetary inputs are converted into the price currency. Shares are counts, so they aren't.
         let conversion = Currency.conversion(from: statementCurrency, to: quoteCurrency, usdToCad: usdToCad)
         let factor = conversion.factor
         func scaled(_ key: String) -> Double? {
-            guard let value = latest[key] else { return nil }
-            return value * factor
+            latest[key].map { $0 * factor }
         }
 
         var ebit: Double? = nil
@@ -85,7 +91,7 @@ public enum MagicFormulaRunner {
 
         return MagicInputs(
             symbol: symbol,
-            name: entry.name,
+            name: name,
             statementsAvailable: true,
             price: price,
             dilutedShares: latest["annualDilutedAverageShares"],
@@ -102,5 +108,4 @@ public enum MagicFormulaRunner {
             otherIncome: scaled("annualOtherIncomeExpense")
         )
     }
-
 }

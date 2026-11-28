@@ -106,4 +106,63 @@ final class FactorScreenTests: XCTestCase {
         XCTAssertEqual(ranking.rows.count, 1)
         XCTAssertEqual(ranking.rows[0].composite, 0.5, accuracy: 1e-9)
     }
+
+    /// Two names tie for the best on every measure, and a third is weakest on all of them. Tied names
+    /// share the average of the two positions they occupy: (1 name strictly worse + ½ × 1 tied) ÷ 2 = 0.75.
+    /// The weakest name gets 0.
+    func testTiedNamesShareAScore() {
+        func tiedName(_ symbol: String) -> FactorInputs {
+            FactorInputs(symbol: symbol, name: symbol, bookToMarket: 0.9, grossProfitability: 0.9,
+                         accruals: -0.1, momentum: 0.5, volatility: 0.1)
+        }
+        let weakest = FactorInputs(symbol: "C.TO", name: "C", bookToMarket: 0.1, grossProfitability: 0.1,
+                                   accruals: 0.2, momentum: -0.3, volatility: 0.5)
+
+        let ranking = FactorScreen.rank([tiedName("B.TO"), weakest, tiedName("A.TO")])
+
+        XCTAssertEqual(ranking.rows.map(\.symbol), ["A.TO", "B.TO", "C.TO"])
+        XCTAssertEqual(ranking.rows[0].composite, 0.75, accuracy: 1e-9)
+        XCTAssertEqual(ranking.rows[1].composite, 0.75, accuracy: 1e-9)
+        XCTAssertEqual(ranking.rows[2].composite, 0.0, accuracy: 1e-9)
+    }
+
+    /// The same names in a different order give the same ranking, because the screen sorts by symbol first.
+    func testInputOrderDoesNotChangeTheRanking() {
+        let forward = FactorScreen.rank(fullUniverse())
+        let reversed = FactorScreen.rank(Array(fullUniverse().reversed()))
+        XCTAssertEqual(forward.rows, reversed.rows)
+        XCTAssertEqual(forward.excluded, reversed.excluded)
+    }
+
+    func testEmptyInputGivesAnEmptyRanking() {
+        let ranking = FactorScreen.rank([])
+        XCTAssertTrue(ranking.rows.isEmpty)
+        XCTAssertTrue(ranking.excluded.isEmpty)
+        XCTAssertEqual(ranking.universeSize, 0)
+    }
+
+    func testWhenEveryNameIsExcludedNothingIsRanked() {
+        let inputs = [
+            FactorInputs(symbol: "X.TO", name: "X", statementsAvailable: false),
+            FactorInputs(symbol: "Y.TO", name: "Y", bookToMarket: 0.5)
+        ]
+        let ranking = FactorScreen.rank(inputs)
+        XCTAssertTrue(ranking.rows.isEmpty)
+        XCTAssertEqual(ranking.excluded.map(\.symbol), ["X.TO", "Y.TO"])
+        XCTAssertEqual(ranking.universeSize, 2)
+    }
+
+    /// The ranking is cached as JSON, so it has to survive a round trip, including excluded names and
+    /// rows with a missing measure.
+    func testRankingRoundTripsThroughTheCache() throws {
+        var inputs = fullUniverse()
+        inputs[3] = FactorInputs(symbol: "D.TO", name: "Delta", bookToMarket: 0.95, grossProfitability: 0.95,
+                                 accruals: nil, momentum: 0.6, volatility: 0.05, currency: "CAD")
+        inputs.append(FactorInputs(symbol: "F.TO", name: "F", statementsAvailable: false))
+        let ranking = FactorScreen.rank(inputs, savedAt: Date(timeIntervalSince1970: 1_000))
+
+        let data = try JSONEncoder().encode(ranking)
+        let decoded = try JSONDecoder().decode(FactorRanking.self, from: data)
+        XCTAssertEqual(decoded, ranking)
+    }
 }

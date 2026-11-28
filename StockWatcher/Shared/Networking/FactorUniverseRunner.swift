@@ -53,6 +53,7 @@ public enum FactorUniverseRunner {
         return ranking
     }
 
+    /// Fetches one name's statements and a year of prices, then builds its inputs.
     static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?) async -> FactorInputs {
         let symbol = entry.symbol
         let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
@@ -61,50 +62,64 @@ public enum FactorUniverseRunner {
         let chart = try? await YahooService.shared.fetchCandles(symbol: symbol, range: .oneYear)
         let candles = chart?.candles ?? []
         let quote = chart.map { YahooService.quote(from: $0.meta, fallbackSymbol: symbol) }
-        let currency = quote?.currency
+        let years = series.map { AnnualYears.build($0, maxYears: 2) } ?? []
+        return makeInputs(
+            symbol: symbol,
+            name: entry.name,
+            latest: years.first?.values,
+            prior: years.count > 1 ? years[1].values : nil,
+            statementCurrency: series?.values.compactMap { $0.first?.currency }.first,
+            currency: quote?.currency,
+            price: quote?.price,
+            candles: candles,
+            usdToCad: usdToCad)
+    }
+
+    /// Builds one name's factor inputs from plain values, with no network access. Book equity is the
+    /// only value input that meets a price, so it's the only one converted. Gross profit, accruals and
+    /// momentum are ratios within one currency. Differing currencies that can't be converted leave book
+    /// equity out, so the name still counts on the other factors.
+    public static func makeInputs(symbol: String, name: String, latest: [String: Double]?,
+                                  prior: [String: Double]?, statementCurrency: String?,
+                                  currency: String?, price: Double?, candles: [Candle],
+                                  usdToCad: Double?) -> FactorInputs {
         let closes = candles.map(\.close)
         let momentum = QuantMetrics.momentum(closes)
         let volatility = QuantMetrics.volatility(closes)
         let liquidity = QuantMetrics.averageDollarVolume(candles)
 
-        let years = series.map { AnnualYears.build($0, maxYears: 2) } ?? []
-        guard let latest = years.first, let statements = series else {
-            return FactorInputs(symbol: symbol, name: entry.name, statementsAvailable: false,
+        guard let latest else {
+            return FactorInputs(symbol: symbol, name: name, statementsAvailable: false,
                                 momentum: momentum, volatility: volatility,
                                 averageDollarVolume: liquidity, currency: currency)
         }
-        let prior: AnnualYear? = years.count > 1 ? years[1] : nil
 
-        // Book equity is the only value input that meets a price, so it's the only one converted.
-        // Gross profit, accruals and momentum are ratios within one currency.
-        let statementCurrency = statements.values.compactMap { $0.first?.currency }.first
         let conversion = Currency.conversion(from: statementCurrency, to: currency, usdToCad: usdToCad)
         // Currencies that differ and can't be converted leave equity out. Same or unknown currencies use 1.
         let mismatch = statementCurrency != nil && currency != nil && statementCurrency != currency
         var equity: Double? = nil
-        if !mismatch || conversion.converted, let value = latest.values["annualStockholdersEquity"] {
+        if !mismatch || conversion.converted, let value = latest["annualStockholdersEquity"] {
             equity = value * conversion.factor
         }
 
         var marketCap: Double? = nil
-        if let price = quote?.price, price > 0,
-           let shares = latest.values["annualDilutedAverageShares"], shares > 0 {
+        if let price, price > 0, let shares = latest["annualDilutedAverageShares"], shares > 0 {
             marketCap = price * shares
         }
 
         return FactorInputs(
             symbol: symbol,
-            name: entry.name,
+            name: name,
             statementsAvailable: true,
             bookToMarket: Factors.bookToMarket(equity: equity, marketCap: marketCap),
             grossProfitability: Factors.grossProfitability(
-                grossProfit: latest.values["annualGrossProfit"],
-                totalAssets: latest.values["annualTotalAssets"]),
+                grossProfit: latest["annualGrossProfit"],
+                totalAssets: latest["annualTotalAssets"]),
             accruals: Factors.accruals(
-                netIncome: latest.values["annualNetIncome"],
-                operatingCashFlow: latest.values["annualOperatingCashFlow"],
-                totalAssets: latest.values["annualTotalAssets"],
-                priorTotalAssets: prior?.values["annualTotalAssets"]),
+                netIncome: latest["annualNetIncome"],
+                operatingCashFlow: latest["annualOperatingCashFlow"],
+                totalAssets: latest["annualTotalAssets"],
+                priorTotalAssets: prior?["annualTotalAssets"]),
             momentum: momentum,
             volatility: volatility,
             averageDollarVolume: liquidity,

@@ -161,7 +161,8 @@ public enum FactorScreen {
         var eligible: [FactorInputs] = []
         var excluded: [FactorExclusion] = []
 
-        for item in inputs {
+        // Sorted by symbol first, so the result never depends on the order the data arrived in.
+        for item in inputs.sorted(by: { $0.symbol < $1.symbol }) {
             if !item.statementsAvailable {
                 excluded.append(FactorExclusion(symbol: item.symbol, reason: "Annual statements unavailable"))
                 continue
@@ -178,23 +179,28 @@ public enum FactorScreen {
             eligible.append(item)
         }
 
-        // Percentile each measure across the eligible names that have it. The strongest gets 1,
-        // the weakest 0. A single name gets the middle score so the scale is still defined.
+        // Score each measure as a percentile across the eligible names that have it: the names
+        // strictly worse than a name count fully, and names tied with it count half. The
+        // strongest name gets 1 and the weakest 0. Tied names share a score. A single name gets
+        // the middle score so the scale is still defined.
         var scores = Array(repeating: [FactorMeasure: Double](), count: eligible.count)
         for measure in FactorMeasure.allCases {
             let measured: [(index: Int, raw: Double)] = eligible.indices.compactMap { index in
                 eligible[index].raw(measure).map { (index: index, raw: $0) }
             }
-            let ordered = measured.sorted { a, b in
-                if a.raw != b.raw {
-                    return measure.higherIsBetter ? a.raw > b.raw : a.raw < b.raw
+            let count = measured.count
+            for entry in measured {
+                var worse = 0.0
+                var tied = 0.0
+                for other in measured where other.index != entry.index {
+                    if other.raw == entry.raw {
+                        tied += 1
+                    } else if (measure.higherIsBetter ? other.raw < entry.raw : other.raw > entry.raw) {
+                        worse += 1
+                    }
                 }
-                return eligible[a.index].symbol < eligible[b.index].symbol
-            }
-            let count = ordered.count
-            for (position, entry) in ordered.enumerated() {
                 scores[entry.index][measure] = count > 1
-                    ? 1 - Double(position) / Double(count - 1)
+                    ? (worse + 0.5 * tied) / Double(count - 1)
                     : 0.5
             }
         }
