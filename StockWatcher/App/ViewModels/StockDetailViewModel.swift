@@ -255,7 +255,7 @@ final class StockDetailViewModel: ObservableObject {
             dividendsPaid: year.values["annualCashDividendsPaid"].map { $0 * factor },
             buybacks: year.values["annualRepurchaseOfCapitalStock"].map { $0 * factor },
             latestYear: year.asOf,
-            currency: quoteCurrency)
+            currency: quote?.currency)
         guard yields != nil else {
             return (nil, "The share count is unavailable, so yields can't be calculated.")
         }
