@@ -52,6 +52,7 @@ struct StockDetailView: View {
                     piotroskiCard
                     altmanCard
                     cashYieldsCard
+                    factorsCard
                     newsCard
                     disclaimer
                 }
@@ -749,6 +750,62 @@ struct StockDetailView: View {
     }
 
     private func cashRow(_ title: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title).font(.subheadline.bold())
+                Spacer()
+                Text(value).font(.subheadline.monospacedDigit().bold())
+            }
+            Text(detail).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Factor profile (informational, never in the Score)
+
+    @ViewBuilder
+    private var factorsCard: some View {
+        if let f = model.factors {
+            Card { factorsContent(f) }
+        } else if let note = model.factorsNote {
+            Card {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Factor profile").font(.headline)
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func factorsContent(_ f: FactorProfile) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Factor profile").font(.headline)
+                Spacer()
+                Text("Year-end \(f.latestYear)").font(.caption2).foregroundStyle(.secondary)
+            }
+            factorRow("Value: book-to-market",
+                      value: Fmt.number(f.bookToMarket, decimals: 2),
+                      detail: "Book equity ÷ market value. Higher means cheaper.")
+            factorRow("Profitability: gross profit ÷ assets",
+                      value: Fmt.percentFromFraction(f.grossProfitability, decimals: 1),
+                      detail: "Higher means more profit per dollar of assets.")
+            factorRow("Accruals",
+                      value: Fmt.percentFromFraction(f.accruals, decimals: 1),
+                      detail: "Profit not backed by cash, scaled by assets. Lower is better, and high accruals deserve a closer look.")
+            if let q = model.quant {
+                factorRow("Momentum: ≈12-1 return",
+                          value: Fmt.percentFromFraction(q.momentum, decimals: 1),
+                          detail: "Price change over about 11 months, skipping the latest month. Higher is stronger.")
+                factorRow("Volatility (yearly)",
+                          value: Fmt.percentFromFraction(q.volatility, decimals: 1),
+                          detail: "Typical yearly swing. Lower is steadier.")
+            }
+            Text("These are raw values for this one stock. Ranking against the TSX universe comes later. Informational only, and not part of the Stock Watcher Score.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    private func factorRow(_ title: String, value: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(title).font(.subheadline.bold())

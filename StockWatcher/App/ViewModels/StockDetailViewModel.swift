@@ -26,6 +26,9 @@ final class StockDetailViewModel: ObservableObject {
     @Published var cashYields: CashYields?
     /// Why there are no cash yields (not applicable, or a missing price, share count or statement).
     @Published var cashYieldNote: String?
+    @Published var factors: FactorProfile?
+    /// Why there is no factor profile (not applicable, or statements unavailable).
+    @Published var factorsNote: String?
     @Published var composite: CompositeEvaluator.Result?
     @Published var range: ChartRange = .oneYear
 
@@ -189,6 +192,8 @@ final class StockDetailViewModel: ObservableObject {
             altmanNote = note
             cashYields = nil
             cashYieldNote = note
+            factors = nil
+            factorsNote = note
         } else if let series = await service.fetchAnnualSeries(symbol: symbol) {
             let years = AnnualYears.build(series)
             piotroski = Piotroski.score(years)
@@ -197,9 +202,13 @@ final class StockDetailViewModel: ObservableObject {
             altmanNote = altman == nil
                 ? "This company doesn't report the pre-tax income and interest expense needed for EBIT in the latest year."
                 : nil
-            let cash = await cashYieldsFor(series: series)
+            // Convert statement amounts once, and share the result between the cash yields and factors.
+            let conversion = await statementFactor(series: series)
+            let cash = cashYieldsFor(series: series, conversion: conversion)
             cashYields = cash.yields
             cashYieldNote = cash.note
+            factors = factorProfileFor(series: series, conversion: conversion)
+            factorsNote = factors == nil ? "Annual statements are unavailable right now." : nil
         } else {
             piotroski = nil
             altman = nil
@@ -207,6 +216,8 @@ final class StockDetailViewModel: ObservableObject {
             altmanNote = piotroskiNote
             cashYields = nil
             cashYieldNote = piotroskiNote
+            factors = nil
+            factorsNote = piotroskiNote
         }
 
         // Custom Stock Watcher Score blends everything we have (user-tunable weights).
@@ -225,24 +236,16 @@ final class StockDetailViewModel: ObservableObject {
     /// Free cash flow yield and shareholder yield for the latest year. Statement amounts are
     /// converted into the price currency when the company reports in another currency, and the
     /// yields are skipped when that conversion isn't supported.
-    private func cashYieldsFor(series: [String: [AnnualPoint]]) async -> (yields: CashYields?, note: String?) {
+    private func cashYieldsFor(series: [String: [AnnualPoint]],
+                               conversion: (factor: Double?, note: String?)) -> (yields: CashYields?, note: String?) {
         guard let price = quote?.price, price > 0 else {
             return (nil, "The current price is unavailable, so yields can't be calculated.")
         }
         guard let year = AnnualYears.build(series, maxYears: 1).first else {
             return (nil, "Annual statements are unavailable right now.")
         }
-
-        let statementCurrency = series.values.compactMap { $0.first?.currency }.first
-        let quoteCurrency = quote?.currency
-        var factor = 1.0
-        if statementCurrency != nil, quoteCurrency != nil, statementCurrency != quoteCurrency {
-            let usdToCad = (try? await service.fetchQuote(symbol: "CAD=X"))?.price
-            let conversion = Currency.conversion(from: statementCurrency, to: quoteCurrency, usdToCad: usdToCad)
-            guard conversion.converted else {
-                return (nil, "Reports in \(statementCurrency ?? "") and trades in \(quoteCurrency ?? ""), and that conversion isn't supported.")
-            }
-            factor = conversion.factor
+        guard let factor = conversion.factor else {
+            return (nil, conversion.note)
         }
 
         let yields = CashYieldCalculator.compute(
@@ -257,6 +260,51 @@ final class StockDetailViewModel: ObservableObject {
             return (nil, "The share count is unavailable, so yields can't be calculated.")
         }
         return (yields, nil)
+    }
+
+    /// Multiplier that turns statement amounts into the price currency. The note explains why
+    /// conversion isn't possible, which happens only for currency pairs the app doesn't convert.
+    private func statementFactor(series: [String: [AnnualPoint]]) async -> (factor: Double?, note: String?) {
+        let statementCurrency = series.values.compactMap { $0.first?.currency }.first
+        let quoteCurrency = quote?.currency
+        guard statementCurrency != nil, quoteCurrency != nil, statementCurrency != quoteCurrency else {
+            return (1, nil)
+        }
+        let usdToCad = (try? await service.fetchQuote(symbol: "CAD=X"))?.price
+        let conversion = Currency.conversion(from: statementCurrency, to: quoteCurrency, usdToCad: usdToCad)
+        guard conversion.converted else {
+            return (nil, "Reports in \(statementCurrency ?? "") and trades in \(quoteCurrency ?? ""), and that conversion isn't supported.")
+        }
+        return (conversion.factor, nil)
+    }
+
+    /// Value, profitability and accrual ratios for the latest year. Book equity is converted into
+    /// the price currency for the value ratio. The other two are ratios within one currency.
+    private func factorProfileFor(series: [String: [AnnualPoint]],
+                                  conversion: (factor: Double?, note: String?)) -> FactorProfile? {
+        let years = AnnualYears.build(series, maxYears: 2)
+        guard let t = years.first else { return nil }
+        let prior: AnnualYear? = years.count > 1 ? years[1] : nil
+
+        var marketCap: Double? = nil
+        if let price = quote?.price, price > 0,
+           let shares = t.values["annualDilutedAverageShares"], shares > 0 {
+            marketCap = price * shares
+        }
+        var equity: Double? = nil
+        if let factor = conversion.factor, let value = t.values["annualStockholdersEquity"] {
+            equity = value * factor
+        }
+
+        return FactorProfile(
+            bookToMarket: Factors.bookToMarket(equity: equity, marketCap: marketCap),
+            grossProfitability: Factors.grossProfitability(grossProfit: t.values["annualGrossProfit"],
+                                                           totalAssets: t.values["annualTotalAssets"]),
+            accruals: Factors.accruals(netIncome: t.values["annualNetIncome"],
+                                       operatingCashFlow: t.values["annualOperatingCashFlow"],
+                                       totalAssets: t.values["annualTotalAssets"],
+                                       priorTotalAssets: prior?.values["annualTotalAssets"]),
+            latestYear: t.asOf)
     }
 
     /// Why the balance-sheet scores don't apply to this stock, or nil when they do.

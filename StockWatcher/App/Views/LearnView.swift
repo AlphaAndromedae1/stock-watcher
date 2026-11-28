@@ -155,6 +155,13 @@ enum LearnContent {
             "**Support & resistance:** recent swing lows (floors) and highs (ceilings) where price has turned before.",
             "**Volume spikes & gaps:** unusually heavy volume or an opening gap usually marks news — *confirmation* of a move, not a reason on its own."
         ]),
+        Topic(title: "Factor profile: what each measure asks", icon: "chart.bar.doc.horizontal", points: [
+            "**Value (book-to-market):** book equity against market value. Cheaper stocks have historically tended to do better over long periods, though they can lag for years.",
+            "**Profitability (gross profit ÷ assets):** how much gross profit each dollar of assets earns. Higher profitability has tended to go with better returns.",
+            "**Accruals:** profit that isn't yet backed by cash. High accruals have tended to reverse, so lower is better.",
+            "**Momentum (≈12-1) and volatility:** stocks that rose over the past year have tended to keep rising for a while, and steadier stocks have tended to hold up better.",
+            "**Raw values for one stock aren't a verdict.** A ranking against the TSX comes once the universe's factors are computed. Informational only, and not part of the Stock Watcher Score."
+        ]),
         Topic(title: "Cash yields: free cash flow and shareholder yield", icon: "banknote", points: [
             "**Free cash flow yield = free cash flow ÷ market value.** It's the cash the business generates each year, relative to what the market charges for the whole company.",
             "**Shareholder yield = (dividends + buybacks) ÷ market value.** It counts the cash returned to shareholders, including buybacks, which dividend yield alone misses.",
