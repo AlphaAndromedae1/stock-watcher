@@ -84,6 +84,21 @@ final class MagicFormulaTests: XCTestCase {
         XCTAssertEqual(ranking.excluded.last?.reason, "Statements in USD, price in CAD, not converted")
     }
 
+    /// CGI would rank on these numbers, but it is excluded by a documented judgment.
+    func testManualExclusionIsReportedWithItsReason() {
+        let cgi = MagicInputs(symbol: "GIB-A.TO", name: "CGI", statementsAvailable: true, price: 10,
+                              dilutedShares: 10, ebit: 20, totalDebt: 0, cash: 0,
+                              currentAssets: 50, currentLiabilities: 30, currentDebt: 0,
+                              netPPE: 30, statementCurrency: "CAD", quoteCurrency: "CAD",
+                              otherIncome: 0)
+
+        let ranking = MagicFormula.rank([cgi])
+
+        XCTAssertTrue(ranking.rows.isEmpty)
+        XCTAssertEqual(ranking.excluded.first?.symbol, "GIB-A.TO")
+        XCTAssertTrue(ranking.excluded.first?.reason.contains("Client funds") ?? false)
+    }
+
     /// Greenblatt's universe here is the catalog minus financials: 73 catalog names
     /// less 14 banks and insurers, which is 59.
     func testUniverseIsTheFiftyNineNonFinancialNames() {

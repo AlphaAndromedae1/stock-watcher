@@ -111,11 +111,22 @@ public enum MagicFormula {
         TSXCatalog.all.filter { $0.sector != "Financials" }
     }
 
+    /// Names excluded by a documented judgment rather than a rule the data can detect.
+    /// CGI holds funds for clients, which sit on both sides of its balance sheet. The
+    /// working-capital calculation can't separate them, so its return on capital isn't reliable.
+    public static let manualExclusions: [String: String] = [
+        "GIB-A.TO": "Client funds distort working capital, so return on capital isn't reliable"
+    ]
+
     public static func rank(_ inputs: [MagicInputs], savedAt: Date = Date()) -> MagicRanking {
         var scored: [Scored] = []
         var excluded: [MagicExclusion] = []
 
         for item in inputs {
+            if let reason = manualExclusions[item.symbol] {
+                excluded.append(MagicExclusion(symbol: item.symbol, reason: reason))
+                continue
+            }
             if !item.statementsAvailable {
                 excluded.append(MagicExclusion(symbol: item.symbol, reason: "Annual statements unavailable"))
                 continue
