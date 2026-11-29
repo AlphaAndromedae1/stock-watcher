@@ -106,11 +106,11 @@ final class MagicFormulaTests: XCTestCase {
         XCTAssertTrue(ranking.excluded.first?.reason.contains("Client funds") ?? false)
     }
 
-    /// Greenblatt's universe here is the catalog minus financials: 73 catalog names
-    /// less 14 banks and insurers, which is 59.
-    func testUniverseIsTheFiftyNineNonFinancialNames() {
+    /// Greenblatt's universe here is the catalog minus financials: 72 catalog names
+    /// less 14 banks and insurers, which is 58 (NVEI.TO was removed from the catalog).
+    func testUniverseIsTheFiftyEightNonFinancialNames() {
         let universe = MagicFormula.universe
-        XCTAssertEqual(universe.count, 59)
+        XCTAssertEqual(universe.count, 58)
         XCTAssertFalse(universe.contains { $0.sector == "Financials" })
         XCTAssertFalse(universe.contains { $0.symbol == "RY.TO" })
     }
