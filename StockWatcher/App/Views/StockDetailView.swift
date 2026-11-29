@@ -347,7 +347,7 @@ struct StockDetailView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity).frame(height: 150)
                 }
-                Text("Simulated from this stock's own ~1-year daily history (2,500 paths). A range of outcomes, not a prediction — it can't foresee earnings, gaps or news.")
+                Text("Simulated from this stock's own ~1-year daily history (2,500 paths). The centre assumes no trend, so the median starts at today's price. The dashed line carries the past year's trend forward. Trade-plan odds use no trend. A range of outcomes, not a prediction — it can't foresee earnings, gaps or news.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
@@ -355,12 +355,15 @@ struct StockDetailView: View {
 
     private func oddsStats(_ s: MonteCarloResult) -> some View {
         func chg(_ v: Double) -> String { Fmt.signedPercent((v / s.startPrice - 1) * 100) }
+        let trend = s.trendMedian.last ?? s.p50
         return LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
                                    GridItem(.flexible(), alignment: .leading)], spacing: 10) {
-            oddsCell("Median", "\(Fmt.price(s.p50)) (\(chg(s.p50)))")
-            oddsCell("Chance higher", Fmt.percentFromFraction(s.probUp))
+            oddsCell("Median, no trend", "\(Fmt.price(s.p50)) (\(chg(s.p50)))")
+            oddsCell("Median, past-year trend", "\(Fmt.price(trend)) (\(chg(trend)))")
             oddsCell("Likely (50%)", "\(Fmt.price(s.p25)) – \(Fmt.price(s.p75))")
             oddsCell("Range (90%)", "\(Fmt.price(s.p5)) – \(Fmt.price(s.p95))")
+            oddsCell("Ends 10%+ lower", Fmt.percentFromFraction(s.probDownTenPct))
+            oddsCell("Ends 10%+ higher", Fmt.percentFromFraction(s.probUpTenPct))
             if let pt = s.probTarget {
                 oddsCell("Target hit first", Fmt.percentFromFraction(pt))
             }

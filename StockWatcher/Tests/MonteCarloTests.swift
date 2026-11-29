@@ -33,24 +33,50 @@ final class MonteCarloTests: XCTestCase {
         XCTAssertEqual(last[4], result.p95)
     }
 
-    /// A steady 1% daily rise crosses +5% within 21 days and never reaches the stop.
-    func testSteadyRiseReachesTheTargetFirst() {
-        let data = steady(1.01)
-        let start = data.last?.close ?? 0
-        let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 200,
-                                         target: start * 1.05, stop: start * 0.95)
-        XCTAssertEqual(result?.probTarget ?? -1, 1, accuracy: 1e-9)
-        XCTAssertEqual(result?.probStop ?? -1, 0, accuracy: 1e-9)
+    /// The no-trend view centres a steady move to flat, so its paths never reach a level 5% away from today.
+    func testNoTrendPathsOfASteadyMoveNeverReachTheLevels() {
+        for factor in [1.01, 0.99] {
+            let data = steady(factor)
+            let start = data.last?.close ?? 0
+            let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 200,
+                                             target: start * 1.05, stop: start * 0.95)
+            XCTAssertEqual(result?.probTarget ?? -1, 0, accuracy: 1e-9)
+            XCTAssertEqual(result?.probStop ?? -1, 0, accuracy: 1e-9)
+        }
     }
 
-    /// A steady 1% daily fall crosses -5% within 21 days and never reaches the target.
-    func testSteadyFallStopsOutFirst() {
+    /// The centre assumes no trend, so the median stays at today's price, and a steady rise has no chance of ending
+    /// 10% higher.
+    func testNoTrendKeepsTheMedianAtToday() {
+        let data = steady(1.01)
+        let start = data.last?.close ?? 0
+        let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 200)
+        XCTAssertEqual(result?.p50 ?? .nan, start, accuracy: 1e-9)
+        XCTAssertEqual(result?.probUpTenPct ?? -1, 0, accuracy: 1e-9)
+    }
+
+    /// The past year's trend is carried forward as a comparison, so a steady rise ends well above today's price.
+    func testTrendComparisonCarriesThePastYearForward() {
+        let data = steady(1.01)
+        let start = data.last?.close ?? 0
+        let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 200)
+        XCTAssertGreaterThan(result?.trendMedian.last ?? 0, start * 1.2)
+    }
+
+    /// A steady fall shows in the trend comparison and not in the centre, which stays at today's price.
+    func testTrendComparisonShowsAFallThatNoTrendHides() {
         let data = steady(0.99)
         let start = data.last?.close ?? 0
-        let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 200,
-                                         target: start * 1.05, stop: start * 0.95)
-        XCTAssertEqual(result?.probStop ?? -1, 1, accuracy: 1e-9)
-        XCTAssertEqual(result?.probTarget ?? -1, 0, accuracy: 1e-9)
+        let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 200)
+        XCTAssertLessThan(result?.trendMedian.last ?? .infinity, start * 0.9)
+        XCTAssertEqual(result?.probDownTenPct ?? -1, 0, accuracy: 1e-9)
+    }
+
+    /// The two 10% tails are disjoint, so together they can't exceed 100%.
+    func testTenPercentTailsNeverExceedOneTogether() {
+        let data = candles((0..<60).map { 100 + 5 * sin(Double($0) / 3) })
+        let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 500)
+        XCTAssertLessThanOrEqual((result?.probDownTenPct ?? 0) + (result?.probUpTenPct ?? 0), 1 + 1e-9)
     }
 
     /// Each day either falls 10% or rises 20%, so a path can drop through the stop and then recover past the target.
