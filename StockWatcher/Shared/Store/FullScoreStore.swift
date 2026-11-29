@@ -29,6 +29,10 @@ public final class FullScoreStore: @unchecked Sendable {
         }
     }
 
+    public func remove(symbol: String) {
+        defaults.removeObject(forKey: key(symbol))
+    }
+
     public func latest(symbol: String) -> FullScore? {
         guard let data = defaults.data(forKey: key(symbol)) else { return nil }
         return try? JSONDecoder().decode(FullScore.self, from: data)

@@ -82,8 +82,9 @@ struct TopPickProvider: TimelineProvider {
             return out
         }
 
-        // Feature the highest Stock Watcher Score.
-        return entries.max(by: { ($0.score ?? -1) < ($1.score ?? -1) }) ?? .noData()
+        // Feature the highest Stock Watcher Score. A full score counts above a technical-only one.
+        let rankOf: (SingleStockEntry) -> Int = { ($0.isTechnicalOnly ? 0 : 1000) + ($0.score ?? -1) }
+        return entries.max(by: { rankOf($0) < rankOf($1) }) ?? .noData()
     }
 
     static func loadOne(symbol: String) async -> SingleStockEntry? {

@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import WidgetKit
 
 @MainActor
 final class StockDetailViewModel: ObservableObject {
@@ -239,9 +240,16 @@ final class StockDetailViewModel: ObservableObject {
         if let c = composite {
             ScoreHistoryStore.shared.record(symbol: symbol, score: c.score)
             scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
-            // Only a score that includes fundamentals is saved for the widgets.
+            // Only a score that includes fundamentals is saved for the widgets. Without fundamentals, any saved score
+            // is removed, so a widget never shows a full score the app has stopped producing. The widgets reload
+            // only when the saved value changes.
+            let previous = FullScoreStore.shared.latest(symbol: symbol)?.score
             if c.components.contains(where: { $0.label == "Fundamentals" }) {
                 FullScoreStore.shared.save(symbol: symbol, score: c.score, band: c.band)
+                if previous != c.score { WidgetCenter.shared.reloadAllTimelines() }
+            } else if previous != nil {
+                FullScoreStore.shared.remove(symbol: symbol)
+                WidgetCenter.shared.reloadAllTimelines()
             }
         }
 
