@@ -38,6 +38,19 @@ final class BankOfCanadaFXTests: XCTestCase {
         XCTAssertNil(BankOfCanadaFX.parseOnOrBefore(sample, dateString: "2026-11-01"))
     }
 
+    /// The recent-observations request lists the newest day first. The newest rate is still the one with the latest date.
+    func testLatestIsTheNewestDayWhateverTheOrder() {
+        let newestFirst = Data("""
+        {"observations":[
+          {"d":"2026-11-25"},
+          {"d":"2026-11-24","FXUSDCAD":{"v":"1.3701"}},
+          {"d":"2026-11-23","FXUSDCAD":{"v":"1.3712"}}
+        ]}
+        """.utf8)
+        XCTAssertEqual(BankOfCanadaFX.parseLatest(newestFirst)?.date, "2026-11-24")
+        XCTAssertEqual(BankOfCanadaFX.parseOnOrBefore(newestFirst, dateString: "2026-11-25")?.date, "2026-11-24")
+    }
+
     /// A malformed reply gives nothing, so the app leaves the figures out rather than guessing a rate.
     func testMalformedReplyGivesNothing() {
         XCTAssertNil(BankOfCanadaFX.parseLatest(Data("not json".utf8)))

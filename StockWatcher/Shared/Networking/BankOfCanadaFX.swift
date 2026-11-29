@@ -40,19 +40,26 @@ public enum BankOfCanadaFX {
     /// The newest observation that has a rate.
     static func parseLatest(_ data: Data) -> Rate? {
         guard let decoded = try? JSONDecoder().decode(Valet.self, from: data) else { return nil }
-        for observation in decoded.observations.reversed() {
-            if let found = rate(from: observation) { return found }
-        }
-        return nil
+        return newestRate(decoded.observations, onOrBefore: nil)
     }
 
     /// The latest observation dated on or before `dateString` that has a rate.
     static func parseOnOrBefore(_ data: Data, dateString: String) -> Rate? {
         guard let decoded = try? JSONDecoder().decode(Valet.self, from: data) else { return nil }
-        for observation in decoded.observations.reversed() where observation.d <= dateString {
-            if let found = rate(from: observation) { return found }
+        return newestRate(decoded.observations, onOrBefore: dateString)
+    }
+
+    /// The newest rate by date. The API returns its observations in either order (the recent-observations request
+    /// lists the newest day first, a date range lists the oldest first), so the choice is made by date, not position.
+    private static func newestRate(_ observations: [Valet.Observation], onOrBefore day: String?) -> Rate? {
+        var newest: Rate?
+        for observation in observations {
+            if let day, observation.d > day { continue }
+            guard let found = rate(from: observation) else { continue }
+            if let current = newest, current.date >= found.date { continue }
+            newest = found
         }
-        return nil
+        return newest
     }
 
     private static func rate(from observation: Valet.Observation) -> Rate? {
