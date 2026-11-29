@@ -9,6 +9,19 @@ struct FanChartView: View {
     var target: Double?
     var stop: Double?
 
+    /// The y-axis range: the simulated bands, the trend line, today's price, and any target or stop, with a little room.
+    private var yRange: ClosedRange<Double> {
+        var values = result.bands.flatMap { [$0[0], $0[4]] }
+        values += result.trendMedian
+        values.append(result.startPrice)
+        if let target { values.append(target) }
+        if let stop { values.append(stop) }
+        let low = values.min() ?? result.startPrice
+        let high = values.max() ?? result.startPrice
+        let pad = max((high - low) * 0.05, 0.01)
+        return (low - pad)...(high + pad)
+    }
+
     private var steps: [(offset: Int, band: [Double])] {
         result.bands.enumerated().map { (offset: $0.offset, band: $0.element) }
     }
@@ -65,9 +78,8 @@ struct FanChartView: View {
             }
         }
         .chartXAxis(.hidden)
-        // The area marks start from zero by default, which squashed the fan into a thin strip near the price.
-        // The axis now fits the simulated range instead.
-        .chartYScale(domain: .automatic(includesZero: false))
+        // Set from the simulated values. The automatic axis still started at zero for the area marks.
+        .chartYScale(domain: yRange)
         .chartYAxis {
             AxisMarks(position: .trailing) { value in
                 AxisGridLine()
