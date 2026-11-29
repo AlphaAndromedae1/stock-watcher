@@ -68,7 +68,7 @@ final class NotificationManager: @unchecked Sendable {
 
     private func checkVIX() async {
         guard SettingsStore.shared.vixAlertEnabled else { return }
-        guard let vix = try? await YahooService.shared.fetchQuote(symbol: "^VIX") else { return }
+        guard let vix = await CboeVIX.latest() else { return }
         let band = MarketMood.band(for: vix.price)
         guard band == .fearful || band == .panic else { return }
         if let last = SettingsStore.shared.lastVixAlert,

@@ -178,7 +178,7 @@ struct DebugView: View {
             lines.append("RY.TO  FAILED — \(error.localizedDescription)")
         }
 
-        if let vix = try? await YahooService.shared.fetchQuote(symbol: "^VIX") {
+        if let vix = await CboeVIX.latest() {
             lines.append("^VIX   \(Fmt.number(vix.price, decimals: 1))  ✓")
         } else {
             lines.append("^VIX   unavailable")

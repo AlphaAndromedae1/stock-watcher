@@ -121,7 +121,7 @@ final class IdeasViewModel: ObservableObject {
 /// Small helper to load the market mood from the two volatility indexes.
 enum StockMood {
     static func load() async -> MarketMood? {
-        let vix = try? await YahooService.shared.fetchQuote(symbol: "^VIX")
+        let vix = await CboeVIX.latest()
         let vixc = try? await YahooService.shared.fetchQuote(symbol: "^VIXC")
         guard vix != nil || vixc != nil else { return nil }
         return MarketMood(vix: vix?.price, vixChangePercent: vix?.changePercent,
