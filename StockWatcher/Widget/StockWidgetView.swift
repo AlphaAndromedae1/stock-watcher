@@ -228,7 +228,8 @@ struct StockWidgetEntryView: View {
                 if family != .systemSmall {
                     Text(band.label).font(.caption2.bold()).foregroundStyle(Color.mood(band))
                 }
-                Text("\(mood.headlineName) Index \(Fmt.number(value, decimals: value >= 30 ? 0 : 1))")
+                let closeNote = family == .systemSmall ? nil : mood.vixCloseLabel
+                Text("\(mood.headlineName) Index \(Fmt.number(value, decimals: value >= 30 ? 0 : 1))\(closeNote.map { " · \($0)" } ?? "")")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
