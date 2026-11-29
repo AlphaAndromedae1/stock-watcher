@@ -1,8 +1,8 @@
 import SwiftUI
 import Charts
 
-/// Percentile "fan" of simulated price paths: the 10–90% band, the median line,
-/// today's price, and optional target/stop lines.
+/// Percentile "fan" of simulated price paths: the 5–95% band and the 25–75% band, the median line,
+/// today's price, and optional target/stop lines. The bands match the ranges quoted on the card.
 struct FanChartView: View {
     let result: MonteCarloResult
     var target: Double?
@@ -17,16 +17,25 @@ struct FanChartView: View {
             ForEach(steps, id: \.offset) { item in
                 AreaMark(
                     x: .value("Day", item.offset),
-                    yStart: .value("Low", item.band[0]),
-                    yEnd: .value("High", item.band[2])
+                    yStart: .value("5th percentile", item.band[0]),
+                    yEnd: .value("95th percentile", item.band[4])
                 )
                 .interpolationMethod(.monotone)
-                .foregroundStyle(Color.accentColor.opacity(0.16))
+                .foregroundStyle(Color.accentColor.opacity(0.10))
+            }
+            ForEach(steps, id: \.offset) { item in
+                AreaMark(
+                    x: .value("Day", item.offset),
+                    yStart: .value("25th percentile", item.band[1]),
+                    yEnd: .value("75th percentile", item.band[3])
+                )
+                .interpolationMethod(.monotone)
+                .foregroundStyle(Color.accentColor.opacity(0.24))
             }
             ForEach(steps, id: \.offset) { item in
                 LineMark(
                     x: .value("Day", item.offset),
-                    y: .value("Median", item.band[1])
+                    y: .value("Median", item.band[2])
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(Color.accentColor)

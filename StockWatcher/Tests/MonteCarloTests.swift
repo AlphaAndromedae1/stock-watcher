@@ -18,6 +18,21 @@ final class MonteCarloTests: XCTestCase {
         candles((0...days).map { 100 * pow(factor, Double($0)) })
     }
 
+    /// The chart's last step comes from the same paths as the quoted stats, so its values match them exactly.
+    func testBandsMatchTheQuotedRanges() {
+        let data = candles((0..<60).map { 100 + 5 * sin(Double($0) / 3) })
+        guard let result = MonteCarlo.simulate(candles: data, horizonDays: 21, replays: 500) else {
+            return XCTFail("The simulation returned nothing")
+        }
+        let last = result.bands.last ?? []
+        XCTAssertEqual(last.count, 5)
+        XCTAssertEqual(last[0], result.p5)
+        XCTAssertEqual(last[1], result.p25)
+        XCTAssertEqual(last[2], result.p50)
+        XCTAssertEqual(last[3], result.p75)
+        XCTAssertEqual(last[4], result.p95)
+    }
+
     /// A steady 1% daily rise crosses +5% within 21 days and never reaches the stop.
     func testSteadyRiseReachesTheTargetFirst() {
         let data = steady(1.01)

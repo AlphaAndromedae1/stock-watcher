@@ -26,7 +26,7 @@ public struct MonteCarloResult: Sendable, Equatable {
     public let p95: Double
     public let probUp: Double           // fraction of paths ending above start
     public let meanEnd: Double
-    public let bands: [[Double]]         // per-step [p10, p50, p90] for the fan
+    public let bands: [[Double]]         // per-step [p5, p25, p50, p75, p95], across all replays
     public let probTarget: Double?       // if a target was supplied: paths that reach it before the stop
     public let probStop: Double?         // if a stop was supplied: paths that reach it before the target
 }
@@ -60,9 +60,9 @@ public enum MonteCarlo {
         var ends: [Double] = []
         ends.reserveCapacity(replays)
 
-        let bandPathCount = min(replays, 800)
-        var bandPaths: [[Double]] = []
-        bandPaths.reserveCapacity(bandPathCount)
+        // Every path is kept, so the percentiles the chart draws come from the same paths as the stats.
+        var paths: [[Double]] = []
+        paths.reserveCapacity(replays)
 
         var upCount = 0
         var targetCount = 0
@@ -70,8 +70,7 @@ public enum MonteCarlo {
 
         for n in 0..<replays {
             var price = start
-            let keep = n < bandPathCount
-            var path: [Double] = keep ? [price] : []
+            var path: [Double] = [price]
             // Whichever level the path reaches first decides it, so a path counts for one outcome at most.
             var firstHit = Hit.neither
             for _ in 0..<horizonDays {
@@ -83,13 +82,13 @@ public enum MonteCarlo {
                         firstHit = .stop
                     }
                 }
-                if keep { path.append(price) }
+                path.append(price)
             }
             ends.append(price)
             if price > start { upCount += 1 }
             if firstHit == .target { targetCount += 1 }
             if firstHit == .stop { stopCount += 1 }
-            if keep { bandPaths.append(path) }
+            paths.append(path)
         }
 
         let sortedEnds = ends.sorted()
@@ -102,11 +101,9 @@ public enum MonteCarlo {
         var bands: [[Double]] = []
         bands.reserveCapacity(horizonDays + 1)
         for step in 0...horizonDays {
-            var column: [Double] = []
-            column.reserveCapacity(bandPaths.count)
-            for p in bandPaths where step < p.count { column.append(p[step]) }
-            column.sort()
-            bands.append([pctl(column, 0.10), pctl(column, 0.50), pctl(column, 0.90)])
+            let column = paths.map { $0[step] }.sorted()
+            bands.append([pctl(column, 0.05), pctl(column, 0.25), pctl(column, 0.50),
+                          pctl(column, 0.75), pctl(column, 0.95)])
         }
 
         let mean = ends.reduce(0, +) / Double(ends.count)
