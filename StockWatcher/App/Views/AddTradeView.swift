@@ -5,20 +5,46 @@ import SwiftUI
 struct AddTradeView: View {
     var onSave: (TradeRecord) -> Void
     var onCancel: () -> Void
+    /// Set when the form opens from a reconciliation gap, so the placeholder date is flagged for checking.
+    private let isDraft: Bool
 
-    @State private var symbol = ""
-    @State private var isBuy = true
-    @State private var date = Date()
-    @State private var sharesText = ""
-    @State private var priceText = ""
-    @State private var currency = "CAD"
-    @State private var fxText = "1"
-    @State private var feesText = "0"
-    @State private var account: TaxAccount = .nonRegistered
-    @State private var setupChoice = "None"
+    @State private var symbol: String
+    @State private var isBuy: Bool
+    @State private var date: Date
+    @State private var sharesText: String
+    @State private var priceText: String
+    @State private var currency: String
+    @State private var fxText: String
+    @State private var feesText: String
+    @State private var account: TaxAccount
+    @State private var setupChoice: String
+
+    init(draft: TradeDraft? = nil, onSave: @escaping (TradeRecord) -> Void, onCancel: @escaping () -> Void) {
+        self.onSave = onSave
+        self.onCancel = onCancel
+        self.isDraft = draft != nil
+        _symbol = State(initialValue: draft?.symbol ?? "")
+        _isBuy = State(initialValue: true)
+        _date = State(initialValue: draft?.date ?? Date())
+        _sharesText = State(initialValue: draft?.shares.map(Self.text) ?? "")
+        _priceText = State(initialValue: draft?.price.map(Self.text) ?? "")
+        _currency = State(initialValue: draft?.currency ?? "CAD")
+        // A U.S. listing needs its exchange rate typed in, so it's left blank rather than guessed.
+        _fxText = State(initialValue: (draft?.currency ?? "CAD") == "CAD" ? "1" : "")
+        _feesText = State(initialValue: "0")
+        _account = State(initialValue: draft?.account ?? .nonRegistered)
+        _setupChoice = State(initialValue: "None")
+    }
 
     var body: some View {
         Form {
+            if isDraft {
+                Section {
+                    Text("The date is a placeholder. Replace it with the real purchase date before saving, because the tax checks use it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
             Section("Trade") {
                 TextField("Symbol, e.g. RY.TO", text: $symbol)
                     .textInputAutocapitalization(.characters)
@@ -105,6 +131,15 @@ struct AddTradeView: View {
         return TradeRecord(symbol: cleanSymbol, date: date, isBuy: isBuy, shares: shares, price: price,
                            currency: currency, fxToCAD: fx, feesCAD: fees, account: account,
                            setup: setupChoice == "None" ? nil : setupChoice)
+    }
+
+    /// A number as text for a field, without trailing zeros. Parsed back by `number`, which ignores locale.
+    private static func text(_ value: Double) -> String {
+        var out = String(format: "%.4f", value)
+        while out.contains("."), out.hasSuffix("0") || out.hasSuffix(".") {
+            out.removeLast()
+        }
+        return out
     }
 
     /// Reads a number typed with a decimal point or a comma as a thousands separator.

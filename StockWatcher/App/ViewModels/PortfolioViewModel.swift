@@ -6,6 +6,8 @@ import Combine
 @MainActor
 final class PortfolioViewModel: ObservableObject {
     @Published private(set) var trades: [TradeRecord] = []
+    /// Read from the store, not from market data, so the holdings check works before the network load and offline.
+    @Published private(set) var holdings: [Holding] = []
     @Published private(set) var snapshots: [HoldingSnapshot] = []
     @Published private(set) var isLoading = false
     @Published private(set) var lastLoaded: Date?
@@ -14,14 +16,33 @@ final class PortfolioViewModel: ObservableObject {
 
     func onAppear() {
         trades = TradeLogStore.shared.all()
+        holdings = HoldingsStore.shared.all()
     }
 
     func refresh() async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        snapshots = await PortfolioRunner.load(HoldingsStore.shared.all())
+        holdings = HoldingsStore.shared.all()
+        snapshots = await PortfolioRunner.load(holdings)
         lastLoaded = Date()
+    }
+
+    /// Sets one holding to the trade log's shares and average cost, or removes it when the log shows no shares. The
+    /// trade log isn't changed. Called only after the user confirms. Then the market figures are reloaded, so the
+    /// risk and dividend numbers match the new holding.
+    func adoptLog(_ item: ReconciliationItem) async {
+        guard let account = item.account,
+              [.noHolding, .sharesDiffer, .noTrades].contains(item.kind) else { return }
+        if item.logShares > 1e-6 {
+            guard let cost = Reconciliation.averageCost(symbol: item.symbol, account: account, trades: trades) else { return }
+            HoldingsStore.shared.save(Holding(symbol: item.symbol, shares: item.logShares, costBasis: cost,
+                                              account: account))
+        } else {
+            HoldingsStore.shared.remove(symbol: item.symbol, account: account)
+        }
+        holdings = HoldingsStore.shared.all()
+        await refresh()
     }
 
     func addTrade(_ trade: TradeRecord) {
@@ -46,6 +67,11 @@ final class PortfolioViewModel: ObservableObject {
     }
 
     // MARK: Derived views
+
+    /// Holdings compared with the trade log, one account at a time. Nothing here changes either record.
+    var reconciliation: [ReconciliationItem] {
+        Reconciliation.compare(holdings: holdings, trades: trades)
+    }
 
     /// Holdings with a price and a CAD rate, the only ones the CAD totals can include.
     var priced: [HoldingSnapshot] {

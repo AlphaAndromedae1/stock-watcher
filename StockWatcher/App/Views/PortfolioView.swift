@@ -6,6 +6,10 @@ import SwiftUI
 struct PortfolioView: View {
     @StateObject private var model = PortfolioViewModel()
     @State private var showingAddTrade = false
+    /// The mismatch the user is asked to confirm before a holding is changed.
+    @State private var pendingUpdate: ReconciliationItem?
+    /// The prefilled trade to check and save for a gap in the log.
+    @State private var draftToAdd: TradeDraft?
 
     var body: some View {
         List {
@@ -15,6 +19,7 @@ struct PortfolioView: View {
             taxSection
             patternSection
             decisionSection
+            reconciliationSection
             tradesSection
             disclaimerSection
         }
@@ -37,6 +42,29 @@ struct PortfolioView: View {
                     showingAddTrade = false
                 })
             }
+        }
+        .sheet(item: $draftToAdd) { draft in
+            NavigationStack {
+                AddTradeView(draft: draft, onSave: { trade in
+                    model.addTrade(trade)
+                    draftToAdd = nil
+                }, onCancel: {
+                    draftToAdd = nil
+                })
+            }
+        }
+        .confirmationDialog("Update the holding from the trade log?",
+                            isPresented: Binding(get: { pendingUpdate != nil },
+                                                 set: { if !$0 { pendingUpdate = nil } }),
+                            titleVisibility: .visible,
+                            presenting: pendingUpdate) { item in
+            Button("Update holding") {
+                pendingUpdate = nil
+                Task { await model.adoptLog(item) }
+            }
+            Button("Cancel", role: .cancel) { pendingUpdate = nil }
+        } message: { item in
+            Text(updateMessage(item))
         }
         .task {
             model.onAppear()
@@ -277,6 +305,89 @@ struct PortfolioView: View {
     }
 
     // MARK: Trade log
+
+    // MARK: Holdings vs trade log
+
+    @ViewBuilder
+    private var reconciliationSection: some View {
+        let items = model.reconciliation
+        if !items.isEmpty || !model.trades.isEmpty || !model.holdings.isEmpty {
+            Section {
+                if items.isEmpty {
+                    Text("Holdings and the trade log agree.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(items) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(reconciliationTitle(item))
+                            .font(.subheadline.weight(.medium))
+                        Text(reconciliationDetail(item))
+                            .font(.caption).foregroundStyle(.secondary)
+                        reconciliationActions(item)
+                    }
+                    .padding(.vertical, 2)
+                }
+            } header: {
+                Text("Holdings vs trade log")
+            } footer: {
+                Text("Compared one account at a time. Nothing changes until you confirm. A prefilled trade has a placeholder date, which you must replace with the real purchase date.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func reconciliationActions(_ item: ReconciliationItem) -> some View {
+        let suggested = Reconciliation.draft(for: item, holdings: model.holdings, trades: model.trades, now: Date())
+        let canUpdate = [ReconciliationKind.noHolding, .sharesDiffer, .noTrades].contains(item.kind)
+        if suggested != nil || canUpdate {
+            HStack {
+                if let suggested {
+                    Button(item.kind == .noTrades ? "Add opening trade" : "Add missing trade") {
+                        draftToAdd = suggested
+                    }
+                }
+                if canUpdate {
+                    Button("Update holding from log") { pendingUpdate = item }
+                }
+            }
+            .buttonStyle(.bordered)
+            .font(.caption)
+        }
+    }
+
+    private func reconciliationTitle(_ item: ReconciliationItem) -> String {
+        let place = item.account.map { " · \($0.title)" } ?? ""
+        return "\(item.symbol)\(place)"
+    }
+
+    private func reconciliationDetail(_ item: ReconciliationItem) -> String {
+        let held = shareText(item.holdingShares)
+        let logged = shareText(item.logShares)
+        switch item.kind {
+        case .noTrades:
+            return "The holding shows \(held) shares, but the trade log has no trades here. Add the opening trade, or remove the holding if it's wrong."
+        case .noHolding:
+            return "The trade log shows \(logged) shares, but there's no holding here."
+        case .sharesDiffer:
+            return "The holding shows \(held) shares and the trade log shows \(logged)."
+        case .tradesOversold:
+            return "The log sells more shares than it buys here. Check for a missing or mistyped buy, or a sale dated before its purchase."
+        case .accountNotSet:
+            return "This holding has no account, so it can't be checked against the log. Set its account on the stock's screen in the Watchlist."
+        }
+    }
+
+    private func updateMessage(_ item: ReconciliationItem) -> String {
+        let place = item.account?.title ?? "this account"
+        if item.logShares > 1e-6 {
+            return "Set \(item.symbol) in \(place) to \(shareText(item.logShares)) shares at the trade log's average cost. Your trade log isn't changed."
+        }
+        return "Remove the \(item.symbol) holding in \(place), since the trade log shows no shares. Your trade log isn't changed."
+    }
+
+    private func shareText(_ shares: Double) -> String {
+        Fmt.number(shares, decimals: shares.rounded() == shares ? 0 : 2)
+    }
 
     @ViewBuilder
     private var tradesSection: some View {
