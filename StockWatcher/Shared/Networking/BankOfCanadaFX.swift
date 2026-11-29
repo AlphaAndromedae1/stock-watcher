@@ -6,7 +6,7 @@ import Foundation
 /// official rate the user would find on the Bank of Canada site.
 public enum BankOfCanadaFX {
 
-    public struct Rate: Equatable, Sendable {
+    public struct Rate: Equatable, Sendable, Codable {
         /// The day the rate was published for, as yyyy-MM-dd.
         public let date: String
         public let usdToCad: Double
@@ -14,7 +14,12 @@ public enum BankOfCanadaFX {
 
     /// The most recent published rate, or nil when the request fails or nothing usable comes back. It can be a business
     /// day old, so a live USD price converted with it combines today's price with yesterday's rate.
+    /// The rate is published once a business day, so today's copy is kept and the API is asked only once a day.
     public static func latest() async -> Rate? {
+        await DataCache.shared.dailyValue(Rate.self, key: "boc-latest") { await downloadLatest() }
+    }
+
+    private static func downloadLatest() async -> Rate? {
         guard let url = URL(string: "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=10"),
               let data = await fetch(url) else { return nil }
         return parseLatest(data)

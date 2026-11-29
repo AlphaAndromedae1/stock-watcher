@@ -4,7 +4,7 @@ import Foundation
 /// level is the latest close. That's one trading day behind a live quote, and the app's market data is already delayed.
 public enum CboeVIX {
 
-    public struct Level: Equatable, Sendable {
+    public struct Level: Equatable, Sendable, Codable {
         /// The trading day of the close, as CBOE publishes it (MM/dd/yyyy).
         public let date: String
         /// The latest close.
@@ -15,8 +15,13 @@ public enum CboeVIX {
 
     private static let historyURL = URL(string: "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv")
 
-    /// The latest close and its change, or nil when the file can't be fetched or parsed.
+    /// The latest close and its change. CBOE publishes once a day, so today's copy is kept, and the file is downloaded
+    /// only on the first request of the day. Nil when the file can't be fetched or parsed.
     public static func latest() async -> Level? {
+        await DataCache.shared.dailyValue(Level.self, key: "cboe-vix") { await download() }
+    }
+
+    private static func download() async -> Level? {
         guard let url = historyURL,
               let reply = try? await URLSession.shared.data(from: url),
               (reply.1 as? HTTPURLResponse)?.statusCode == 200,
