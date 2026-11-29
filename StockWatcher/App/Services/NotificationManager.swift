@@ -29,7 +29,7 @@ final class NotificationManager: @unchecked Sendable {
         for symbol in symbols {
             guard let result = try? await YahooService.shared.fetchCandles(symbol: symbol, range: .oneYear),
                   !result.candles.isEmpty else { continue }
-            let quote = YahooService.quote(from: result.meta, fallbackSymbol: symbol)
+            let quote = YahooService.quote(from: result.meta, fallbackSymbol: symbol, candles: result.candles)
             let recommendation = TechnicalAnalyzer.analyze(result.candles).summary
 
             for var alert in active where alert.symbol == symbol {

@@ -112,7 +112,7 @@ final class IdeasViewModel: ObservableObject {
         guard let result = try? await YahooService.shared.fetchCandles(symbol: entry.symbol, range: .oneYear),
               !result.candles.isEmpty else { return nil }
         let rating = TechnicalAnalyzer.analyze(result.candles)
-        let quote = YahooService.quote(from: result.meta, fallbackSymbol: entry.symbol)
+        let quote = YahooService.quote(from: result.meta, fallbackSymbol: entry.symbol, candles: result.candles)
         let setups = SetupScanner.detect(result.candles)
         return Idea(entry: entry, quote: quote, rating: rating, setups: setups)
     }

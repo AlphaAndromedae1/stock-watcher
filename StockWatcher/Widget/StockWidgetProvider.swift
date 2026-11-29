@@ -87,7 +87,7 @@ struct StockProvider: TimelineProvider {
         async let fxTask = YahooService.shared.fetchQuote(symbol: "CAD=X")     // CAD per USD
         guard let goldRes = try? await goldTask, !goldRes.candles.isEmpty,
               let fx = try? await fxTask, fx.price > 0 else { return nil }
-        let goldQuote = YahooService.quote(from: goldRes.meta, fallbackSymbol: "GC=F")  // USD/troy oz
+        let goldQuote = YahooService.quote(from: goldRes.meta, fallbackSymbol: "GC=F", candles: goldRes.candles)  // USD/troy oz
         guard goldQuote.price > 0 else { return nil }
 
         let gramsPerTroyOz = 31.1035
@@ -142,10 +142,10 @@ struct StockProvider: TimelineProvider {
                     let quote: Quote
                     let spark: [Double]
                     if let intraday, !intraday.candles.isEmpty {
-                        quote = YahooService.quote(from: intraday.meta, fallbackSymbol: item.symbol)
+                        quote = YahooService.quote(from: intraday.meta, fallbackSymbol: item.symbol, candles: intraday.candles)
                         spark = Array(intraday.candles.map(\.close).filter { $0.isFinite }.suffix(48))
                     } else {
-                        quote = YahooService.quote(from: year.meta, fallbackSymbol: item.symbol)
+                        quote = YahooService.quote(from: year.meta, fallbackSymbol: item.symbol, candles: year.candles)
                         spark = Array(year.candles.map(\.close).filter { $0.isFinite }.suffix(48))
                     }
 

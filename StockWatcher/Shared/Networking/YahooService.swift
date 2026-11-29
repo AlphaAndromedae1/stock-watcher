@@ -153,8 +153,8 @@ public final class YahooService: @unchecked Sendable {
     /// A lightweight live quote. Uses a tiny chart request so it works without a
     /// crumb — ideal for the widget and list rows.
     public func fetchQuote(symbol: String) async throws -> Quote {
-        let (_, meta) = try await fetchCandles(symbol: symbol, range: .fiveDay)
-        return Self.quote(from: meta, fallbackSymbol: symbol)
+        let (candles, meta) = try await fetchCandles(symbol: symbol, range: .fiveDay)
+        return Self.quote(from: meta, fallbackSymbol: symbol, candles: candles)
     }
 
     // MARK: - Symbol search / autocomplete (best effort)
@@ -636,11 +636,21 @@ public final class YahooService: @unchecked Sendable {
         return out
     }
 
-    static func quote(from meta: ChartResponse.Meta, fallbackSymbol: String) -> Quote {
+    /// The close of the last bar before the day of the latest bar. Nil when every bar falls on that one day, as on an
+    /// intraday chart, where the chart's own previous close is the right figure.
+    static func priorDayClose(_ candles: [Candle]) -> Double? {
+        guard let last = candles.last else { return nil }
+        let startOfDay = Calendar.current.startOfDay(for: last.date)
+        return candles.last(where: { $0.date < startOfDay })?.close
+    }
+
+    /// A quote from a chart response. The daily change is measured from the prior trading day's close. Yahoo's chart
+    /// responses don't carry `previousClose`, and `chartPreviousClose` is the close before the whole requested range.
+    /// That's right for a one-day chart and wrong for a longer one, so for a longer chart the prior close comes from
+    /// the candles.
+    static func quote(from meta: ChartResponse.Meta, fallbackSymbol: String, candles: [Candle]) -> Quote {
         let price = meta.regularMarketPrice ?? meta.chartPreviousClose ?? 0
-        // Prior *trading day* close (daily change), not the chart-range start
-        // close — otherwise a 1-year request reports a ~1-year change.
-        let prev = meta.previousClose ?? meta.chartPreviousClose ?? price
+        let prev = meta.previousClose ?? priorDayClose(candles) ?? meta.chartPreviousClose ?? price
         let name = meta.shortName ?? meta.longName ?? TSXCatalog.name(for: fallbackSymbol)
         let time = meta.regularMarketTime.map { Date(timeIntervalSince1970: $0) } ?? Date()
         return Quote(symbol: meta.symbol ?? fallbackSymbol,

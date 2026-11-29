@@ -34,7 +34,7 @@ public enum UniverseChart {
             return nil
         }
         let snapshot = Snapshot(candles: chart.candles,
-                                quote: YahooService.quote(from: chart.meta, fallbackSymbol: symbol))
+                                quote: YahooService.quote(from: chart.meta, fallbackSymbol: symbol, candles: chart.candles))
         cache.save(snapshot, key: key)
         return snapshot
     }

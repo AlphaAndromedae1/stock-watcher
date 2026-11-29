@@ -74,7 +74,7 @@ final class WatchlistViewModel: ObservableObject {
                 group.addTask {
                     guard let res = try? await service.fetchCandles(symbol: symbol, range: .oneDay),
                           !res.candles.isEmpty else { return nil }
-                    let q = YahooService.quote(from: res.meta, fallbackSymbol: symbol)
+                    let q = YahooService.quote(from: res.meta, fallbackSymbol: symbol, candles: res.candles)
                     let spark = res.candles.map(\.close).filter { $0.isFinite }
                     return (symbol, q, Array(spark.suffix(60)))
                 }

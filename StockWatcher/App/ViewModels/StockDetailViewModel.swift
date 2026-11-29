@@ -112,7 +112,7 @@ final class StockDetailViewModel: ObservableObject {
         do {
             let (candles, meta) = try await service.fetchCandles(symbol: symbol, range: range)
             chartCandles = candles
-            quote = YahooService.quote(from: meta, fallbackSymbol: symbol)
+            quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles)
             errorMessage = nil
             if !candles.isEmpty {
                 DataCache.shared.save(candles, key: candleCacheKey(range))
@@ -133,7 +133,7 @@ final class StockDetailViewModel: ObservableObject {
             rating = TechnicalAnalyzer.analyze(candles)
             ratingCandles = candles
             chartSignals = ChartSignalScanner.scan(candles)
-            if quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol) }
+            if quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
         } catch {
             if errorMessage == nil {
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

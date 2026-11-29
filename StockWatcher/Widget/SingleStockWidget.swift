@@ -90,7 +90,7 @@ struct TopPickProvider: TimelineProvider {
         let name = TSXCatalog.name(for: symbol) ?? display
         guard let result = try? await YahooService.shared.fetchCandles(symbol: symbol, range: .oneYear),
               !result.candles.isEmpty else { return nil }
-        let quote = YahooService.quote(from: result.meta, fallbackSymbol: symbol)
+        let quote = YahooService.quote(from: result.meta, fallbackSymbol: symbol, candles: result.candles)
         let rating = TechnicalAnalyzer.analyze(result.candles)
         let composite = CompositeEvaluator.evaluate(technical: rating, fundamentals: Fundamentals(), quote: quote)
         let histogram = Indicators.macd(result.candles.closes).histogram
