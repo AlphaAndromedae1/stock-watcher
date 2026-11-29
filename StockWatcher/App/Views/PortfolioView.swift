@@ -101,6 +101,9 @@ struct PortfolioView: View {
                     Text("Each holding's worst fall over the last year, times its weight, added together. The holdings' falls didn't happen on the same dates, so this is a rough guide.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
+            } else if model.holdings.isEmpty {
+                Text("Add a holding to see its risk here.")
+                    .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("Loading prices. Holdings with no price or currency rate are left out of the totals.")
                     .font(.caption).foregroundStyle(.secondary)

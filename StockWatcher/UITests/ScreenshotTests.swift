@@ -45,6 +45,9 @@ final class ScreenshotTests: XCTestCase {
             app.swipeUp()
             swipes += 1
         }
+        // Go a little further so the chart under the title is in the screenshot too.
+        app.swipeUp()
+        app.swipeUp()
     }
 
     private func attach(_ app: XCUIApplication, name: String) {
