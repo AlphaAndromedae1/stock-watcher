@@ -109,11 +109,11 @@ final class IdeasViewModel: ObservableObject {
 
     /// Runs off the main actor (nonisolated, touches no isolated state).
     private nonisolated static func evaluate(_ entry: TSXCatalog.Entry) async -> Idea? {
-        guard let result = try? await YahooService.shared.fetchCandles(symbol: entry.symbol, range: .oneYear),
-              !result.candles.isEmpty else { return nil }
-        let rating = TechnicalAnalyzer.analyze(result.candles)
-        let quote = YahooService.quote(from: result.meta, fallbackSymbol: entry.symbol, candles: result.candles)
-        let setups = SetupScanner.detect(result.candles)
+        // The rating and setups come from today's saved year of daily bars. The price is always a live request.
+        guard let candles = await DailyBars.oneYear(symbol: entry.symbol), !candles.isEmpty,
+              let quote = try? await YahooService.shared.fetchQuote(symbol: entry.symbol) else { return nil }
+        let rating = TechnicalAnalyzer.analyze(candles)
+        let setups = SetupScanner.detect(candles)
         return Idea(entry: entry, quote: quote, rating: rating, setups: setups)
     }
 }

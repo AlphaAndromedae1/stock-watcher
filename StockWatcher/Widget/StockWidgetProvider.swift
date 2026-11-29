@@ -137,11 +137,10 @@ struct StockProvider: TimelineProvider {
 
                     // Intraday (today) → true daily % + sparkline; one year → score.
                     async let intradayTask = YahooService.shared.fetchCandles(symbol: item.symbol, range: .oneDay)
-                    async let yearTask = YahooService.shared.fetchCandles(symbol: item.symbol, range: .oneYear)
                     let intraday = try? await intradayTask
-                    let year = try? await yearTask
+                    let yearCandles = await DailyBars.oneYear(symbol: item.symbol) ?? []
 
-                    guard let year, !year.candles.isEmpty else {
+                    guard !yearCandles.isEmpty else {
                         return (item.symbol, WidgetRow(symbol: display, fullSymbol: item.symbol, name: niceName, price: 0,
                                                        changePercent: 0, isUp: true, hasData: false,
                                                        score: nil, band: nil, spark: []))
@@ -155,11 +154,15 @@ struct StockProvider: TimelineProvider {
                         quote = YahooService.quote(from: intraday.meta, fallbackSymbol: item.symbol, candles: intraday.candles)
                         spark = Array(intraday.candles.map(\.close).filter { $0.isFinite }.suffix(48))
                     } else {
-                        quote = YahooService.quote(from: year.meta, fallbackSymbol: item.symbol, candles: year.candles)
-                        spark = Array(year.candles.map(\.close).filter { $0.isFinite }.suffix(48))
+                        // Market closed: the last session's close is the price, and the day before it is the reference.
+                        let last = yearCandles.last?.close ?? 0
+                        quote = Quote(symbol: item.symbol, shortName: nil, currency: nil, price: last,
+                                      previousClose: YahooService.priorDayClose(yearCandles) ?? last,
+                                      exchange: nil, asOf: Date())
+                        spark = Array(yearCandles.map(\.close).filter { $0.isFinite }.suffix(48))
                     }
 
-                    let rating = TechnicalAnalyzer.analyze(year.candles)
+                    let rating = TechnicalAnalyzer.analyze(yearCandles)
                     let composite = CompositeEvaluator.evaluate(technical: rating,
                                                                 fundamentals: Fundamentals(),
                                                                 quote: quote)
