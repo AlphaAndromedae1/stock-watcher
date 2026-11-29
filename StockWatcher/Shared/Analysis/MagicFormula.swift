@@ -205,6 +205,13 @@ public enum MagicFormula {
                 excluded.append(MagicExclusion(symbol: item.symbol, reason: "Invested capital not positive"))
                 continue
             }
+            // Return on capital is EBIT ÷ capital, so a capital figure that is a sliver of enterprise value gives a
+            // huge return that means little. Those names are excluded rather than ranked on it.
+            guard capital >= 0.05 * enterpriseValue else {
+                excluded.append(MagicExclusion(symbol: item.symbol,
+                                               reason: "Invested capital is under 5% of enterprise value, so return on capital isn't reliable"))
+                continue
+            }
 
             scored.append(Scored(input: item, marketCap: marketCap,
                                  earningsYield: ebit / enterpriseValue,

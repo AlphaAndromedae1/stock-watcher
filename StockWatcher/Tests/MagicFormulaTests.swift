@@ -106,6 +106,19 @@ final class MagicFormulaTests: XCTestCase {
         XCTAssertTrue(ranking.excluded.first?.reason.contains("Client funds") ?? false)
     }
 
+    /// Return on capital is EBIT ÷ capital, so a sliver of capital gives a meaningless return. Capital under 5% of
+    /// enterprise value (here 1 against 100) excludes the name rather than ranking it on that return.
+    func testTinyInvestedCapitalExcludesTheName() {
+        let tiny = MagicInputs(symbol: "KXS.TO", name: "Kinaxis", statementsAvailable: true, price: 10,
+                               dilutedShares: 10, ebit: 20, totalDebt: 0, cash: 0,
+                               currentAssets: 30, currentLiabilities: 30, currentDebt: 0,
+                               netPPE: 1, statementCurrency: "CAD", quoteCurrency: "CAD",
+                               otherIncome: 0)
+        let ranking = MagicFormula.rank([tiny])
+        XCTAssertTrue(ranking.rows.isEmpty)
+        XCTAssertTrue(ranking.excluded.first?.reason.contains("5% of enterprise value") ?? false)
+    }
+
     /// Greenblatt's universe here is the catalog minus financials: 72 catalog names
     /// less 14 banks and insurers, which is 58 (NVEI.TO was removed from the catalog).
     func testUniverseIsTheFiftyEightNonFinancialNames() {
