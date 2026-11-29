@@ -83,9 +83,9 @@ public enum FundamentalAnalyzer {
 
         // Balance-sheet strength — debt/equity
         if let de = f.debtToEquity {
-            // Yahoo reports this as a percentage (e.g. 55 == 0.55x). Negative equity gives a negative ratio,
-            // which must not pass the "under 1" test, so it's weak.
-            let ratio = de > 5 ? de / 100 : de
+            // Yahoo reports this as a percentage at every size (e.g. 55 == 0.55x, and 3 == 0.03x). Negative equity
+            // gives a negative ratio, which must not pass the "under 1" test, so it's weak.
+            let ratio = de / 100
             let v: Verdict = de < 0 ? .weak : (ratio < 1 ? .good : (ratio < 2 ? .fair : .weak))
             let note = de < 0 ? "Negative equity: liabilities are larger than assets."
                 : "Debt is about \(String(format: "%.2f", ratio))× equity. Lower is safer; capital-heavy sectors run higher."

@@ -79,6 +79,15 @@ final class FundamentalHealthTests: XCTestCase {
         XCTAssertNotNil(FundamentalAnalyzer.healthScore(f))
     }
 
+    /// Yahoo reports debt/equity as a percentage at every size, so 3 is 0.03×: a company with almost no debt.
+    func testLowDebtReadsAsLowNotHigh() {
+        var f = base()
+        f.debtToEquity = 3
+        XCTAssertEqual(check("Balance sheet (debt/equity)", in: f)?.verdict, .good)
+        f.debtToEquity = 0.5
+        XCTAssertEqual(check("Balance sheet (debt/equity)", in: f)?.verdict, .good)
+    }
+
     /// Negative equity means liabilities exceed assets, so it can't read as low debt.
     func testNegativeEquityIsWeakNotGood() {
         var f = base()
