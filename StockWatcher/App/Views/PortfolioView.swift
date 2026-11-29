@@ -342,7 +342,7 @@ struct PortfolioView: View {
     private func reconciliationActions(_ item: ReconciliationItem) -> some View {
         let suggested = Reconciliation.draft(for: item, holdings: model.holdings, trades: model.trades, now: Date())
         let canUpdate = [ReconciliationKind.noHolding, .sharesDiffer, .noTrades].contains(item.kind)
-        if suggested != nil || canUpdate {
+        if suggested != nil || canUpdate || item.kind == .accountNotSet {
             HStack {
                 if let suggested {
                     Button(item.kind == .noTrades ? "Add opening trade" : "Add missing trade") {
@@ -351,6 +351,11 @@ struct PortfolioView: View {
                 }
                 if canUpdate {
                     Button("Update holding from log") { pendingUpdate = item }
+                }
+                if item.kind == .accountNotSet {
+                    NavigationLink("Set account") {
+                        StockDetailView(symbol: item.symbol, name: TSXCatalog.name(for: item.symbol) ?? item.symbol)
+                    }
                 }
             }
             .buttonStyle(.bordered)
@@ -376,7 +381,7 @@ struct PortfolioView: View {
         case .tradesOversold:
             return "The log sells more shares than it buys here. Check for a missing or mistyped buy, or a sale dated before its purchase."
         case .accountNotSet:
-            return "This holding has no account, so it can't be checked against the log. Set its account on the stock's screen in the Watchlist."
+            return "This holding has no account, so it can't be checked against the log. Use Set account to open the stock and choose its account."
         }
     }
 
