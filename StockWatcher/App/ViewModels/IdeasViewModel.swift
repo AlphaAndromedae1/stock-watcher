@@ -125,6 +125,6 @@ enum StockMood {
         let vixc = try? await YahooService.shared.fetchQuote(symbol: "^VIXC")
         guard vix != nil || vixc != nil else { return nil }
         return MarketMood(vix: vix?.price, vixChangePercent: vix?.changePercent,
-                          vixc: vixc?.price, asOf: Date())
+                          vixc: vixc?.price, asOf: Date(), vixDate: vix?.date)
     }
 }

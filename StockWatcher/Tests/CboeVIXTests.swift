@@ -30,4 +30,12 @@ final class CboeVIXTests: XCTestCase {
     func testOneRowGivesNothing() {
         XCTAssertNil(CboeVIX.parse("DATE,OPEN,HIGH,LOW,CLOSE\n11/27/2026,24.89,27.52,23.81,23.81"))
     }
+
+    /// The card shows the VIX close date as "27 Nov", and shows nothing when there's no VIX.
+    func testMarketMoodShowsTheVIXCloseDate() {
+        let mood = MarketMood(vix: 23.81, vixChangePercent: -11.16, vixc: nil, asOf: Date(), vixDate: "11/27/2026")
+        XCTAssertEqual(mood.vixCloseLabel, "27 Nov")
+        let noVIX = MarketMood(vix: nil, vixChangePercent: nil, vixc: 15.9, asOf: Date(), vixDate: "11/27/2026")
+        XCTAssertNil(noVIX.vixCloseLabel)
+    }
 }

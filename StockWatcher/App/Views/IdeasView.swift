@@ -197,7 +197,9 @@ struct MarketMoodCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     if let v = mood.headline {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(mood.headlineName) · Fear gauge")
+                            Text(["\(mood.headlineName) · Fear gauge", mood.vixCloseLabel.map { "close \($0)" }]
+                                .compactMap { $0 }
+                                .joined(separator: " · "))
                                 .font(.caption2).foregroundStyle(.secondary)
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Text(Fmt.number(v, decimals: 1))

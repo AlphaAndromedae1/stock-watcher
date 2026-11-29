@@ -8,12 +8,28 @@ public struct MarketMood: Sendable, Equatable, Codable {
     public let vixChangePercent: Double?
     public let vixc: Double?
     public let asOf: Date
+    /// The day of the VIX close, as CBOE publishes it (MM/dd/yyyy). Nil when there's no VIX.
+    public let vixDate: String?
 
-    public init(vix: Double?, vixChangePercent: Double?, vixc: Double?, asOf: Date) {
+    public init(vix: Double?, vixChangePercent: Double?, vixc: Double?, asOf: Date, vixDate: String? = nil) {
         self.vix = vix
         self.vixChangePercent = vixChangePercent
         self.vixc = vixc
         self.asOf = asOf
+        self.vixDate = vixDate
+    }
+
+    /// The VIX close date written as "27 Nov", or nil when there's no VIX date or it can't be read.
+    public var vixCloseLabel: String? {
+        guard vix != nil, let vixDate else { return nil }
+        let input = DateFormatter()
+        input.locale = Locale(identifier: "en_US_POSIX")
+        input.dateFormat = "MM/dd/yyyy"
+        guard let date = input.date(from: vixDate) else { return nil }
+        let output = DateFormatter()
+        output.locale = Locale(identifier: "en_US")
+        output.dateFormat = "d MMM"
+        return output.string(from: date)
     }
 
     public enum Band: Int, Sendable, Codable, CaseIterable {
