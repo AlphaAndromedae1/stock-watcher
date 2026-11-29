@@ -78,4 +78,13 @@ final class FundamentalHealthTests: XCTestCase {
         f.returnOnEquity = 0.25
         XCTAssertNotNil(FundamentalAnalyzer.healthScore(f))
     }
+
+    /// Negative equity means liabilities exceed assets, so it can't read as low debt.
+    func testNegativeEquityIsWeakNotGood() {
+        var f = base()
+        f.debtToEquity = -150
+        XCTAssertEqual(check("Balance sheet (debt/equity)", in: f)?.verdict, .weak)
+        f.debtToEquity = -0.5
+        XCTAssertEqual(check("Balance sheet (debt/equity)", in: f)?.verdict, .weak)
+    }
 }
