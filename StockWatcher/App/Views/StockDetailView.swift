@@ -7,6 +7,8 @@ struct StockDetailView: View {
     @StateObject private var model: StockDetailViewModel
     @State private var inWatchlist: Bool
     @State private var showPositionEditor = false
+    /// The account row the position editor is working on. Nil when adding a new position.
+    @State private var editingRow: Holding?
     @State private var chartStyle: ChartStyleKind = .line
     @State private var alerts: [PriceAlert] = []
     @State private var showAddPrice = false
@@ -90,13 +92,14 @@ struct StockDetailView: View {
         .sheet(isPresented: $showPositionEditor) {
             PositionEditor(
                 symbol: displaySymbol,
-                holding: model.holding,
+                row: editingRow,
+                others: model.rows.filter { $0.id != editingRow?.id },
                 onSave: { shares, cost, account in
-                    model.saveHolding(shares: shares, costBasis: cost, account: account)
+                    model.saveHolding(shares: shares, costBasis: cost, account: account, replacing: editingRow)
                     showPositionEditor = false
                 },
                 onRemove: {
-                    model.removeHolding()
+                    if let editingRow { model.removeHolding(editingRow) }
                     showPositionEditor = false
                 })
         }
@@ -241,8 +244,25 @@ struct StockDetailView: View {
                 HStack {
                     Text("Your Position").font(.headline)
                     Spacer()
-                    Button(model.holding == nil ? "Add" : "Edit") { showPositionEditor = true }
-                        .font(.subheadline)
+                    Button("Add") {
+                        editingRow = nil
+                        showPositionEditor = true
+                    }
+                    .font(.subheadline)
+                }
+                ForEach(model.rows) { row in
+                    Button {
+                        editingRow = row
+                        showPositionEditor = true
+                    } label: {
+                        HStack {
+                            Text(row.account?.title ?? "Account not set").font(.subheadline)
+                            Spacer()
+                            Text("\(Fmt.number(row.shares, decimals: row.shares.rounded() == row.shares ? 0 : 2)) shares · avg \(Fmt.price(row.costBasis))")
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
                 if let h = model.holding, let price = model.quote?.price {
                     let gain = h.gain(at: price)
@@ -1389,7 +1409,10 @@ struct Card<Content: View>: View {
 /// Sheet to enter/edit a holding (shares + average cost).
 struct PositionEditor: View {
     let symbol: String
-    let holding: Holding?
+    /// The row being edited, or nil when adding a new position.
+    let row: Holding?
+    /// The stock's other rows, in the accounts it's already held in. A save can't land in one of these accounts.
+    let others: [Holding]
     let onSave: (Double, Double, TaxAccount?) -> Void
     let onRemove: () -> Void
 
@@ -1399,16 +1422,29 @@ struct PositionEditor: View {
     /// "none" when the account isn't set, otherwise a `TaxAccount` raw value.
     @State private var accountChoice: String
 
-    init(symbol: String, holding: Holding?,
+    init(symbol: String, row: Holding?, others: [Holding],
          onSave: @escaping (Double, Double, TaxAccount?) -> Void,
          onRemove: @escaping () -> Void) {
         self.symbol = symbol
-        self.holding = holding
+        self.row = row
+        self.others = others
         self.onSave = onSave
         self.onRemove = onRemove
-        _sharesText = State(initialValue: holding.map { Self.trimmed($0.shares) } ?? "")
-        _costText = State(initialValue: holding.map { Self.trimmed($0.costBasis) } ?? "")
-        _accountChoice = State(initialValue: holding?.account?.rawValue ?? "none")
+        _sharesText = State(initialValue: row.map { Self.trimmed($0.shares) } ?? "")
+        _costText = State(initialValue: row.map { Self.trimmed($0.costBasis) } ?? "")
+        // A new position starts in an account the stock isn't held in yet, where possible.
+        let firstFree = TaxAccount.allCases.first { account in !others.contains { $0.account == account } }
+        _accountChoice = State(initialValue: row?.account?.rawValue ?? firstFree?.rawValue ?? "none")
+    }
+
+    /// The account picked, or nil for "not set".
+    private var chosenAccount: TaxAccount? {
+        accountChoice == "none" ? nil : TaxAccount(rawValue: accountChoice)
+    }
+
+    /// True when the chosen account already holds this stock in another row.
+    private var conflicts: Bool {
+        others.contains { $0.account == chosenAccount }
     }
 
     var body: some View {
@@ -1438,9 +1474,14 @@ struct PositionEditor: View {
                         }
                     }
                 } footer: {
-                    Text("The account lets the Portfolio screen show withholding and placement notes for this holding.")
+                    if conflicts {
+                        Text("\(symbol) is already held in this account. Edit that position instead.")
+                            .foregroundStyle(.orange)
+                    } else {
+                        Text("The account lets the Portfolio screen show withholding and placement notes for this holding.")
+                    }
                 }
-                if holding != nil {
+                if row != nil {
                     Section {
                         Button("Remove position", role: .destructive) { onRemove() }
                     }
@@ -1454,9 +1495,9 @@ struct PositionEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let account = accountChoice == "none" ? nil : TaxAccount(rawValue: accountChoice)
-                        onSave(Self.parse(sharesText), Self.parse(costText), account)
+                        onSave(Self.parse(sharesText), Self.parse(costText), chosenAccount)
                     }
+                    .disabled(conflicts)
                 }
             }
         }

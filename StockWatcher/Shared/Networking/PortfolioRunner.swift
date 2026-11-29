@@ -19,15 +19,24 @@ public struct HoldingSnapshot: Sendable {
 /// pause between batches, as the rankings are. Nothing here runs at launch.
 public enum PortfolioRunner {
 
+    /// One snapshot per holding row. A stock held in two accounts gets its market data fetched once and used for both.
     public static func load(_ holdings: [Holding]) async -> [HoldingSnapshot] {
         let usdToCad = (try? await YahooService.shared.fetchQuote(symbol: "CAD=X"))?.price
-        let byKey = Dictionary(holdings.map { ($0.symbol, $0) }, uniquingKeysWith: { first, _ in first })
-        let loaded: [String: HoldingSnapshot] = await mapInBatches(holdings.map { $0.symbol }) {
+        let firstBySymbol = Dictionary(holdings.map { ($0.symbol, $0) }, uniquingKeysWith: { first, _ in first })
+        let market: [String: HoldingSnapshot] = await mapInBatches(Array(firstBySymbol.keys).sorted()) {
             (symbol: String) async -> HoldingSnapshot? in
-            guard let holding = byKey[symbol] else { return nil }
-            return await loadOne(holding, usdToCad: usdToCad)
+            guard let representative = firstBySymbol[symbol] else { return nil }
+            return await loadOne(representative, usdToCad: usdToCad)
         }
-        return loaded.values.sorted { $0.holding.symbol < $1.holding.symbol }
+        return holdings.compactMap { row -> HoldingSnapshot? in
+            guard let data = market[row.symbol] else { return nil }
+            return HoldingSnapshot(holding: row, currency: data.currency, price: data.price,
+                                   fxToCAD: data.fxToCAD, maxDrawdown: data.maxDrawdown,
+                                   fundamentals: data.fundamentals, sector: data.sector)
+        }
+        .sorted { a, b in
+            a.holding.symbol != b.holding.symbol ? a.holding.symbol < b.holding.symbol : a.holding.id < b.holding.id
+        }
     }
 
     /// Monthly adjusted prices for every symbol with a buy, plus XIC.TO, then the decision record.

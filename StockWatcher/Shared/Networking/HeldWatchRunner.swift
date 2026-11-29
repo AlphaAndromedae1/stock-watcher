@@ -11,16 +11,16 @@ public enum HeldWatchRunner {
         if let last = store.lastRun, now.timeIntervalSince(last) < interval { return [] }
         store.lastRun = now
 
-        let holdings = HoldingsStore.shared.all()
-        guard !holdings.isEmpty else { return [] }
+        // One check per stock, however many accounts hold it, so a stock never alerts twice.
+        let symbols = Array(Set(HoldingsStore.shared.all().map { $0.symbol })).sorted()
+        guard !symbols.isEmpty else { return [] }
 
         // The Magic Formula ranking comes from its 24-hour cache, with no request. Without a fresh ranking, the
         // top-third check keeps the earlier reading.
         let topThird = topThirdSymbols()
         var states = store.all()
         var alerts: [HeldAlert] = []
-        for holding in holdings {
-            let symbol = holding.symbol
+        for symbol in symbols {
             let fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
             let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
             let zone = series.flatMap { Altman.zScore(AnnualYears.build($0, maxYears: 1)) }?.zone

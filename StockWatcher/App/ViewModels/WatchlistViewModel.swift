@@ -38,8 +38,8 @@ final class WatchlistViewModel: ObservableObject {
 
     /// Refresh the holdings cache from the store (cheap; call on appear/refresh).
     func refreshHoldings() {
-        holdings = Dictionary(HoldingsStore.shared.all().map { ($0.symbol, $0) },
-                              uniquingKeysWith: { first, _ in first })
+        // One row per stock, with the accounts added together, so the watchlist and its summary count each share once.
+        holdings = HoldingsStore.combined(HoldingsStore.shared.all())
     }
 
     private let store = WatchlistStore.shared

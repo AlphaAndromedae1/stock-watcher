@@ -35,7 +35,10 @@ final class StockDetailViewModel: ObservableObject {
     @Published var isLoadingChart = false
     @Published var isLoadingRating = false
     @Published var errorMessage: String?
-    @Published var holding: Holding?
+    /// Every account's row for this stock. The same stock can be held in more than one account.
+    @Published private(set) var rows: [Holding] = []
+    /// The stock's positions added together, for the summary figures.
+    var holding: Holding? { HoldingsStore.combined(rows)[symbol] }
     @Published var scoreHistory: [ScoreSample] = []
     @Published var news: [NewsItem] = []
     @Published var newsTone: NewsTone?
@@ -50,24 +53,28 @@ final class StockDetailViewModel: ObservableObject {
         self.symbol = symbol
         self.name = name
         self.range = SettingsStore.shared.defaultRange
-        self.holding = HoldingsStore.shared.holding(symbol: symbol)
+        self.rows = HoldingsStore.shared.holdings(symbol: symbol)
         self.scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
     }
 
-    func saveHolding(shares: Double, costBasis: Double, account: TaxAccount? = nil) {
-        if shares > 0 {
-            let h = Holding(symbol: symbol, shares: shares, costBasis: costBasis, account: account)
-            HoldingsStore.shared.save(h)
-            holding = h
-        } else {
-            HoldingsStore.shared.remove(symbol: symbol)
-            holding = nil
+    /// Saves one account's position. Moving a position to another account removes the original row, so the same
+    /// position is never counted twice. The editor blocks saving into an account that already has a row.
+    func saveHolding(shares: Double, costBasis: Double, account: TaxAccount?, replacing original: Holding?) {
+        if let original, original.account != account {
+            HoldingsStore.shared.remove(symbol: symbol, account: original.account)
         }
+        if shares > 0 {
+            HoldingsStore.shared.save(Holding(symbol: symbol, shares: shares, costBasis: costBasis, account: account))
+        } else {
+            HoldingsStore.shared.remove(symbol: symbol, account: account)
+        }
+        rows = HoldingsStore.shared.holdings(symbol: symbol)
     }
 
-    func removeHolding() {
-        HoldingsStore.shared.remove(symbol: symbol)
-        holding = nil
+    /// Removes one account's position.
+    func removeHolding(_ row: Holding) {
+        HoldingsStore.shared.remove(symbol: symbol, account: row.account)
+        rows = HoldingsStore.shared.holdings(symbol: symbol)
     }
 
     private func candleCacheKey(_ range: ChartRange) -> String {
