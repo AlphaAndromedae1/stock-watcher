@@ -42,6 +42,15 @@ final class NotificationManager: @unchecked Sendable {
         }
 
         await checkVIX()
+        await checkHeld()
+    }
+
+    /// Alerts for held names: a move into distress, a fall out of the top third, and earnings within a week.
+    /// Runs at most once every 12 hours, inside the same alerts setting.
+    private func checkHeld() async {
+        for alert in await HeldWatchRunner.checkIfDue() {
+            await fire(title: "Holding update", body: "\(alert.symbol) \(alert.text)")
+        }
     }
 
     private func evaluate(_ alert: PriceAlert, price: Double, rec: Recommendation) -> String? {

@@ -54,9 +54,9 @@ final class StockDetailViewModel: ObservableObject {
         self.scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
     }
 
-    func saveHolding(shares: Double, costBasis: Double) {
+    func saveHolding(shares: Double, costBasis: Double, account: TaxAccount? = nil) {
         if shares > 0 {
-            let h = Holding(symbol: symbol, shares: shares, costBasis: costBasis)
+            let h = Holding(symbol: symbol, shares: shares, costBasis: costBasis, account: account)
             HoldingsStore.shared.save(h)
             holding = h
         } else {

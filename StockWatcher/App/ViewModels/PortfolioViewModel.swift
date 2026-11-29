@@ -75,9 +75,19 @@ final class PortfolioViewModel: ObservableObject {
                                     dividendRate: item.fundamentals.dividendRate,
                                     dividendYield: item.fundamentals.dividendYield,
                                     exDividendDate: item.fundamentals.exDividendDate,
-                                    currency: item.currency, fxToCAD: fx)
+                                    currency: item.currency, fxToCAD: fx, account: item.holding.account)
         }
         return DividendCalendar.summarize(positions, account: SettingsStore.shared.taxAccount)
+    }
+
+    /// Placement notes for each priced holding. Holdings without an account get a prompt only where withholding
+    /// could matter.
+    var placementHints: [PlacementHint] {
+        priced.compactMap { item in
+            PlacementHints.hint(symbol: item.holding.symbol, account: item.holding.account,
+                                dividendYield: item.fundamentals.dividendYield,
+                                marketValueCAD: item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0))
+        }
     }
 
     var ledger: (positions: [String: TradeLedger.Position], sales: [TradeLedger.Sale]) {

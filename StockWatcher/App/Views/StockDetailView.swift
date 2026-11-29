@@ -91,8 +91,8 @@ struct StockDetailView: View {
             PositionEditor(
                 symbol: displaySymbol,
                 holding: model.holding,
-                onSave: { shares, cost in
-                    model.saveHolding(shares: shares, costBasis: cost)
+                onSave: { shares, cost, account in
+                    model.saveHolding(shares: shares, costBasis: cost, account: account)
                     showPositionEditor = false
                 },
                 onRemove: {
@@ -1390,15 +1390,17 @@ struct Card<Content: View>: View {
 struct PositionEditor: View {
     let symbol: String
     let holding: Holding?
-    let onSave: (Double, Double) -> Void
+    let onSave: (Double, Double, TaxAccount?) -> Void
     let onRemove: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var sharesText: String
     @State private var costText: String
+    /// "none" when the account isn't set, otherwise a `TaxAccount` raw value.
+    @State private var accountChoice: String
 
     init(symbol: String, holding: Holding?,
-         onSave: @escaping (Double, Double) -> Void,
+         onSave: @escaping (Double, Double, TaxAccount?) -> Void,
          onRemove: @escaping () -> Void) {
         self.symbol = symbol
         self.holding = holding
@@ -1406,6 +1408,7 @@ struct PositionEditor: View {
         self.onRemove = onRemove
         _sharesText = State(initialValue: holding.map { Self.trimmed($0.shares) } ?? "")
         _costText = State(initialValue: holding.map { Self.trimmed($0.costBasis) } ?? "")
+        _accountChoice = State(initialValue: holding?.account?.rawValue ?? "none")
     }
 
     var body: some View {
@@ -1427,6 +1430,16 @@ struct PositionEditor: View {
                             .multilineTextAlignment(.trailing)
                     }
                 }
+                Section {
+                    Picker("Account", selection: $accountChoice) {
+                        Text("Not set").tag("none")
+                        ForEach(TaxAccount.allCases, id: \.rawValue) { account in
+                            Text(account.title).tag(account.rawValue)
+                        }
+                    }
+                } footer: {
+                    Text("The account lets the Portfolio screen show withholding and placement notes for this holding.")
+                }
                 if holding != nil {
                     Section {
                         Button("Remove position", role: .destructive) { onRemove() }
@@ -1440,7 +1453,10 @@ struct PositionEditor: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { onSave(Self.parse(sharesText), Self.parse(costText)) }
+                    Button("Save") {
+                        let account = accountChoice == "none" ? nil : TaxAccount(rawValue: accountChoice)
+                        onSave(Self.parse(sharesText), Self.parse(costText), account)
+                    }
                 }
             }
         }

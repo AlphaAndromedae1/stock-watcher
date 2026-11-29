@@ -11,7 +11,9 @@ struct PortfolioView: View {
         List {
             riskSection
             dividendSection
+            placementSection
             taxSection
+            patternSection
             decisionSection
             tradesSection
             disclaimerSection
@@ -119,6 +121,29 @@ struct PortfolioView: View {
         }
     }
 
+    // MARK: Account placement
+
+    @ViewBuilder
+    private var placementSection: some View {
+        let hints = model.placementHints
+        if !hints.isEmpty {
+            Section {
+                ForEach(hints) { hint in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(hint.symbol).font(.subheadline.weight(.medium))
+                        Text(hint.text)
+                            .font(.caption2)
+                            .foregroundStyle(hint.review ? Color.orange : Color.secondary)
+                    }
+                }
+            } header: {
+                Text("Account placement")
+            } footer: {
+                Text("Placement notes come from each holding's account. Set the account on the stock's Position editor.")
+            }
+        }
+    }
+
     // MARK: Tax checks
 
     @ViewBuilder
@@ -168,6 +193,37 @@ struct PortfolioView: View {
             Text("Tax checks")
         } footer: {
             Text("Built from the trade log only, in CAD at the rates you entered. Net gains use the 2025 one-half inclusion rate, and losses aren't carried between years. Check each item for review, not as tax advice.")
+        }
+    }
+
+    // MARK: Trading pattern
+
+    @ViewBuilder
+    private var patternSection: some View {
+        let patterns = TradingPattern.summarize(trades: model.trades, now: Date())
+        if !patterns.isEmpty {
+            Section {
+                ForEach(patterns) { pattern in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(pattern.account.title).font(.subheadline.weight(.medium))
+                            Spacer()
+                            Text("\(pattern.trades) trades").font(.caption.monospacedDigit())
+                        }
+                        if let days = pattern.averageDaysHeld {
+                            Text("Average holding period \(Int(days.rounded())) days across \(pattern.soldShares.formatted()) sold shares.")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        ForEach(pattern.flags, id: \.self) { flag in
+                            Text(flag).font(.caption2).foregroundStyle(.orange)
+                        }
+                    }
+                }
+            } header: {
+                Text("Trading pattern, last 12 months")
+            } footer: {
+                Text("A pattern to review against the CRA's business-income factors, not a verdict. Whether trading is a business depends on all the facts.")
+            }
         }
     }
 

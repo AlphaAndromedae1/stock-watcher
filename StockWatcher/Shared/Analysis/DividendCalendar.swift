@@ -14,9 +14,12 @@ public struct DividendPosition: Equatable, Sendable {
     public let currency: String
     /// CAD per one unit of the listing currency today.
     public let fxToCAD: Double
+    /// The holding's own account, when the user has set one. Nil uses the account the caller passes.
+    public let account: TaxAccount?
 
     public init(symbol: String, shares: Double, marketValueCAD: Double, dividendRate: Double?,
-                dividendYield: Double?, exDividendDate: Date?, currency: String, fxToCAD: Double) {
+                dividendYield: Double?, exDividendDate: Date?, currency: String, fxToCAD: Double,
+                account: TaxAccount? = nil) {
         self.symbol = symbol
         self.shares = shares
         self.marketValueCAD = marketValueCAD
@@ -25,6 +28,7 @@ public struct DividendPosition: Equatable, Sendable {
         self.exDividendDate = exDividendDate
         self.currency = currency
         self.fxToCAD = fxToCAD
+        self.account = account
     }
 }
 
@@ -63,8 +67,9 @@ public enum DividendCalendar {
                 gross = 0
             }
 
+            let effectiveAccount = position.account ?? account
             let note = QuantMetrics.withholding(symbol: position.symbol,
-                                                dividendYield: position.dividendYield, account: account)
+                                                dividendYield: position.dividendYield, account: effectiveAccount)
             // A withholding rate only applies where the note says there's a drag. Unknown rules count as zero.
             let rate = (note?.drag ?? 0) > 0 ? QuantMetrics.usWithholdingRate : 0
             return DividendLine(symbol: position.symbol, annualGrossCAD: gross,

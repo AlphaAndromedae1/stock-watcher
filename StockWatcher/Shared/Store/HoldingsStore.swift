@@ -5,13 +5,19 @@ public struct Holding: Codable, Equatable, Sendable, Identifiable {
     public var symbol: String
     public var shares: Double
     public var costBasis: Double     // average cost per share
+    /// The account the position is held in (a `TaxAccount` raw value). Nil until the user sets it.
+    /// Optional, so holdings saved before accounts existed still decode.
+    public var accountRaw: String?
     public var id: String { symbol }
 
-    public init(symbol: String, shares: Double, costBasis: Double) {
+    public init(symbol: String, shares: Double, costBasis: Double, account: TaxAccount? = nil) {
         self.symbol = symbol.uppercased()
         self.shares = shares
         self.costBasis = costBasis
+        self.accountRaw = account?.rawValue
     }
+
+    public var account: TaxAccount? { accountRaw.flatMap { TaxAccount(rawValue: $0) } }
 
     public var cost: Double { shares * costBasis }
     public func marketValue(at price: Double) -> Double { shares * price }
