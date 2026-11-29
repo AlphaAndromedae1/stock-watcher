@@ -281,7 +281,7 @@ final class StockDetailViewModel: ObservableObject {
         guard statementCurrency != nil, quoteCurrency != nil, statementCurrency != quoteCurrency else {
             return (1, nil)
         }
-        let usdToCad = (try? await service.fetchQuote(symbol: "CAD=X"))?.price
+        let usdToCad = await BankOfCanadaFX.latest()?.usdToCad
         let conversion = Currency.conversion(from: statementCurrency, to: quoteCurrency, usdToCad: usdToCad)
         guard conversion.converted else {
             return (nil, "Reports in \(statementCurrency ?? "") and trades in \(quoteCurrency ?? ""), and that conversion isn't supported.")

@@ -22,7 +22,7 @@ public enum MagicFormulaRunner {
         let universe = MagicFormula.universe
         let batchSize = 4
         // One exchange rate for the whole run (CAD per USD), used to convert U.S.-dollar statements.
-        let usdToCad = (try? await YahooService.shared.fetchQuote(symbol: "CAD=X"))?.price
+        let usdToCad = await BankOfCanadaFX.latest()?.usdToCad
         var inputs: [MagicInputs] = []
         var start = 0
 

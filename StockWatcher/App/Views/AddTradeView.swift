@@ -18,6 +18,8 @@ struct AddTradeView: View {
     @State private var feesText: String
     @State private var account: TaxAccount
     @State private var setupChoice: String
+    /// Says which Bank of Canada day the filled-in rate came from, or that the rate couldn't be fetched.
+    @State private var rateNote: String?
 
     init(draft: TradeDraft? = nil, onSave: @escaping (TradeRecord) -> Void, onCancel: @escaping () -> Void) {
         self.onSave = onSave
@@ -69,6 +71,12 @@ struct AddTradeView: View {
                 if currency != "CAD" {
                     TextField("CAD per USD on this date", text: $fxText)
                         .keyboardType(.decimalPad)
+                    Button("Fill in the Bank of Canada rate for this date") {
+                        Task { await fillBankOfCanadaRate() }
+                    }
+                    if let rateNote {
+                        Text(rateNote).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             } header: {
                 Text("Currency")
@@ -109,6 +117,17 @@ struct AddTradeView: View {
                 }
                 .disabled(parsedTrade == nil)
             }
+        }
+    }
+
+    /// Fills the rate with the Bank of Canada's rate for the trade date, or the last published one before it. The user
+    /// can still change it, and the note says which day it came from.
+    private func fillBankOfCanadaRate() async {
+        if let rate = await BankOfCanadaFX.rate(on: date) {
+            fxText = Self.text(rate.usdToCad)
+            rateNote = "Bank of Canada rate for \(rate.date)."
+        } else {
+            rateNote = "Couldn't reach the Bank of Canada. Enter the rate by hand."
         }
     }
 

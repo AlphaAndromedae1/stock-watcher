@@ -1,0 +1,78 @@
+import Foundation
+
+/// The Bank of Canada's daily USD/CAD rate, from its public Valet API, in Canadian dollars per U.S. dollar.
+/// It's published on business days only. A weekend or holiday takes the last rate before it, which is the usual
+/// convention for Canadian tax figures. It replaces a live market quote, so the app's conversions use the same
+/// official rate the user would find on the Bank of Canada site.
+public enum BankOfCanadaFX {
+
+    public struct Rate: Equatable, Sendable {
+        /// The day the rate was published for, as yyyy-MM-dd.
+        public let date: String
+        public let usdToCad: Double
+    }
+
+    /// The most recent published rate, or nil when the request fails or nothing usable comes back. It can be a business
+    /// day old, so a live USD price converted with it combines today's price with yesterday's rate.
+    public static func latest() async -> Rate? {
+        guard let url = URL(string: "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=10"),
+              let data = await fetch(url) else { return nil }
+        return parseLatest(data)
+    }
+
+    /// The rate for a calendar day in the user's time zone, or the last published rate before it. Nil when the
+    /// request fails or no rate is published in the ten days up to that day.
+    public static func rate(on day: Date) async -> Rate? {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        let end = formatter.string(from: day)
+        let start = formatter.string(from: day.addingTimeInterval(-10 * 86_400))
+        guard let url = URL(string: "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?start_date=\(start)&end_date=\(end)"),
+              let data = await fetch(url) else { return nil }
+        return parseOnOrBefore(data, dateString: end)
+    }
+
+    // MARK: Parsing (kept apart from the network so it can be tested with fixed JSON)
+
+    /// The newest observation that has a rate.
+    static func parseLatest(_ data: Data) -> Rate? {
+        guard let decoded = try? JSONDecoder().decode(Valet.self, from: data) else { return nil }
+        for observation in decoded.observations.reversed() {
+            if let found = rate(from: observation) { return found }
+        }
+        return nil
+    }
+
+    /// The latest observation dated on or before `dateString` that has a rate.
+    static func parseOnOrBefore(_ data: Data, dateString: String) -> Rate? {
+        guard let decoded = try? JSONDecoder().decode(Valet.self, from: data) else { return nil }
+        for observation in decoded.observations.reversed() where observation.d <= dateString {
+            if let found = rate(from: observation) { return found }
+        }
+        return nil
+    }
+
+    private static func rate(from observation: Valet.Observation) -> Rate? {
+        guard let text = observation.FXUSDCAD?.v, let value = Double(text), value > 0 else { return nil }
+        return Rate(date: observation.d, usdToCad: value)
+    }
+
+    private static func fetch(_ url: URL) async -> Data? {
+        guard let reply = try? await URLSession.shared.data(from: url),
+              (reply.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return reply.0
+    }
+
+    /// The part of the Valet JSON the app reads. Days without a rate have no FXUSDCAD entry.
+    private struct Valet: Decodable {
+        struct Observation: Decodable {
+            let d: String
+            let FXUSDCAD: Value?
+            struct Value: Decodable { let v: String }
+        }
+        let observations: [Observation]
+    }
+}

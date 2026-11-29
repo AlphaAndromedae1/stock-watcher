@@ -21,7 +21,7 @@ public enum PortfolioRunner {
 
     /// One snapshot per holding row. A stock held in two accounts gets its market data fetched once and used for both.
     public static func load(_ holdings: [Holding]) async -> [HoldingSnapshot] {
-        let usdToCad = (try? await YahooService.shared.fetchQuote(symbol: "CAD=X"))?.price
+        let usdToCad = await BankOfCanadaFX.latest()?.usdToCad
         let firstBySymbol = Dictionary(holdings.map { ($0.symbol, $0) }, uniquingKeysWith: { first, _ in first })
         let market: [String: HoldingSnapshot] = await mapInBatches(Array(firstBySymbol.keys).sorted()) {
             (symbol: String) async -> HoldingSnapshot? in
