@@ -5,6 +5,7 @@ struct IdeasView: View {
     @StateObject private var model = IdeasViewModel()
     @StateObject private var magic = MagicFormulaViewModel()
     @StateObject private var factors = FactorUniverseViewModel()
+    @StateObject private var tracking = TrackingViewModel()
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,7 @@ struct IdeasView: View {
                     recommendedCard
                     MagicFormulaCard(model: magic)
                     FactorUniverseCard(model: factors)
+                    TrackingCard(model: tracking)
                     disclaimer
                 }
                 .padding()
@@ -39,7 +41,11 @@ struct IdeasView: View {
             model.onAppear()
             magic.onAppear()
             factors.onAppear()
+            tracking.reload()
         }
+        // A new ranking saves a cohort, so the track record reloads when either ranking changes.
+        .onChange(of: magic.ranking) { _, _ in tracking.reload() }
+        .onChange(of: factors.ranking) { _, _ in tracking.reload() }
         .refreshable { await model.refresh() }
     }
 

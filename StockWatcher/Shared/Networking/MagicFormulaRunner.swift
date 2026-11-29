@@ -49,6 +49,9 @@ public enum MagicFormulaRunner {
 
         let ranking = MagicFormula.rank(inputs)
         DataCache.shared.save(ranking, key: cacheKey)
+        // The first run of each month is that month's cohort, followed forward by the track record.
+        RankingHistoryStore.shared.recordIfNeeded(
+            source: "magic", names: ranking.rows.map { TrackedName(symbol: $0.symbol, rank: $0.rank) })
         // Clear out anything else the app has stopped using.
         _ = DataCache.shared.purge(olderThan: 7 * 24 * 60 * 60)
         return ranking

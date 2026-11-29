@@ -1,0 +1,88 @@
+import SwiftUI
+
+/// The track record of saved rankings. Each month's cohort is measured forward on request.
+/// Tracking is informational only and never part of the Stock Watcher Score.
+struct TrackingCard: View {
+    @ObservedObject var model: TrackingViewModel
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Ranking track record", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(.headline)
+                Text("Each month's ranking is saved and followed forward. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and includes banks. Saved on this phone only, so it's lost if the app is reinstalled.")
+                    .font(.caption).foregroundStyle(.secondary)
+
+                if model.cohorts.isEmpty {
+                    Text("No rankings saved yet. Run the Magic Formula or the factor ranking, and this month's ranking is saved.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(model.cohorts) { cohort in
+                        cohortRow(cohort)
+                    }
+                }
+            }
+        }
+    }
+
+    private func cohortRow(_ cohort: RankingSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(cohort.source == "magic" ? "Magic Formula" : "Factor ranking")
+                        .font(.subheadline.weight(.medium))
+                    Text("\(cohort.month) · \(cohort.names.count) names")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(model.reports[cohort.id] == nil ? "Measure" : "Measure again") {
+                    Task { await model.measure(cohort) }
+                }
+                .font(.subheadline)
+                .disabled(model.measuring != nil)
+            }
+            if model.measuring == cohort.id {
+                ProgressView().controlSize(.small)
+            }
+            if let report = model.reports[cohort.id] {
+                reportView(report)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func reportView(_ report: CohortReport) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if report.results.isEmpty {
+                Text("No horizon has completed yet. The first result appears three months after the ranking. Prices run through \(report.lastComplete).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(report.results, id: \.horizonMonths) { result in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(horizonTitle(result.horizonMonths))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(result.horizonMonths == 12 ? .primary : .secondary)
+                    Text("Strongest third vs weakest: \(signed(result.topMinusBottom))")
+                        .font(.caption.monospacedDigit())
+                    Text("Strongest third vs every name: \(signed(result.topMinusUniverse))")
+                        .font(.caption.monospacedDigit())
+                    if let benchmark = result.benchmarkReturn {
+                        Text("XIC.TO for reference: \(signed(benchmark))")
+                            .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    Text("\(result.namesMeasured) measured, \(result.namesDropped) with no price now. Prices through \(report.lastComplete).")
+                        .font(.caption2).foregroundStyle(.tertiary)
+                }
+            }
+        }
+    }
+
+    private func horizonTitle(_ months: Int) -> String {
+        months == 12 ? "12 months (headline)" : "\(months) months (early, mostly noise)"
+    }
+
+    private func signed(_ fraction: Double) -> String {
+        String(format: "%+.1f%%", fraction * 100)
+    }
+}
