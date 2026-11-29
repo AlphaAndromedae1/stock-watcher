@@ -1,0 +1,184 @@
+import Foundation
+
+/// Serves fixed sample responses for the market-data hosts, so UI tests and screenshots don't depend on the network or
+/// on market hours. It's switched on only when the app is launched with `-UITestSampleData`. Every other host, and any
+/// path it doesn't recognise, gets a 404, which the app already handles as "not available".
+final class SampleDataProtocol: URLProtocol {
+
+    static let launchArgument = "-UITestSampleData"
+
+    private static let hosts: Set<String> = [
+        "query1.finance.yahoo.com", "query2.finance.yahoo.com", "feeds.finance.yahoo.com",
+        "www.bankofcanada.ca", "cdn.cboe.com", "cdn-api.cboe.com"
+    ]
+    private static var enabled = false
+
+    /// Turns the sample responses on for every session that uses the default protocol set, including URLSession.shared.
+    static func enable() {
+        enabled = true
+        URLProtocol.registerClass(SampleDataProtocol.self)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        guard enabled, let host = request.url?.host else { return false }
+        return hosts.contains(host)
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let url = request.url else {
+            respond(status: 404, body: Data(), type: "text/plain")
+            return
+        }
+        let answer = SampleDataProtocol.answer(for: url)
+        respond(status: answer.status, body: answer.body, type: answer.type)
+    }
+
+    override func stopLoading() {}
+
+    private func respond(status: Int, body: Data, type: String) {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                                             headerFields: ["Content-Type": type]) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if !body.isEmpty { client?.urlProtocol(self, didLoad: body) }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    // MARK: Routing
+
+    private static func answer(for url: URL) -> (status: Int, body: Data, type: String) {
+        let path = url.path
+        let query = Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems ?? []).map { ($0.name, $0.value ?? "") })
+
+        if url.host == "www.bankofcanada.ca", path.contains("FXUSDCAD") {
+            // A date range comes back oldest first; the recent-observations request comes back newest first, as the API does.
+            return (200, bankOfCanadaJSON(ascending: query["start_date"] != nil), "application/json")
+        }
+        if let host = url.host, host.hasSuffix("cboe.com"), path.hasSuffix("VIX_History.csv") {
+            return (200, Data(vixCSV().utf8), "text/csv")
+        }
+        if url.host == "query1.finance.yahoo.com" || url.host == "query2.finance.yahoo.com", path.hasPrefix("/v8/finance/chart/") {
+            let symbol = String(path.dropFirst("/v8/finance/chart/".count))
+            return (200, chartJSON(symbol: symbol, range: query["range"] ?? "1mo", interval: query["interval"] ?? "1d"),
+                    "application/json")
+        }
+        return (404, Data(), "text/plain")
+    }
+
+    // MARK: Chart
+
+    /// A chart response with bars ending at the sample date. Quote-summary, search, news and statements are left out, so
+    /// the app shows those as unavailable, as it does when Yahoo is unreachable.
+    private static func chartJSON(symbol: String, range: String, interval: String) -> Data {
+        let count: Int
+        switch (interval, range) {
+        case ("5m", _): count = 78
+        case ("30m", _): count = 65
+        case ("1wk", _): count = 260
+        case ("1mo", _): count = 60
+        default: count = range == "1mo" ? 21 : (range == "6mo" ? 126 : 252)
+        }
+        let step: Int
+        switch interval {
+        case "5m": step = 300
+        case "30m": step = 1800
+        case "1wk": step = 604_800
+        case "1mo": step = 2_629_800
+        default: step = 86_400
+        }
+        let end = Int(sampleDate.timeIntervalSince1970)
+        let times = (0..<count).map { end - (count - 1 - $0) * step }
+        let closes = pricePath(symbol: symbol, count: count)
+        let volumes = Array(repeating: 1_000_000.0, count: count)
+        let currency = symbol.hasSuffix(".TO") ? "CAD" : "USD"
+
+        let meta: [String: Any] = [
+            "symbol": symbol,
+            "currency": currency,
+            "exchangeName": symbol.hasSuffix(".TO") ? "TOR" : "NMS",
+            "shortName": symbol,
+            "regularMarketPrice": closes.last ?? 0,
+            "chartPreviousClose": closes.first ?? 0,
+            "regularMarketTime": times.last ?? end
+        ]
+        let quote: [String: Any] = [
+            "open": closes, "high": closes, "low": closes, "close": closes, "volume": volumes
+        ]
+        let result: [String: Any] = [
+            "meta": meta,
+            "timestamp": times,
+            "indicators": ["quote": [quote], "adjclose": [["adjclose": closes]]]
+        ]
+        let body: [String: Any] = ["chart": ["result": [result], "error": NSNull()]]
+        return (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+    }
+
+    /// A deterministic random walk seeded by the symbol, so each name keeps its own shape on every run.
+    private static func pricePath(symbol: String, count: Int) -> [Double] {
+        var rng = SplitMix64(seed: seed(symbol))
+        let isFX = symbol == "CAD=X"
+        let isVIX = symbol.hasPrefix("^VIX")
+        var price = isFX ? 1.42 : (isVIX ? 24 : 40 + Double(rng.index(160)))
+        let volatility = isFX ? 0.002 : (isVIX ? 0.02 : 0.012)
+        var out: [Double] = []
+        out.reserveCapacity(count)
+        for _ in 0..<count {
+            let step = Double(rng.index(2001)) / 1000 - 1
+            price = max(isFX ? 1.3 : 1, price * (1 + volatility * step))
+            out.append(price)
+        }
+        return out
+    }
+
+    private static func seed(_ text: String) -> UInt64 {
+        var hash: UInt64 = 1_469_598_103_934_665_603
+        for byte in text.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211
+        }
+        return hash
+    }
+
+    // MARK: Bank of Canada and CBOE
+
+    /// The sample date, 20:00 UTC on 27 November 2026, a Friday.
+    private static let sampleDate: Date = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        return calendar.date(from: DateComponents(year: 2026, month: 11, day: 27, hour: 20)) ?? Date()
+    }()
+
+    private static let businessDays: [(day: String, rate: String)] = [
+        ("2026-11-16", "1.4298"), ("2026-11-17", "1.4305"), ("2026-11-18", "1.4326"), ("2026-11-19", "1.4317"),
+        ("2026-11-20", "1.4325"), ("2026-11-23", "1.4369"), ("2026-11-24", "1.4296"), ("2026-11-25", "1.4219"),
+        ("2026-11-26", "1.4243"), ("2026-11-27", "1.4247")
+    ]
+
+    private static func bankOfCanadaJSON(ascending: Bool) -> Data {
+        let days = ascending ? businessDays : Array(businessDays.reversed())
+        let observations: [[String: Any]] = days.map { entry in
+            ["d": entry.day, "FXUSDCAD": ["v": entry.rate]]
+        }
+        return (try? JSONSerialization.data(withJSONObject: ["observations": observations])) ?? Data()
+    }
+
+    /// Twenty business days of VIX closes. The last three are the CBOE closes the app shows on the sample screens.
+    private static func vixCSV() -> String {
+        let rows: [(date: String, close: String)] = [
+            ("11/02/2026", "21.40"), ("11/03/2026", "22.10"), ("11/04/2026", "23.65"), ("11/05/2026", "24.80"),
+            ("11/06/2026", "25.30"), ("11/09/2026", "23.90"), ("11/10/2026", "22.40"), ("11/11/2026", "21.20"),
+            ("11/12/2026", "20.90"), ("11/13/2026", "21.70"), ("11/16/2026", "22.80"), ("11/17/2026", "23.20"),
+            ("11/18/2026", "24.10"), ("11/19/2026", "25.60"), ("11/20/2026", "26.40"), ("11/23/2026", "25.10"),
+            ("11/24/2026", "27.10"), ("11/25/2026", "28.29"), ("11/26/2026", "26.80"), ("11/27/2026", "23.81")
+        ]
+        var lines = ["DATE,OPEN,HIGH,LOW,CLOSE"]
+        for row in rows {
+            lines.append("\(row.date),\(row.close),\(row.close),\(row.close),\(row.close)")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+}

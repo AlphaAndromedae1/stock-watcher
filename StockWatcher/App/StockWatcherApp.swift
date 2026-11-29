@@ -4,6 +4,13 @@ import SwiftUI
 struct StockWatcherApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // UI tests launch with fixed sample market data, so screenshots don't depend on the network or market hours.
+        if ProcessInfo.processInfo.arguments.contains(SampleDataProtocol.launchArgument) {
+            SampleDataProtocol.enable()
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

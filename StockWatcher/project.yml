@@ -81,6 +81,22 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.stockwatcher.app.tests
         GENERATE_INFOPLIST_FILE: YES
 
+  # =========================================================================
+  # UI tests: open the main screens with fixed sample market data and attach a
+  # screenshot of each. CI runs them on their own and uploads the screenshots.
+  # =========================================================================
+  StockWatcherUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stockwatcher.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: StockWatcher
+
 schemes:
   StockWatcher:
     build:
@@ -88,11 +104,13 @@ schemes:
         StockWatcher: all
         StockWidgetExtension: all
         StockWatcherTests: [test]
+        StockWatcherUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - StockWatcherTests
+        - StockWatcherUITests
     archive:
       config: Release

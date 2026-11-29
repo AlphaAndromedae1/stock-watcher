@@ -81,7 +81,41 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build/DD \
             CODE_SIGNING_ALLOWED=NO \
+            -only-testing:StockWatcherTests \
             test
+
+      - name: Capture UI screenshots (simulator, sample data)
+        working-directory: StockWatcher
+        run: |
+          set -o pipefail
+          rm -rf build/UI.xcresult
+          xcodebuild \
+            -project StockWatcher.xcodeproj \
+            -scheme StockWatcher \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DD \
+            -resultBundlePath build/UI.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:StockWatcherUITests \
+            test
+
+      - name: Export screenshots from the UI test results
+        if: always()
+        working-directory: StockWatcher
+        run: |
+          mkdir -p build/screenshots
+          if [ -d build/UI.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/UI.xcresult --output-path build/screenshots || true
+          fi
+          ls -la build/screenshots || true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: StockWatcher/build/screenshots
+          if-no-files-found: warn
 
   # ---------------------------------------------------------------------------
   # Optional: a signed .ipa for TestFlight / ad-hoc install. Requires an Apple
