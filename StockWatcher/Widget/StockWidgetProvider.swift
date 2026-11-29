@@ -84,15 +84,15 @@ struct StockProvider: TimelineProvider {
     /// Uses an intraday series so the % is the day's move and we get a sparkline.
     static func loadGoldRow() async -> WidgetRow? {
         async let goldTask = YahooService.shared.fetchCandles(symbol: "GC=F", range: .oneDay)
-        async let fxTask = YahooService.shared.fetchQuote(symbol: "CAD=X")     // CAD per USD
+        async let fxTask = BankOfCanadaFX.latest()     // CAD per USD, Bank of Canada
         guard let goldRes = try? await goldTask, !goldRes.candles.isEmpty,
-              let fx = try? await fxTask, fx.price > 0 else { return nil }
+              let usdToCad = await fxTask?.usdToCad, usdToCad > 0 else { return nil }
         let goldQuote = YahooService.quote(from: goldRes.meta, fallbackSymbol: "GC=F", candles: goldRes.candles)  // USD/troy oz
         guard goldQuote.price > 0 else { return nil }
 
         let gramsPerTroyOz = 31.1035
         func perGram10K(_ usdPerOz: Double) -> Double {
-            usdPerOz / gramsPerTroyOz * fx.price * (10.0 / 24.0)   // 10K purity, CAD
+            usdPerOz / gramsPerTroyOz * usdToCad * (10.0 / 24.0)   // 10K purity, CAD
         }
         let value = perGram10K(goldQuote.price)
         let spark = goldRes.candles.map { perGram10K($0.close) }.filter { $0.isFinite }.suffix(48)
