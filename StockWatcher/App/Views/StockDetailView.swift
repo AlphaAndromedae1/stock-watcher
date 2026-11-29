@@ -1340,6 +1340,8 @@ struct StockDetailView: View {
                         }
                         if item.id != model.news.last?.id { Divider().opacity(0.4) }
                     }
+                    Text("Source: Yahoo Finance")
+                        .font(.caption2).foregroundStyle(.secondary)
                     Text("Headline tone is on-device sentiment — informational only, not part of the score.")
                         .font(.caption2).foregroundStyle(.tertiary)
                 }
