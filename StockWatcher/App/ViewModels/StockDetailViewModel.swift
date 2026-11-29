@@ -239,6 +239,10 @@ final class StockDetailViewModel: ObservableObject {
         if let c = composite {
             ScoreHistoryStore.shared.record(symbol: symbol, score: c.score)
             scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
+            // Only a score that includes fundamentals is saved for the widgets.
+            if c.components.contains(where: { $0.label == "Fundamentals" }) {
+                FullScoreStore.shared.save(symbol: symbol, score: c.score, band: c.band)
+            }
         }
 
         await runSim()

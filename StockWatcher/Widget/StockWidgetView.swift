@@ -176,9 +176,11 @@ struct StockWidgetEntryView: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
                 .background(Color.band(band).gradient, in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                .overlay(Capsule().strokeBorder(.white.opacity(row.isTechnicalOnly ? 0.8 : 0.35),
+                                                style: StrokeStyle(lineWidth: 0.5, dash: row.isTechnicalOnly ? [2, 2] : [])))
                 .shadow(color: Color.band(band).opacity(0.5), radius: 2.5, x: 0, y: 1.5)
-                .accessibilityLabel("Score \(score), \(band.label)")
+                .accessibilityLabel(row.isTechnicalOnly ? "Technical rating \(score), \(band.label), no fundamentals"
+                                                        : "Score \(score), \(band.label)")
         } else {
             Color.clear.frame(width: 1)
         }

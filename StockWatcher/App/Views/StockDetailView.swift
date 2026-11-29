@@ -402,6 +402,11 @@ struct StockDetailView: View {
                             }
                         }
                     }
+                    if !c.components.contains(where: { $0.label == "Fundamentals" }) {
+                        Text("Fundamentals aren't available right now, so this is a technical rating only.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     scoreTrend(c.band.color)
                     Text("A weighted blend of the signals below — research aid, not advice.")
                         .font(.caption2)

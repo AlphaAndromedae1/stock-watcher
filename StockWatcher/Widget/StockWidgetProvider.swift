@@ -13,6 +13,7 @@ struct WidgetRow: Identifiable, Hashable {
     let score: Int?                       // Stock Watcher Score 0…100
     let band: CompositeEvaluator.Band?
     let spark: [Double]                   // intraday closes for the sparkline
+    var isTechnicalOnly: Bool = false     // the score comes from technicals alone, with no fundamentals
     var id: String { fullSymbol }
 }
 
@@ -163,10 +164,12 @@ struct StockProvider: TimelineProvider {
                     let composite = CompositeEvaluator.evaluate(technical: rating,
                                                                 fundamentals: Fundamentals(),
                                                                 quote: quote)
+                    let resolved = WidgetScore.resolve(technicalOnly: composite,
+                                                       saved: FullScoreStore.shared.latest(symbol: item.symbol))
                     return (item.symbol, WidgetRow(symbol: display, fullSymbol: item.symbol, name: niceName, price: quote.price,
                                                    changePercent: quote.changePercent, isUp: quote.isUp,
-                                                   hasData: true, score: composite?.score, band: composite?.band,
-                                                   spark: spark))
+                                                   hasData: true, score: resolved?.score, band: resolved?.band,
+                                                   spark: spark, isTechnicalOnly: resolved?.isTechnicalOnly ?? false))
                 }
             }
             var dict: [String: WidgetRow] = [:]

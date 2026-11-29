@@ -22,6 +22,7 @@ struct SingleStockEntry: TimelineEntry {
     let band: CompositeEvaluator.Band?
     let macd: [Double]      // recent MACD histogram values
     let hasData: Bool
+    var isTechnicalOnly: Bool = false  // the score comes from technicals alone, with no fundamentals
 
     static let sampleMACD: [Double] = [
         -0.4, -0.3, -0.2, -0.1, 0.05, 0.15, 0.3, 0.25, 0.35, 0.5, 0.45, 0.6,
@@ -93,12 +94,13 @@ struct TopPickProvider: TimelineProvider {
         let quote = YahooService.quote(from: result.meta, fallbackSymbol: symbol, candles: result.candles)
         let rating = TechnicalAnalyzer.analyze(result.candles)
         let composite = CompositeEvaluator.evaluate(technical: rating, fundamentals: Fundamentals(), quote: quote)
+        let resolved = WidgetScore.resolve(technicalOnly: composite, saved: FullScoreStore.shared.latest(symbol: symbol))
         let histogram = Indicators.macd(result.candles.closes).histogram
         let macd = Array(histogram.filter { $0.isFinite }.suffix(30))
         return SingleStockEntry(date: Date(), symbol: display, fullSymbol: symbol, name: name, price: quote.price,
                                 change: quote.change, changePercent: quote.changePercent, isUp: quote.isUp,
-                                score: composite?.score, band: composite?.band,
-                                macd: macd, hasData: true)
+                                score: resolved?.score, band: resolved?.band,
+                                macd: macd, hasData: true, isTechnicalOnly: resolved?.isTechnicalOnly ?? false)
     }
 }
 
@@ -162,8 +164,11 @@ struct SingleStockWidgetView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(bandColor(band).gradient, in: Capsule())
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                        .overlay(Capsule().strokeBorder(.white.opacity(entry.isTechnicalOnly ? 0.8 : 0.35),
+                                                        style: StrokeStyle(lineWidth: 0.5, dash: entry.isTechnicalOnly ? [2, 2] : [])))
                         .shadow(color: bandColor(band).opacity(0.5), radius: 2.5, x: 0, y: 1.5)
+                        .accessibilityLabel(entry.isTechnicalOnly ? "Technical rating \(score), \(band.label), no fundamentals"
+                                                                  : "Score \(score), \(band.label)")
                 }
             }
 
