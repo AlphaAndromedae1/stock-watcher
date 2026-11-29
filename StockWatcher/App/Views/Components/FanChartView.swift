@@ -22,6 +22,35 @@ struct FanChartView: View {
         return (low - pad)...(high + pad)
     }
 
+    /// A key for the chart: the solid and dashed lines, and the two bands.
+    private var legend: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                Capsule().fill(Color.accentColor).frame(width: 14, height: 2)
+                Text("No trend").font(.caption2).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                HStack(spacing: 2) {
+                    ForEach(0..<4, id: \.self) { _ in
+                        Capsule().fill(Color.secondary).frame(width: 3, height: 1.5)
+                    }
+                }
+                Text("Past-year trend").font(.caption2).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 2).fill(Color.accentColor.opacity(0.36)).frame(width: 12, height: 9)
+                Text("25–75%").font(.caption2).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 2).fill(Color.accentColor.opacity(0.19)).frame(width: 12, height: 9)
+                Text("5–95%").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityHidden(true)
+    }
+
     /// The x-axis ticks: today, the middle of the horizon, and its end.
     private var xTicks: [Int] {
         let end = result.horizonDays
@@ -54,6 +83,7 @@ struct FanChartView: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
         Chart {
             ForEach(steps, id: \.offset) { item in
                 AreaMark(
@@ -152,5 +182,7 @@ struct FanChartView: View {
         .frame(height: 150)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary)
+            legend
+        }
     }
 }
