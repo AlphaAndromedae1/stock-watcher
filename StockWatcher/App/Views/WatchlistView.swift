@@ -90,7 +90,7 @@ struct WatchlistView: View {
                 .onMove(perform: model.move(from:to:))
             } footer: {
                 if let updated = model.lastUpdated {
-                    Text("Updated \(Fmt.time(updated)) • Data: Yahoo Finance, delayed")
+                    Text("Updated \(Fmt.time(updated)) • Market data delayed")
                         .font(.caption2)
                 }
             }

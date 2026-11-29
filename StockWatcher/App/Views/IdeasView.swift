@@ -169,7 +169,7 @@ struct IdeasView: View {
     }
 
     private var disclaimer: some View {
-        Text("“Recommended” means a strong algorithmic technical rating — momentum/trend only, not a fundamental or advice-based recommendation. Data from Yahoo Finance, delayed. Always do your own research.")
+        Text("“Recommended” means a strong algorithmic technical rating — momentum/trend only, not a fundamental or advice-based recommendation. Market data is delayed. Always do your own research.")
             .font(.caption2)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)

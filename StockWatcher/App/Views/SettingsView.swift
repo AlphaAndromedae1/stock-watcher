@@ -148,7 +148,7 @@ struct SettingsView: View {
                         Spacer()
                         Text(Self.versionString).foregroundStyle(.secondary)
                     }
-                    Text("Data from Yahoo Finance, delayed. Research/education only — not financial advice.")
+                    Text("Market data is delayed. Research/education only — not financial advice.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

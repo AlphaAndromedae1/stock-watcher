@@ -1374,7 +1374,7 @@ struct StockDetailView: View {
     }
 
     private var disclaimer: some View {
-        Text("For research and education only — not financial advice. Ratings are algorithmic signals derived from price data (methodology mirrors TradingView). Data from Yahoo Finance and may be delayed. Always do your own research.")
+        Text("For research and education only — not financial advice. Ratings are algorithmic signals derived from price data (methodology mirrors TradingView). Market data may be delayed. Always do your own research.")
             .font(.caption2)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
