@@ -132,6 +132,8 @@ struct SettingsView: View {
                     }
                 }
 
+                // The diagnostics screen is for development builds only, so it isn't in the release app.
+                #if DEBUG
                 Section {
                     NavigationLink {
                         DebugView()
@@ -141,6 +143,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Diagnostics for data, App Group sharing and connectivity.")
                 }
+                #endif
 
                 Section("About") {
                     HStack {
