@@ -34,8 +34,7 @@ final class IdeasViewModel: ObservableObject {
         ("TSX", "^GSPTSE"),
         ("S&P 500", "^GSPC"),
         ("Oil WTI", "CL=F"),
-        ("Gold", "GC=F"),
-        ("USD/CAD", "CAD=X")
+        ("Gold", "GC=F")
     ]
 
     private let service = YahooService.shared
@@ -75,8 +74,14 @@ final class IdeasViewModel: ObservableObject {
             for await item in group { if let item { out.append(item) } }
             return out
         }
-        // Preserve the configured order.
-        return overviewSymbols.compactMap { pair in items.first { $0.quote.symbol == pair.symbol } }
+        // Preserve the configured order. USD/CAD is the Bank of Canada's daily rate, shown last.
+        var ordered = overviewSymbols.compactMap { pair in items.first { $0.quote.symbol == pair.symbol } }
+        if let pair = await BankOfCanadaFX.latestPair() {
+            let quote = Quote(symbol: "CAD=X", shortName: nil, currency: "CAD", price: pair.latest.usdToCad,
+                              previousClose: pair.previous.usdToCad, exchange: nil, asOf: Date())
+            ordered.append(OverviewItem(name: "USD/CAD", quote: quote))
+        }
+        return ordered
     }
 
     private func scan() async {

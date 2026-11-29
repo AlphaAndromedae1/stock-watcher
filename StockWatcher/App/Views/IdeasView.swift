@@ -215,7 +215,7 @@ struct MarketMoodCard: View {
                     Spacer()
                     if let vixc = mood.vixc, mood.vix != nil {
                         VStack(alignment: .trailing, spacing: 1) {
-                            Text("VIXC · TSX").font(.caption2).foregroundStyle(.secondary)
+                            Text("VIXC · TSX · Yahoo").font(.caption2).foregroundStyle(.secondary)
                             Text(Fmt.number(vixc, decimals: 1)).font(.headline.monospacedDigit())
                         }
                     }

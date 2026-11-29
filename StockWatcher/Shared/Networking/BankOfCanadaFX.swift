@@ -19,6 +19,33 @@ public enum BankOfCanadaFX {
         await DataCache.shared.dailyValue(Rate.self, key: "boc-latest") { await downloadLatest() }
     }
 
+    /// The latest published rate and the one before it, for the day's change. Kept for the day, like `latest()`.
+    public static func latestPair() async -> (latest: Rate, previous: Rate)? {
+        guard let saved = await DataCache.shared.dailyValue(RatePair.self, key: "boc-pair", fetch: { await downloadPair() }) else {
+            return nil
+        }
+        return (saved.latest, saved.previous)
+    }
+
+    private static func downloadPair() async -> RatePair? {
+        guard let url = URL(string: "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=10"),
+              let data = await fetch(url) else { return nil }
+        let rates = recentRates(data)
+        guard rates.count >= 2 else { return nil }
+        return RatePair(latest: rates[0], previous: rates[1])
+    }
+
+    /// Every published rate in the reply, newest first.
+    private static func recentRates(_ data: Data) -> [Rate] {
+        guard let decoded = try? JSONDecoder().decode(Valet.self, from: data) else { return [] }
+        return decoded.observations.compactMap { rate(from: $0) }.sorted { $0.date > $1.date }
+    }
+
+    private struct RatePair: Codable {
+        let latest: Rate
+        let previous: Rate
+    }
+
     private static func downloadLatest() async -> Rate? {
         guard let url = URL(string: "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=10"),
               let data = await fetch(url) else { return nil }
