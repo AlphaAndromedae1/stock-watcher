@@ -22,6 +22,33 @@ struct FanChartView: View {
         return (low - pad)...(high + pad)
     }
 
+    /// The x-axis ticks: today, the middle of the horizon, and its end.
+    private var xTicks: [Int] {
+        let end = result.horizonDays
+        return end > 1 ? [0, end / 2, end] : [0]
+    }
+
+    private var horizonName: String {
+        switch result.horizonDays {
+        case 21: return "1 month"
+        case 63: return "3 months"
+        case 252: return "1 year"
+        default: return "\(result.horizonDays) days"
+        }
+    }
+
+    private func xLabel(_ day: Int) -> String {
+        if day == 0 { return "Today" }
+        if day == result.horizonDays { return horizonName }
+        return "day \(day)"
+    }
+
+    /// What VoiceOver reads for the chart: the median, the trend, the likely range and the 90% range.
+    private var summary: String {
+        let trend = result.trendMedian.last ?? result.p50
+        return "Simulated outcomes over \(horizonName). Median with no trend \(Fmt.price(result.p50)). Past-year trend median \(Fmt.price(trend)). Likely range \(Fmt.price(result.p25)) to \(Fmt.price(result.p75)). Range of 90 percent \(Fmt.price(result.p5)) to \(Fmt.price(result.p95))."
+    }
+
     private var steps: [(offset: Int, band: [Double])] {
         result.bands.enumerated().map { (offset: $0.offset, band: $0.element) }
     }
@@ -63,21 +90,53 @@ struct FanChartView: View {
                 .foregroundStyle(.secondary)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
+            if let last = steps.last {
+                PointMark(x: .value("Day", last.offset), y: .value("No trend end", last.band[2]))
+                    .symbolSize(0)
+                    .annotation(position: .top) {
+                        Text("No trend").font(.caption2).foregroundStyle(Color.accentColor)
+                    }
+            }
+            if let lastTrend = result.trendMedian.last {
+                PointMark(x: .value("Day", result.trendMedian.count - 1), y: .value("Trend end", lastTrend))
+                    .symbolSize(0)
+                    .annotation(position: .bottom) {
+                        Text("Past-year trend").font(.caption2).foregroundStyle(.secondary)
+                    }
+            }
             RuleMark(y: .value("Now", result.startPrice))
+                .annotation(position: .topLeading, alignment: .leading) {
+                    Text("Now").font(.caption2).foregroundStyle(.secondary)
+                }
                 .foregroundStyle(.secondary.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [4]))
             if let target {
                 RuleMark(y: .value("Target", target))
+                    .annotation(position: .topLeading, alignment: .leading) {
+                        Text("Target").font(.caption2).foregroundStyle(Pantone.emerald)
+                    }
                     .foregroundStyle(Pantone.emerald.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [3]))
             }
             if let stop {
                 RuleMark(y: .value("Stop", stop))
+                    .annotation(position: .topLeading, alignment: .leading) {
+                        Text("Stop").font(.caption2).foregroundStyle(Pantone.livingCoral)
+                    }
                     .foregroundStyle(Pantone.livingCoral.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [3]))
             }
         }
-        .chartXAxis(.hidden)
+        .chartXAxis {
+            AxisMarks(values: xTicks) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let day = value.as(Int.self) {
+                        Text(xLabel(day)).font(.caption2)
+                    }
+                }
+            }
+        }
         // Set from the simulated values. The automatic axis still started at zero for the area marks.
         .chartYScale(domain: yRange)
         .chartYAxis {
@@ -91,5 +150,7 @@ struct FanChartView: View {
             }
         }
         .frame(height: 150)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary)
     }
 }
