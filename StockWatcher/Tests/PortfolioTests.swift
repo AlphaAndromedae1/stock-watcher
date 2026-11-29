@@ -74,8 +74,10 @@ final class PortfolioTests: XCTestCase {
 
         XCTAssertEqual(denied.count, 1)
         XCTAssertEqual(denied.first?.replacedInRegisteredAccount, true)
-        // The only sale is denied, so no year has a net gain or loss to report.
-        XCTAssertTrue(TradeLedger.yearGains(sales: sales, denied: denied).isEmpty)
+        XCTAssertEqual(denied.first?.deniedShares ?? .nan, 10, accuracy: 1e-9)
+        XCTAssertEqual(denied.first?.deniedLossCAD ?? .nan, 50, accuracy: 1e-9)
+        // The whole loss is denied, so 2026 nets to zero.
+        XCTAssertEqual(TradeLedger.yearGains(sales: sales, denied: denied).first?.netCAD ?? .nan, 0, accuracy: 1e-9)
     }
 
     /// A repurchase in a non-registered account is still inside the window, so the loss is denied for now and
@@ -99,6 +101,35 @@ final class PortfolioTests: XCTestCase {
 
         XCTAssertEqual(TradeLedger.superficialLosses(trades: inside, sales: TradeLedger.build(inside).sales).count, 1)
         XCTAssertEqual(TradeLedger.superficialLosses(trades: outside, sales: TradeLedger.build(outside).sales).count, 0)
+    }
+
+    /// Bought 10 on 1 March at 20 and sold all 10 on 10 March at 15. Nothing was bought back, so nothing is denied.
+    /// The 50 loss counts in full. This is the bug the superficial test used to get wrong.
+    func testBuyThenSellEverythingAtALossIsNotSuperficial() {
+        let trades = [
+            trade(date(2026, 3, 1), shares: 10, price: 20),
+            trade(date(2026, 3, 10), buy: false, shares: 10, price: 15)
+        ]
+        let sales = TradeLedger.build(trades).sales
+        XCTAssertTrue(TradeLedger.superficialLosses(trades: trades, sales: sales).isEmpty)
+        XCTAssertEqual(TradeLedger.yearGains(sales: sales, denied: []).first?.netCAD ?? .nan, -50, accuracy: 1e-9)
+    }
+
+    /// Sold 100 on 10 March at a loss of 500 (proceeds 1,500, cost 2,000). Then bought back 40 on 20 March.
+    /// Only 40 of the 100 shares are matched, so 40% of the loss is denied: 200. The year nets to −300.
+    func testPartialRebuyDeniesOnlyTheMatchedShare() {
+        let trades = [
+            trade(date(2026, 1, 1), shares: 100, price: 20),
+            trade(date(2026, 3, 10), buy: false, shares: 100, price: 15),
+            trade(date(2026, 3, 20), shares: 40, price: 14)
+        ]
+        let sales = TradeLedger.build(trades).sales
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: sales)
+
+        XCTAssertEqual(denied.count, 1)
+        XCTAssertEqual(denied.first?.deniedShares ?? .nan, 40, accuracy: 1e-9)
+        XCTAssertEqual(denied.first?.deniedLossCAD ?? .nan, 200, accuracy: 1e-9)
+        XCTAssertEqual(TradeLedger.yearGains(sales: sales, denied: denied).first?.netCAD ?? .nan, -300, accuracy: 1e-9)
     }
 
     // MARK: T1135 peaks
@@ -132,9 +163,9 @@ final class PortfolioTests: XCTestCase {
 
     // MARK: Tax-loss candidates
 
-    /// 10 shares at ACB 400 (40 each) trade at 30 CAD now: unrealized loss 100. A buy on 20 March is inside 30 days
-    /// of 1 April, so the candidate is flagged. A position at a gain isn't a candidate.
-    func testTaxLossCandidatesFlagRecentBuys() {
+    /// 10 shares at ACB 400 (40 each) trade at 30 CAD now: unrealized loss 100. The buy was 12 days ago, but selling the
+    /// whole position leaves nothing held, so it isn't flagged. A position at a gain isn't a candidate.
+    func testTaxLossCandidateWithNoRebuyIsNotFlagged() {
         let trades = [
             trade("AAA.TO", date(2026, 3, 20), shares: 10, price: 40),
             trade("BBB.TO", date(2025, 1, 5), shares: 10, price: 10)
@@ -146,6 +177,19 @@ final class PortfolioTests: XCTestCase {
 
         XCTAssertEqual(candidates.map { $0.symbol }, ["AAA.TO"])
         XCTAssertEqual(candidates.first?.unrealizedLossCAD ?? .nan, -100, accuracy: 1e-9)
+        XCTAssertEqual(candidates.first?.recentBuy, false)
+    }
+
+    /// The same position, plus 5 shares bought in a TFSA on 21 March. Selling the non-registered 10 leaves those 5
+    /// held, inside the 30-day window, so the loss could be denied. The flag is raised.
+    func testTaxLossCandidateWithARegisteredRebuyIsFlagged() {
+        let trades = [
+            trade("AAA.TO", date(2026, 3, 20), shares: 10, price: 40),
+            trade("AAA.TO", date(2026, 3, 21), shares: 5, price: 30, account: .tfsa)
+        ]
+        let positions = TradeLedger.build(trades).positions
+        let candidates = TradeLedger.taxLossCandidates(positions: positions, pricesCAD: ["AAA.TO": 30],
+                                                       trades: trades, now: date(2026, 4, 1))
         XCTAssertEqual(candidates.first?.recentBuy, true)
     }
 

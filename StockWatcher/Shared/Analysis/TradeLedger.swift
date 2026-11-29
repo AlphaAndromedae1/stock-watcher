@@ -50,11 +50,23 @@ public enum TradeLedger {
         public var gainCAD: Double { proceedsCAD - costCAD }
     }
 
-    /// A sale at a loss that a repurchase within the window makes superficial, so the loss is denied.
+    /// A sale at a loss that shares of the same security, bought in the window and still held afterwards, make
+    /// superficial. Only the part of the sale those shares match is denied, in the same proportion.
     public struct SuperficialLoss: Equatable, Sendable {
         public let sale: Sale
-        /// True when the repurchase was in a registered account. Then the denied loss is lost for good.
+        /// Shares of the sale whose loss is denied.
+        public let deniedShares: Double
+        /// The denied part of the loss, in CAD, as a positive amount.
+        public let deniedLossCAD: Double
+        /// True when a registered account holds some of the replacing shares. That part of the loss is lost for good.
         public let replacedInRegisteredAccount: Bool
+    }
+
+    /// Shares bought and not yet sold, in one lot, for the first-in, first-out matching of the superficial test.
+    struct Acquisition: Equatable {
+        let date: Date
+        var shares: Double
+        let isRegistered: Bool
     }
 
     /// Net capital gain or loss for one calendar year, and the taxable share of it.
@@ -64,8 +76,8 @@ public enum TradeLedger {
         public var taxableCAD: Double { netCAD * TradeLedger.inclusionRate }
     }
 
-    /// A non-registered holding with an unrealized loss. `recentBuy` means a buy in the window would make
-    /// a sale now superficial, so it needs checking first.
+    /// A non-registered holding with an unrealized loss. `recentBuy` means shares bought in the last 30 days would
+    /// still be held after selling the position, so a loss on that sale could be denied.
     public struct TaxLossCandidate: Equatable, Sendable {
         public let symbol: String
         public let unrealizedLossCAD: Double
@@ -125,29 +137,60 @@ public enum TradeLedger {
         return (positions, sales)
     }
 
-    /// Sales at a loss with a buy of the same security within the window, in any account, on either side.
-    /// A registered repurchase makes the loss permanently lost. A non-registered one adds it to ACB instead.
+    /// A loss is superficial when shares of the same security were bought within 30 days either side of the sale and
+    /// are still held at the end of that window, across every account. Only the part of the sale those shares match
+    /// is denied. Buying and then selling the same shares within the window doesn't count, so selling a whole
+    /// position at a loss, with no rebuy, is not superficial.
     public static func superficialLosses(trades: [TradeRecord], sales: [Sale]) -> [SuperficialLoss] {
         let window = superficialWindowDays * 86_400
         return sales.compactMap { sale -> SuperficialLoss? in
-            guard sale.gainCAD < 0 else { return nil }
-            let repurchases = trades.filter { trade in
-                trade.isBuy && trade.symbol == sale.symbol
-                    && abs(trade.date.timeIntervalSince(sale.date)) <= window
-            }
-            guard !repurchases.isEmpty else { return nil }
-            return SuperficialLoss(sale: sale,
-                                   replacedInRegisteredAccount: repurchases.contains { $0.isRegistered })
+            guard sale.gainCAD < 0, sale.shares > 1e-9 else { return nil }
+            let replacing = heldAcquisitions(symbol: sale.symbol, trades: trades,
+                                             from: sale.date.addingTimeInterval(-window),
+                                             through: sale.date.addingTimeInterval(window))
+            let replacingShares = replacing.reduce(0) { $0 + $1.shares }
+            guard replacingShares > 1e-9 else { return nil }
+            let denied = min(sale.shares, replacingShares)
+            return SuperficialLoss(
+                sale: sale,
+                deniedShares: denied,
+                deniedLossCAD: -sale.gainCAD * denied / sale.shares,
+                replacedInRegisteredAccount: replacing.contains { $0.isRegistered })
         }
     }
 
-    /// Net gains by calendar year, leaving out the losses the superficial rule denies. Losses offset gains
-    /// within a year only here. Carrying losses forward between years isn't modelled.
+    /// The shares bought from `start` onward that are still held at `end`, across every account. Each sale takes the
+    /// oldest shares first, so a sale followed by a rebuy keeps only the rebuy.
+    static func heldAcquisitions(symbol: String, trades: [TradeRecord], from start: Date,
+                                 through end: Date) -> [Acquisition] {
+        var lots: [Acquisition] = []
+        for trade in ordered(trades.filter { $0.symbol == symbol && $0.date <= end }) {
+            if trade.isBuy {
+                lots.append(Acquisition(date: trade.date, shares: trade.shares, isRegistered: trade.isRegistered))
+                continue
+            }
+            var remaining = trade.shares
+            while remaining > 1e-9, !lots.isEmpty {
+                let matched = min(remaining, lots[0].shares)
+                remaining -= matched
+                lots[0].shares -= matched
+                if lots[0].shares <= 1e-9 { lots.removeFirst() }
+            }
+        }
+        return lots.filter { $0.date >= start }
+    }
+
+    /// Net gains by calendar year. The denied part of a loss doesn't count. Losses offset gains within a year only
+    /// here. Carrying losses forward between years isn't modelled.
     public static func yearGains(sales: [Sale], denied: [SuperficialLoss]) -> [YearGains] {
-        let deniedIDs = Set(denied.map { $0.sale.tradeID })
+        var deniedByID: [UUID: Double] = [:]
+        for item in denied {
+            deniedByID[item.sale.tradeID] = item.deniedLossCAD
+        }
         var byYear: [Int: Double] = [:]
-        for sale in sales where !deniedIDs.contains(sale.tradeID) {
-            byYear[year(of: sale.date), default: 0] += sale.gainCAD
+        for sale in sales {
+            // A denied loss is taken back out of the loss, so the net is higher by that amount.
+            byYear[year(of: sale.date), default: 0] += sale.gainCAD + (deniedByID[sale.tradeID] ?? 0)
         }
         return byYear.keys.sorted().map { YearGains(year: $0, netCAD: byYear[$0] ?? 0) }
     }
@@ -192,10 +235,14 @@ public enum TradeLedger {
             guard let price = pricesCAD[position.symbol] else { return nil }
             let unrealized = position.shares * price - position.acbCAD
             guard unrealized < 0 else { return nil }
-            let recent = trades.contains { trade in
-                trade.isBuy && trade.symbol == position.symbol
-                    && abs(now.timeIntervalSince(trade.date)) <= window
-            }
+            // Selling the whole non-registered position now. A recent buy matters only if shares bought in the last
+            // 30 days are still held afterwards, which is the case for shares in a registered account.
+            let sellAll = TradeRecord(symbol: position.symbol, date: now, isBuy: false, shares: position.shares,
+                                      price: 0, currency: "CAD", fxToCAD: 1, feesCAD: 0,
+                                      account: .nonRegistered, setup: nil)
+            let remaining = heldAcquisitions(symbol: position.symbol, trades: trades + [sellAll],
+                                             from: now.addingTimeInterval(-window), through: now)
+            let recent = remaining.reduce(0) { $0 + $1.shares } > 1e-9
             return TaxLossCandidate(symbol: position.symbol, unrealizedLossCAD: unrealized, recentBuy: recent)
         }
         .sorted { $0.unrealizedLossCAD < $1.unrealizedLossCAD }

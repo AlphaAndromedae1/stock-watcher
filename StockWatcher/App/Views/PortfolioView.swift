@@ -173,10 +173,12 @@ struct PortfolioView: View {
             ForEach(model.superficial, id: \.sale.tradeID) { item in
                 VStack(alignment: .leading, spacing: 2) {
                     infoRow("Superficial loss: \(item.sale.symbol)", Fmt.signedMoney(item.sale.gainCAD))
-                    Text(item.replacedInRegisteredAccount
-                         ? "A repurchase in a registered account makes this loss permanently lost."
-                         : "A repurchase within 30 days makes this loss superficial. It's added to the cost of the new shares instead.")
+                    Text("Denied on \(item.deniedShares.formatted()) of \(item.sale.shares.formatted()) shares, \(Fmt.price(item.deniedLossCAD, currency: "CAD")) of the loss.")
                         .font(.caption2).foregroundStyle(.orange)
+                    if item.replacedInRegisteredAccount {
+                        Text("Part of the replacement is in a registered account, so that part of the loss is lost for good.")
+                            .font(.caption2).foregroundStyle(.orange)
+                    }
                 }
             }
 
@@ -184,7 +186,7 @@ struct PortfolioView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     infoRow("Possible tax-loss sale: \(candidate.symbol)", Fmt.signedMoney(candidate.unrealizedLossCAD))
                     if candidate.recentBuy {
-                        Text("You bought this within the last 30 days. Selling now at a loss would be superficial.")
+                        Text("Shares bought in a registered account in the last 30 days would still be held after this sale, so the loss could be denied.")
                             .font(.caption2).foregroundStyle(.orange)
                     }
                 }
