@@ -44,7 +44,7 @@ struct FanChartView: View {
                     yEnd: .value("75th percentile", item.band[3])
                 )
                 .interpolationMethod(.monotone)
-                .foregroundStyle(Color.accentColor.opacity(0.24))
+                .foregroundStyle(Color.accentColor.opacity(0.36))
             }
             ForEach(steps, id: \.offset) { item in
                 LineMark(
