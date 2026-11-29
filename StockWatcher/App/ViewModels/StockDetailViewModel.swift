@@ -332,6 +332,10 @@ final class StockDetailViewModel: ObservableObject {
         return nil
     }
 
+    /// Counts simulation runs. Only the newest run may set `sim`, so a slower run for an earlier horizon or an
+    /// earlier trade plan can't overwrite the newer result.
+    private var simRun = 0
+
     func setSimHorizon(_ days: Int) {
         guard days != simHorizon else { return }
         simHorizon = days
@@ -340,6 +344,8 @@ final class StockDetailViewModel: ObservableObject {
 
     func runSim() async {
         guard !ratingCandles.isEmpty else { return }
+        simRun += 1
+        let run = simRun
         let candles = ratingCandles
         let horizon = simHorizon
         let plan = TradePlanStore.shared.plan(for: symbol)
@@ -347,6 +353,7 @@ final class StockDetailViewModel: ObservableObject {
             MonteCarlo.simulate(candles: candles, horizonDays: horizon,
                                 target: plan?.target, stop: plan?.stop)
         }.value
+        guard run == simRun else { return }
         sim = result
     }
 }
