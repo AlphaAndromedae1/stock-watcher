@@ -80,12 +80,22 @@ struct StockProvider: TimelineProvider {
                           vixc: vixc?.price, asOf: Date(), vixDate: vix?.date)
     }
 
+    /// Gold futures bars: the latest session's intraday bars when there are some. On a weekend, or any other time gold
+    /// isn't trading, the intraday request is empty, so the last five days' bars are used instead.
+    private static func goldSeries() async -> (candles: [Candle], meta: ChartResponse.Meta)? {
+        if let intraday = try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .oneDay),
+           !intraday.candles.isEmpty {
+            return intraday
+        }
+        return try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .fiveDay)
+    }
+
     /// 10-karat gold price per gram in CAD, from gold futures × USD/CAD.
     /// Uses an intraday series so the % is the day's move and we get a sparkline.
     static func loadGoldRow() async -> WidgetRow? {
-        async let goldTask = YahooService.shared.fetchCandles(symbol: "GC=F", range: .oneDay)
+        async let goldTask = goldSeries()
         async let fxTask = BankOfCanadaFX.latest()     // CAD per USD, Bank of Canada
-        guard let goldRes = try? await goldTask, !goldRes.candles.isEmpty,
+        guard let goldRes = await goldTask, !goldRes.candles.isEmpty,
               let usdToCad = await fxTask?.usdToCad, usdToCad > 0 else { return nil }
         let goldQuote = YahooService.quote(from: goldRes.meta, fallbackSymbol: "GC=F", candles: goldRes.candles)  // USD/troy oz
         guard goldQuote.price > 0 else { return nil }
