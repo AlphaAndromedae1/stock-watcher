@@ -116,6 +116,7 @@ public final class YahooService: @unchecked Sendable {
         config.httpCookieAcceptPolicy = .always
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.timeoutIntervalForRequest = 20
+        SampleDataProtocol.configure(config)
         session = URLSession(configuration: config)
     }
 

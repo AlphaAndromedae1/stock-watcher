@@ -73,7 +73,7 @@ public enum BankOfCanadaFX {
     }
 
     private static func fetch(_ url: URL) async -> Data? {
-        guard let reply = try? await URLSession.shared.data(from: url),
+        guard let reply = try? await SampleDataProtocol.urlSession.data(from: url),
               (reply.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return reply.0
     }

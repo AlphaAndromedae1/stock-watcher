@@ -16,7 +16,7 @@ public enum MonthlyPrices {
         guard let url = components?.url else { return nil }
         var request = URLRequest(url: url)
         request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        guard let reply = try? await URLSession.shared.data(for: request),
+        guard let reply = try? await SampleDataProtocol.urlSession.data(for: request),
               (reply.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return parse(reply.0)
     }

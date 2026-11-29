@@ -23,7 +23,7 @@ public enum CboeVIX {
 
     private static func download() async -> Level? {
         guard let url = historyURL,
-              let reply = try? await URLSession.shared.data(from: url),
+              let reply = try? await SampleDataProtocol.urlSession.data(from: url),
               (reply.1 as? HTTPURLResponse)?.statusCode == 200,
               let text = String(data: reply.0, encoding: .utf8) else { return nil }
         return parse(text)

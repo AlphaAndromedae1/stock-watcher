@@ -22,6 +22,7 @@ public final class NewsService: @unchecked Sendable {
     public init() {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
+        SampleDataProtocol.configure(config)
         session = URLSession(configuration: config)
     }
 

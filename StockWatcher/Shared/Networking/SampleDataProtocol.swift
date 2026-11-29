@@ -13,10 +13,32 @@ final class SampleDataProtocol: URLProtocol {
     ]
     private static var enabled = false
 
-    /// Turns the sample responses on for every session that uses the default protocol set, including URLSession.shared.
+    /// Turns the sample responses on. The sessions that fetch market data also name this protocol in their own
+    /// configuration (see `configure`), because a global registration alone didn't reach them in CI.
     static func enable() {
         enabled = true
         URLProtocol.registerClass(SampleDataProtocol.self)
+    }
+
+    /// Adds the sample protocol to a session's configuration while sample data is on. Otherwise the configuration is
+    /// left as it was.
+    static func configure(_ config: URLSessionConfiguration) {
+        guard enabled else { return }
+        config.protocolClasses = [SampleDataProtocol.self] + (config.protocolClasses ?? [])
+    }
+
+    private static var sampleSession: URLSession?
+
+    /// The session for plain market-data requests: the shared session normally, or a session that serves the samples
+    /// first while sample data is on.
+    static var urlSession: URLSession {
+        guard enabled else { return .shared }
+        if let sampleSession { return sampleSession }
+        let config = URLSessionConfiguration.ephemeral
+        configure(config)
+        let session = URLSession(configuration: config)
+        sampleSession = session
+        return session
     }
 
     override class func canInit(with request: URLRequest) -> Bool {
