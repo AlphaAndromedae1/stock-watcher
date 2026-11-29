@@ -99,13 +99,24 @@ public enum TradingPattern {
         return patterns
     }
 
+    /// The CRA factors this log can't measure, from IT-479R ¶11. They're shown as a checklist for the user to review.
+    public static let unmeasuredFactors = [
+        "Time spent studying markets and investigating purchases (¶11(e))",
+        "Knowledge of securities markets (¶11(c))",
+        "Buying on margin or with borrowed money (¶11(f))",
+        "Speculative shares, such as penny stocks or non-dividend payers (¶11(h))",
+        "Whether trading is part of your ordinary business (¶11(d))",
+        "Advertising a willingness to buy securities (¶11(g))"
+    ]
+
+    /// The flags are the app's own choice. The CRA sets no number, and IT-479R ¶12 says no single factor decides.
     private static func flags(trades: Int, shortShare: Double?, account: TaxAccount) -> [String] {
         var out: [String] = []
         if trades >= frequentTradesPerYear {
-            out.append("Frequent trading: \(trades) trades in the last 12 months. The CRA lists frequency among the factors for business income (IT-479R ¶11(a)).")
+            out.append("The app flags \(frequentTradesPerYear) or more trades in 12 months. The CRA sets no number. Frequency is one factor among several (IT-479R ¶11(a)).")
         }
         if let share = shortShare, share >= shortHoldShare {
-            out.append("Most sold shares were held under 30 days. Short holding periods are another CRA factor (IT-479R ¶11(b)).")
+            out.append("The app flags when half or more of sold shares were held under 30 days. The CRA sets no number. Holding period is one factor among several (IT-479R ¶11(b)).")
         }
         if !out.isEmpty && account == .tfsa {
             out.append("Business income inside a TFSA is taxable, and the tax-free shelter doesn't cover it (folio S3-F10-C1 ¶1.86).")

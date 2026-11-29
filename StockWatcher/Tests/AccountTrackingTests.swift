@@ -75,7 +75,8 @@ final class AccountTrackingTests: XCTestCase {
         XCTAssertEqual(pattern?.soldShares ?? .nan, 100, accuracy: 1e-9)
         XCTAssertEqual(pattern?.shareHeldUnder30Days ?? .nan, 0.5, accuracy: 1e-9)
         XCTAssertEqual(pattern?.averageDaysHeld ?? .nan, 34.5, accuracy: 1e-9)
-        XCTAssertTrue(pattern?.flags.contains { $0.contains("Most sold shares") } ?? false)
+        XCTAssertTrue(pattern?.flags.contains { $0.contains("half or more of sold shares") } ?? false)
+        XCTAssertTrue(pattern?.flags.contains { $0.contains("The CRA sets no number") } ?? false)
         XCTAssertTrue(pattern?.flags.contains { $0.contains("S3-F10-C1") } ?? false)
     }
 
@@ -86,7 +87,7 @@ final class AccountTrackingTests: XCTestCase {
         }
         let pattern = TradingPattern.summarize(trades: trades, now: date(2026, 6, 1)).first { $0.account == .nonRegistered }
         XCTAssertEqual(pattern?.trades, 24)
-        XCTAssertTrue(pattern?.flags.contains { $0.contains("Frequent trading") } ?? false)
+        XCTAssertTrue(pattern?.flags.contains { $0.contains("24 or more trades") } ?? false)
     }
 
     /// A sale in the TFSA isn't matched with a purchase in a non-registered account. So the TFSA sold nothing it held.

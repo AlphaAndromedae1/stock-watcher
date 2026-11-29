@@ -205,26 +205,32 @@ struct PortfolioView: View {
         let patterns = TradingPattern.summarize(trades: model.trades, now: Date())
         if !patterns.isEmpty {
             Section {
+                // The raw figures always show, whether or not a flag fires, so the numbers behind a flag are visible.
                 ForEach(patterns) { pattern in
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(pattern.account.title).font(.subheadline.weight(.medium))
-                            Spacer()
-                            Text("\(pattern.trades) trades").font(.caption.monospacedDigit())
-                        }
-                        if let days = pattern.averageDaysHeld {
-                            Text("Average holding period \(Int(days.rounded())) days across \(pattern.soldShares.formatted()) sold shares.")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
+                        Text(pattern.account.title).font(.subheadline.weight(.medium))
+                        infoRow("Trades", "\(pattern.trades)")
+                        infoRow("Shares sold", pattern.soldShares.formatted())
+                        infoRow("Average days held",
+                                pattern.averageDaysHeld.map { "\(Int($0.rounded()))" } ?? "No sales")
+                        infoRow("Sold shares held under 30 days",
+                                pattern.shareHeldUnder30Days.map { Fmt.percentFromFraction($0, decimals: 0) } ?? "No sales")
                         ForEach(pattern.flags, id: \.self) { flag in
                             Text(flag).font(.caption2).foregroundStyle(.orange)
                         }
                     }
                 }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Factors this log can't measure. Review them yourself:")
+                        .font(.caption.weight(.semibold))
+                    ForEach(TradingPattern.unmeasuredFactors, id: \.self) { factor in
+                        Text("• \(factor)").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
             } header: {
                 Text("Trading pattern, last 12 months")
             } footer: {
-                Text("A pattern to review against the CRA's business-income factors, not a verdict. Whether trading is a business depends on all the facts.")
+                Text("The flags are the app's own choice, and the CRA sets no number. No single factor decides whether trading is a business, and the whole picture does. This is a pattern to review, not a verdict.")
             }
         }
     }
