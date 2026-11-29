@@ -745,8 +745,9 @@ actor CrumbProvider {
         var req = URLRequest(url: url)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue("*/*", forHTTPHeaderField: "Accept")
-        let (data, response) = try await sendRequest(req)
+        let (data, response) = try await session.data(for: req)
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            DebugLog.shared.record(.warning, category: "yahoo", "Crumb request returned HTTP \(http.statusCode)")
             throw YahooError.http(http.statusCode)
         }
         guard let value = String(data: data, encoding: .utf8)?
