@@ -105,7 +105,10 @@ struct StockProvider: TimelineProvider {
         }
         let value = perGram10K(goldQuote.price)
         let spark = goldRes.candles.map { perGram10K($0.close) }.filter { $0.isFinite }.suffix(48)
-        return WidgetRow(symbol: "Gold 10K", fullSymbol: "GC=F", name: "Per gram · CAD",
+        // Gold trades around the clock. When the bars aren't from today, the row says it's the last session.
+        let isLatest = goldRes.candles.last.map { Calendar.current.isDateInToday($0.date) } ?? false
+        let name = isLatest ? "Per gram · CAD" : "Per gram · CAD · last session"
+        return WidgetRow(symbol: "Gold 10K", fullSymbol: "GC=F", name: name,
                          price: value, changePercent: goldQuote.changePercent, isUp: goldQuote.isUp,
                          hasData: true, score: nil, band: nil, spark: Array(spark))
     }
