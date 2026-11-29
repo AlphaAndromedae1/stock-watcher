@@ -2,7 +2,7 @@ name: iOS Build & Test
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/stockwatcher-ios ]
   pull_request:
   workflow_dispatch:
 
