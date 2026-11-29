@@ -65,6 +65,9 @@ struct FanChartView: View {
             }
         }
         .chartXAxis(.hidden)
+        // The area marks start from zero by default, which squashed the fan into a thin strip near the price.
+        // The axis now fits the simulated range instead.
+        .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis {
             AxisMarks(position: .trailing) { value in
                 AxisGridLine()
