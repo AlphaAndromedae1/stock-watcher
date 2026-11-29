@@ -16,9 +16,17 @@ public enum MonthlyPrices {
         guard let url = components?.url else { return nil }
         var request = URLRequest(url: url)
         request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        guard let reply = try? await SampleDataProtocol.urlSession.data(for: request),
-              (reply.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return parse(reply.0)
+        do {
+            let (data, response) = try await SampleDataProtocol.urlSession.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                DebugLog.shared.record(.warning, category: "history", "Monthly prices for \(symbol) returned an unexpected status")
+                return nil
+            }
+            return parse(data)
+        } catch {
+            DebugLog.shared.record(.error, category: "history", "Monthly prices for \(symbol) failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     /// Reads the chart JSON. Uses adjusted closes when Yahoo returns them, and raw closes otherwise. Bars with

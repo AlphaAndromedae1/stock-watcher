@@ -22,11 +22,22 @@ public enum CboeVIX {
     }
 
     private static func download() async -> Level? {
-        guard let url = historyURL,
-              let reply = try? await SampleDataProtocol.urlSession.data(from: url),
-              (reply.1 as? HTTPURLResponse)?.statusCode == 200,
-              let text = String(data: reply.0, encoding: .utf8) else { return nil }
-        return parse(text)
+        guard let url = historyURL else { return nil }
+        do {
+            let (data, response) = try await SampleDataProtocol.urlSession.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                DebugLog.shared.record(.warning, category: "vix", "CBOE returned an unexpected status for the VIX history")
+                return nil
+            }
+            guard let text = String(data: data, encoding: .utf8), let level = parse(text) else {
+                DebugLog.shared.record(.error, category: "vix", "The VIX history could not be read")
+                return nil
+            }
+            return level
+        } catch {
+            DebugLog.shared.record(.error, category: "vix", "VIX history request failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     /// The last two closes in the history, from a file whose rows are DATE,OPEN,HIGH,LOW,CLOSE in date order.

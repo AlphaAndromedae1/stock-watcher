@@ -34,9 +34,19 @@ public final class NewsService: @unchecked Sendable {
 
         var req = URLRequest(url: url)
         req.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await session.data(for: req),
-              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode)
-        else { return [] }
+        let data: Data
+        do {
+            let (reply, response) = try await session.data(for: req)
+            guard let http = response as? HTTPURLResponse else { return [] }
+            guard (200...299).contains(http.statusCode) else {
+                DebugLog.shared.record(.warning, category: "news", "Headlines returned HTTP \(http.statusCode) for \(symbol)")
+                return []
+            }
+            data = reply
+        } catch {
+            DebugLog.shared.record(.error, category: "news", "Headlines failed for \(symbol): \(error.localizedDescription)")
+            return []
+        }
 
         let parser = RSSParser()
         return Array(parser.parse(data).prefix(limit))

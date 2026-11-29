@@ -124,6 +124,22 @@ public final class YahooService: @unchecked Sendable {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
+    /// Sends a request through the session. A failed request, or a non-success status, is written to the error log
+    /// before the error goes on to the caller.
+    private func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let path = request.url?.path ?? "(no address)"
+        do {
+            let (data, response) = try await session.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                DebugLog.shared.record(.warning, category: "yahoo", "HTTP \(http.statusCode) for \(path)")
+            }
+            return (data, response)
+        } catch {
+            DebugLog.shared.record(.error, category: "yahoo", "Request failed for \(path): \(error.localizedDescription)")
+            throw error
+        }
+    }
+
     private func makeRequest(_ url: URL) -> URLRequest {
         var req = URLRequest(url: url)
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
@@ -139,13 +155,22 @@ public final class YahooService: @unchecked Sendable {
             "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=\(range.rawValue)&interval=\(range.interval)&includePrePost=false")
         else { throw YahooError.badURL }
 
-        let (data, response) = try await session.data(for: makeRequest(url))
+        let (data, response) = try await send(makeRequest(url))
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw YahooError.http(http.statusCode)
         }
 
-        let decoded = try JSONDecoder().decode(ChartResponse.self, from: data)
-        guard let result = decoded.chart.result?.first else { throw YahooError.empty }
+        let decoded: ChartResponse
+        do {
+            decoded = try JSONDecoder().decode(ChartResponse.self, from: data)
+        } catch {
+            DebugLog.shared.record(.error, category: "yahoo", "Chart data for \(symbol) could not be read: \(error.localizedDescription)")
+            throw error
+        }
+        guard let result = decoded.chart.result?.first else {
+            DebugLog.shared.record(.warning, category: "yahoo", "No chart data returned for \(symbol) (\(range.rawValue))")
+            throw YahooError.empty
+        }
 
         let candles = Self.candles(from: result)
         return (candles, result.meta)
@@ -172,7 +197,7 @@ public final class YahooService: @unchecked Sendable {
             "https://query1.finance.yahoo.com/v1/finance/search?q=\(encoded)&quotesCount=12&newsCount=0&listsCount=0&enableFuzzyQuery=false")
         else { return [] }
         do {
-            let (data, response) = try await session.data(for: makeRequest(url))
+            let (data, response) = try await send(makeRequest(url))
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) { return [] }
             let decoded = try JSONDecoder().decode(YahooSearchResponse.self, from: data)
             return (decoded.quotes ?? []).compactMap { h in
@@ -236,7 +261,7 @@ public final class YahooService: @unchecked Sendable {
                                         fields: [], note: "bad URL")
         }
         do {
-            let (data, response) = try await session.data(for: makeRequest(url))
+            let (data, response) = try await send(makeRequest(url))
             let status = (response as? HTTPURLResponse)?.statusCode
             guard let status, (200...299).contains(status) else {
                 let excerpt = String(data: data.prefix(120), encoding: .utf8) ?? "non-text body"
@@ -351,7 +376,7 @@ public final class YahooService: @unchecked Sendable {
         let base = "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/\(encoded)?type=\(types)&period1=1262304000&period2=\(now)"
         guard let firstURL = URL(string: base) else { return nil }
         do {
-            var (data, response) = try await session.data(for: makeRequest(firstURL))
+            var (data, response) = try await send(makeRequest(firstURL))
             // Same pattern as the other endpoints: add the crumb only if Yahoo refuses.
             if let http = response as? HTTPURLResponse, http.statusCode == 401 || http.statusCode == 403 {
                 guard let crumb = try? await crumbs.crumb(session: session, userAgent: Self.userAgent) else {
@@ -359,7 +384,7 @@ public final class YahooService: @unchecked Sendable {
                 }
                 let encodedCrumb = crumb.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? crumb
                 guard let retryURL = URL(string: base + "&crumb=\(encodedCrumb)") else { return nil }
-                (data, response) = try await session.data(for: makeRequest(retryURL))
+                (data, response) = try await send(makeRequest(retryURL))
             }
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                 return nil
@@ -453,7 +478,7 @@ public final class YahooService: @unchecked Sendable {
             "https://query2.finance.yahoo.com/v10/finance/quoteSummary/\(encodedSymbol)?modules=\(modules)&crumb=\(encodedCrumb)")
         else { throw YahooError.badURL }
 
-        let (data, response) = try await session.data(for: makeRequest(url))
+        let (data, response) = try await send(makeRequest(url))
         if let http = response as? HTTPURLResponse {
             if http.statusCode == 401 && retryOnAuth {
                 await crumbs.invalidate()
@@ -483,7 +508,7 @@ public final class YahooService: @unchecked Sendable {
             "https://query2.finance.yahoo.com/v10/finance/quoteSummary/\(encodedSymbol)?modules=\(modules)&crumb=\(encodedCrumb)")
         else { throw YahooError.badURL }
 
-        let (data, response) = try await session.data(for: makeRequest(url))
+        let (data, response) = try await send(makeRequest(url))
         if let http = response as? HTTPURLResponse {
             if http.statusCode == 401 && retryOnAuth {
                 await crumbs.invalidate()
@@ -540,7 +565,7 @@ public final class YahooService: @unchecked Sendable {
             "https://query2.finance.yahoo.com/v10/finance/quoteSummary/\(encodedSymbol)?modules=\(modules)&crumb=\(encodedCrumb)")
         else { throw YahooError.badURL }
 
-        let (data, response) = try await session.data(for: makeRequest(url))
+        let (data, response) = try await send(makeRequest(url))
         if let http = response as? HTTPURLResponse {
             if http.statusCode == 401 && retryOnAuth {
                 await crumbs.invalidate()
@@ -720,7 +745,7 @@ actor CrumbProvider {
         var req = URLRequest(url: url)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue("*/*", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: req)
+        let (data, response) = try await send(req)
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw YahooError.http(http.statusCode)
         }

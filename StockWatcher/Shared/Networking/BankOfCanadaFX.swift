@@ -73,9 +73,17 @@ public enum BankOfCanadaFX {
     }
 
     private static func fetch(_ url: URL) async -> Data? {
-        guard let reply = try? await SampleDataProtocol.urlSession.data(from: url),
-              (reply.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return reply.0
+        do {
+            let (data, response) = try await SampleDataProtocol.urlSession.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                DebugLog.shared.record(.warning, category: "bank of canada", "Rate request returned an unexpected status")
+                return nil
+            }
+            return data
+        } catch {
+            DebugLog.shared.record(.error, category: "bank of canada", "Rate request failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     /// The part of the Valet JSON the app reads. Days without a rate have no FXUSDCAD entry.

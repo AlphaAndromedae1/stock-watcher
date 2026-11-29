@@ -145,6 +145,16 @@ struct SettingsView: View {
                 }
                 #endif
 
+                Section {
+                    NavigationLink {
+                        DebugLogView()
+                    } label: {
+                        Label("Error log", systemImage: "exclamationmark.triangle")
+                    }
+                } footer: {
+                    Text("Failed requests, bad replies and crashes recorded on this device. Nothing is sent anywhere.")
+                }
+
                 Section("About") {
                     HStack {
                         Text("Version")
