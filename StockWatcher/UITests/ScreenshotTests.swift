@@ -40,14 +40,12 @@ final class ScreenshotTests: XCTestCase {
 
     /// Scrolls up until the element can be tapped or read, with a limit so a missing element fails rather than hangs.
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
+        // Scroll until the title sits near the top of the screen, so the chart and its key are below it in the shot.
         var swipes = 0
-        while !element.isHittable && swipes < 12 {
+        while swipes < 16 && !(element.exists && element.frame.minY > 150 && element.frame.minY < 330) {
             app.swipeUp()
             swipes += 1
         }
-        // Go a little further so the chart under the title is in the screenshot too.
-        app.swipeUp()
-        app.swipeUp()
     }
 
     private func attach(_ app: XCUIApplication, name: String) {
