@@ -670,6 +670,15 @@ public final class YahooService: @unchecked Sendable {
         return candles.last(where: { $0.date < startOfDay })?.close
     }
 
+    /// A quote built from bars alone, for when the market is closed: the last bar's close is the price, and the prior
+    /// day's close is the reference. The widget uses it, since its cached bars carry no quote metadata.
+    static func lastSessionQuote(symbol: String, candles: [Candle]) -> Quote {
+        let last = candles.last?.close ?? 0
+        return Quote(symbol: symbol, shortName: nil, currency: nil, price: last,
+                     previousClose: priorDayClose(candles) ?? last, exchange: nil,
+                     asOf: candles.last?.date ?? Date())
+    }
+
     /// A quote from a chart response. The daily change is measured from the prior trading day's close. Yahoo's chart
     /// responses don't carry `previousClose`, and `chartPreviousClose` is the close before the whole requested range.
     /// That's right for a one-day chart and wrong for a longer one, so for a longer chart the prior close comes from

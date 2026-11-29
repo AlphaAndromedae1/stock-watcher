@@ -83,11 +83,10 @@ struct StockProvider: TimelineProvider {
     /// Gold futures bars: the latest session's intraday bars when there are some. On a weekend, or any other time gold
     /// isn't trading, the intraday request is empty, so the last five days' bars are used instead.
     private static func goldSeries() async -> (candles: [Candle], meta: ChartResponse.Meta)? {
-        if let intraday = try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .oneDay),
-           !intraday.candles.isEmpty {
-            return intraday
-        }
-        return try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .fiveDay)
+        let intraday = try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .oneDay)
+        return await FirstWithData.pick(intraday, hasData: { !$0.candles.isEmpty }, fallback: {
+            try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .fiveDay)
+        })
     }
 
     /// 10-karat gold price per gram in CAD, from gold futures × USD/CAD.
@@ -155,10 +154,7 @@ struct StockProvider: TimelineProvider {
                         spark = Array(intraday.candles.map(\.close).filter { $0.isFinite }.suffix(48))
                     } else {
                         // Market closed: the last session's close is the price, and the day before it is the reference.
-                        let last = yearCandles.last?.close ?? 0
-                        quote = Quote(symbol: item.symbol, shortName: nil, currency: nil, price: last,
-                                      previousClose: YahooService.priorDayClose(yearCandles) ?? last,
-                                      exchange: nil, asOf: Date())
+                        quote = YahooService.lastSessionQuote(symbol: item.symbol, candles: yearCandles)
                         spark = Array(yearCandles.map(\.close).filter { $0.isFinite }.suffix(48))
                     }
 
