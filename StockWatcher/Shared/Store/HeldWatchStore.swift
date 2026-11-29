@@ -7,10 +7,34 @@ public final class HeldWatchStore: @unchecked Sendable {
     private static let statesKey = "heldwatch.states.v1"
     private static let lastRunKey = "heldwatch.lastRun.v1"
 
+    private static let rankingKey = "heldwatch.ranking.v1"
+
     private let defaults: UserDefaults
 
-    public init() {
-        defaults = UserDefaults(suiteName: WatchlistStore.appGroupID) ?? .standard
+    /// - Parameter defaults: where the state is kept. The default is the App Group, where the purge can't reach it.
+    public init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults ?? UserDefaults(suiteName: WatchlistStore.appGroupID) ?? .standard
+    }
+
+    /// The Magic Formula ranking from the last run, saved when it ran. Nil before the first run.
+    public func lastRanking() -> SavedRanking? {
+        guard let data = defaults.data(forKey: Self.rankingKey) else { return nil }
+        return try? JSONDecoder().decode(SavedRanking.self, from: data)
+    }
+
+    /// Saves a ranking. A change of methodology makes the earlier top-third readings incomparable, so they're cleared.
+    /// Then the next run sets a fresh baseline instead of alerting on a rule change.
+    public func saveRanking(_ ranking: SavedRanking) {
+        if let previous = lastRanking(), previous.methodologyVersion != ranking.methodologyVersion {
+            save(all().mapValues { state in
+                var cleared = state
+                cleared.inTopThird = nil
+                return cleared
+            })
+        }
+        if let data = try? JSONEncoder().encode(ranking) {
+            defaults.set(data, forKey: Self.rankingKey)
+        }
     }
 
     public func all() -> [String: HeldState] {

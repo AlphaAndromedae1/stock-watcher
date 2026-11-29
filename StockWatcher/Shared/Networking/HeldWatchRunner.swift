@@ -15,9 +15,9 @@ public enum HeldWatchRunner {
         let symbols = Array(Set(HoldingsStore.shared.all().map { $0.symbol })).sorted()
         guard !symbols.isEmpty else { return [] }
 
-        // The Magic Formula ranking comes from its 24-hour cache, with no request. Without a fresh ranking, the
-        // top-third check keeps the earlier reading.
-        let topThird = topThirdSymbols()
+        // The top-third check compares with the ranking saved by the last run. That doesn't expire, because a ranking
+        // only changes when it's run again. A name that wasn't ranked keeps its earlier reading.
+        let saved = store.lastRanking()
         var states = store.all()
         var alerts: [HeldAlert] = []
         for symbol in symbols {
@@ -26,8 +26,9 @@ public enum HeldWatchRunner {
             let zone = series.flatMap { Altman.zScore(AnnualYears.build($0, maxYears: 1)) }?.zone
 
             let result = HeldWatch.evaluate(symbol: symbol, previous: states[symbol], altmanZone: zone,
-                                            inTopThird: topThird.map { $0.contains(symbol) },
-                                            nextEarnings: fundamentals.nextEarningsDate, now: now)
+                                            inTopThird: HeldWatch.inTopThird(symbol: symbol, in: saved),
+                                            nextEarnings: fundamentals.nextEarningsDate, now: now,
+                                            rankingDate: saved?.date)
             states[symbol] = result.state
             alerts += result.alerts
         }
@@ -35,10 +36,4 @@ public enum HeldWatchRunner {
         return alerts
     }
 
-    /// Symbols in the top third of the cached Magic Formula ranking, or nil when there's no fresh ranking.
-    static func topThirdSymbols() -> Set<String>? {
-        guard let ranking = MagicFormulaRunner.cachedRanking(), ranking.rows.count >= 3 else { return nil }
-        let cutoff = ranking.rows.count / 3
-        return Set(ranking.rows.filter { $0.rank <= cutoff }.map { $0.symbol })
-    }
 }

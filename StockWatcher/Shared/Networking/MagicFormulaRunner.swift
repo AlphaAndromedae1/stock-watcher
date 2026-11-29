@@ -52,6 +52,15 @@ public enum MagicFormulaRunner {
         // The first run of each month is that month's cohort, followed forward by the track record.
         RankingHistoryStore.shared.recordIfNeeded(
             source: "magic", names: ranking.rows.map { TrackedName(symbol: $0.symbol, rank: $0.rank) })
+        // The held-name alerts compare against this saved top third, which doesn't expire with the cache. With fewer
+        // than three names there's no top third, so no name gets a reading.
+        let cutoff = ranking.rows.count / 3
+        let usable = ranking.rows.count >= 3
+        HeldWatchStore.shared.saveRanking(SavedRanking(
+            date: Date(),
+            methodologyVersion: RankingTracking.methodologyVersion,
+            rankedSymbols: usable ? ranking.rows.map { $0.symbol } : [],
+            topThirdSymbols: usable ? ranking.rows.filter { $0.rank <= cutoff }.map { $0.symbol } : []))
         // Clear out anything else the app has stopped using.
         _ = DataCache.shared.purge(olderThan: 7 * 24 * 60 * 60)
         return ranking
