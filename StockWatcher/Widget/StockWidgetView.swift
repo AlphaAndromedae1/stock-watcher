@@ -229,13 +229,13 @@ struct StockWidgetEntryView: View {
                     Text(band.label).font(.caption2.bold()).foregroundStyle(Color.mood(band))
                 }
                 let closeNote = family == .systemSmall ? nil : mood.vixCloseLabel
-                Text("\(mood.headlineName) Index \(Fmt.number(value, decimals: value >= 30 ? 0 : 1))\(closeNote.map { " · \($0)" } ?? "")")
+                Text("VIX Index \(Fmt.number(value, decimals: value >= 30 ? 0 : 1))\(closeNote.map { " · \($0)" } ?? "")")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .accessibilityLabel("Market mood \(band.label), \(mood.headlineName) \(Int(value))")
+            .accessibilityLabel("Market mood \(band.label), VIX \(Int(value))")
         }
     }
 

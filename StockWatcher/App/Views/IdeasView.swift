@@ -197,7 +197,7 @@ struct MarketMoodCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     if let v = mood.headline {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(["\(mood.headlineName) · Fear gauge", mood.vixCloseLabel.map { "close \($0)" }]
+                            Text(["VIX · Fear gauge", mood.vixCloseLabel.map { "close \($0)" }]
                                 .compactMap { $0 }
                                 .joined(separator: " · "))
                                 .font(.caption2).foregroundStyle(.secondary)
@@ -210,13 +210,6 @@ struct MarketMoodCard: View {
                                         .foregroundStyle(Color.forChange(ch <= 0)) // VIX down = calmer
                                 }
                             }
-                        }
-                    }
-                    Spacer()
-                    if let vixc = mood.vixc, mood.vix != nil {
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text("VIXC · TSX · Yahoo").font(.caption2).foregroundStyle(.secondary)
-                            Text(Fmt.number(vixc, decimals: 1)).font(.headline.monospacedDigit())
                         }
                     }
                 }

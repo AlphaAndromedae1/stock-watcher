@@ -36,7 +36,7 @@ struct StockEntry: TimelineEntry {
             WidgetRow(symbol: "Gold 10K", fullSymbol: "GC=F", name: "Per gram · CAD", price: 49.73, changePercent: -0.56, isUp: false, hasData: true, score: nil, band: nil, spark: sampleGoldSpark)
         ],
         isPlaceholder: true,
-        mood: MarketMood(vix: 17.4, vixChangePercent: -3.1, vixc: 15.9, asOf: Date()))
+        mood: MarketMood(vix: 17.4, vixChangePercent: -3.1, asOf: Date()))
 }
 
 struct StockProvider: TimelineProvider {
@@ -73,11 +73,9 @@ struct StockProvider: TimelineProvider {
     }
 
     static func loadMood() async -> MarketMood? {
-        let vix = await CboeVIX.latest()
-        let vixc = try? await YahooService.shared.fetchQuote(symbol: "^VIXC")
-        guard vix != nil || vixc != nil else { return nil }
-        return MarketMood(vix: vix?.price, vixChangePercent: vix?.changePercent,
-                          vixc: vixc?.price, asOf: Date(), vixDate: vix?.date)
+        guard let vix = await CboeVIX.latest() else { return nil }
+        return MarketMood(vix: vix.price, vixChangePercent: vix.changePercent,
+                          asOf: Date(), vixDate: vix.date)
     }
 
     /// Gold futures bars: the latest session's intraday bars when there are some. On a weekend, or any other time gold

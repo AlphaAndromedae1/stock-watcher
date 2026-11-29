@@ -10,7 +10,7 @@ lock‑screen widget** for tracking your watchlist at a glance.
   analyst consensus and target upside, shown on the detail screen *and* in the widget.
 - **Ideas tab** — scans the TSX catalog and surfaces algorithmic **Recommended Buys**,
   ranked best-first.
-- **Market Mood** — a VIX / VIXC (TSX) "fear gauge" read with a calm→panic band, on the
+- **Market Mood** — a VIX "fear gauge" read with a calm→panic band, on the
   Ideas tab and in the widget header.
 - **Holdings & P/L** — enter shares + average cost to track gains/losses on the detail
   screen and watchlist.

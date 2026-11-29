@@ -1,20 +1,17 @@
 import Foundation
 
-/// A read on broad market fear using volatility indexes. VIX is the S&P 500's
-/// 30-day implied volatility (the global "fear gauge"); VIXC is its S&P/TSX 60
-/// equivalent. Either can be missing, so everything is optional.
+/// A read on broad market fear from the VIX, the S&P 500's 30-day implied volatility
+/// (the global "fear gauge"). It can be missing, so everything is optional.
 public struct MarketMood: Sendable, Equatable, Codable {
     public let vix: Double?
     public let vixChangePercent: Double?
-    public let vixc: Double?
     public let asOf: Date
     /// The day of the VIX close, as CBOE publishes it (MM/dd/yyyy). Nil when there's no VIX.
     public let vixDate: String?
 
-    public init(vix: Double?, vixChangePercent: Double?, vixc: Double?, asOf: Date, vixDate: String? = nil) {
+    public init(vix: Double?, vixChangePercent: Double?, asOf: Date, vixDate: String? = nil) {
         self.vix = vix
         self.vixChangePercent = vixChangePercent
-        self.vixc = vixc
         self.asOf = asOf
         self.vixDate = vixDate
     }
@@ -56,9 +53,8 @@ public struct MarketMood: Sendable, Equatable, Codable {
         }
     }
 
-    /// Prefer VIX as the headline; fall back to VIXC if VIX is unavailable.
-    public var headline: Double? { vix ?? vixc }
-    public var headlineName: String { vix != nil ? "VIX" : "VIXC" }
+    /// The reading the card and the widget show: the VIX.
+    public var headline: Double? { vix }
     public var band: Band? { headline.map(Self.band(for:)) }
 
     public static func band(for value: Double) -> Band {

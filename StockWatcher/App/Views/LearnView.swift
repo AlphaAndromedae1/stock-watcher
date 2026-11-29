@@ -215,7 +215,7 @@ enum LearnContent {
             "**These are informational.** None is part of the Stock Watcher Score, and none is a buy or sell signal on its own."
         ]),
         Topic(title: "Market mood & fear (VIX)", icon: "gauge.medium", points: [
-            "**VIX is the \u{201C}fear gauge\u{201D}** — the S&P 500's expected 30-day volatility priced into options. It rises when investors get nervous and spikes when they panic. For Canada, the equivalent is **VIXC** (S&P/TSX 60).",
+            "**VIX is the \u{201C}fear gauge\u{201D}** — the S&P 500's expected 30-day volatility priced into options. It rises when investors get nervous and spikes when they panic.",
             "**Rough levels:** under ~15 calm, 15–20 normal, 20–28 guarded, 28–38 fearful, 38+ panic — the same bands the Ideas tab's Market Mood card uses.",
             "**It's market-wide, not per-stock.** It tells you the weather, not whether one company is a buy.",
             "**Extremes tend to be contrarian:** a very high VIX often marks capitulation near market *bottoms* — usually the worst moment to sell in a panic.",
@@ -230,7 +230,7 @@ enum LearnContent {
     """
 
     static let moodExplainer = """
-    The **Market Mood** card (Ideas tab) and the widget header read **VIX** — and **VIXC** for the TSX when available — and map it to a calm → panic band. Green means low fear or complacency; red means panic.
+    The **Market Mood** card (Ideas tab) and the widget header read **VIX** and map it to a calm → panic band. Green means low fear or complacency; red means panic.
 
     Treat it as *context, not a trigger*: it frames how stressed the whole market is, which can inform position sizing and whether to wait for calmer conditions. A falling VIX (shown in green) means fear is easing; a rising one means it's building.
     """
