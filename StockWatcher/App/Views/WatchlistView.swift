@@ -70,6 +70,13 @@ struct WatchlistView: View {
                 }
             }
             Section {
+                NavigationLink {
+                    PortfolioView()
+                } label: {
+                    Label("Risk, dividends, tax checks and trade log", systemImage: "chart.pie")
+                }
+            }
+            Section {
                 ForEach(model.items) { item in
                     NavigationLink {
                         StockDetailView(symbol: item.symbol, name: item.name)

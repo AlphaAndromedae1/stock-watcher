@@ -1,0 +1,243 @@
+import Foundation
+import XCTest
+// Shared sources are compiled directly into this test target.
+
+/// The portfolio rules with hand-worked numbers: average-cost ACB in CAD, the superficial-loss window, T1135 peaks,
+/// tax-loss candidates, risk weights, dividend withholding, and the decision record.
+final class PortfolioTests: XCTestCase {
+
+    private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        return calendar.date(from: DateComponents(year: year, month: month, day: day))
+            ?? Date(timeIntervalSince1970: 0)
+    }
+
+    /// A trade in AAA.TO unless a symbol is given.
+    private func trade(_ day: Date, buy: Bool = true, shares: Double, price: Double, currency: String = "CAD",
+                       fx: Double = 1, fees: Double = 0, account: TaxAccount = .nonRegistered,
+                       setup: String? = nil) -> TradeRecord {
+        trade("AAA.TO", day, buy: buy, shares: shares, price: price, currency: currency, fx: fx, fees: fees,
+              account: account, setup: setup)
+    }
+
+    private func trade(_ symbol: String, _ day: Date, buy: Bool = true, shares: Double, price: Double,
+                       currency: String = "CAD", fx: Double = 1, fees: Double = 0,
+                       account: TaxAccount = .nonRegistered, setup: String? = nil) -> TradeRecord {
+        TradeRecord(symbol: symbol, date: day, isBuy: buy, shares: shares, price: price, currency: currency,
+                    fxToCAD: fx, feesCAD: fees, account: account, setup: setup)
+    }
+
+    // MARK: ACB and realized gains
+
+    /// Buy 10 at 20 with a 5 fee: ACB 205. Buy 10 at 30: ACB 505 over 20 shares, so 25.25 each.
+    /// Sell 5 at 40 with a 2 fee: cost 505 × 5/20 = 126.25, proceeds 198, gain 71.75. Left: 15 shares, ACB 378.75.
+    func testAverageCostAndRealizedGain() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 20, fees: 5),
+            trade(date(2026, 2, 5), shares: 10, price: 30),
+            trade(date(2026, 3, 10), buy: false, shares: 5, price: 40, fees: 2)
+        ]
+        let result = TradeLedger.build(trades)
+
+        XCTAssertEqual(result.positions["AAA.TO"]?.shares ?? .nan, 15, accuracy: 1e-9)
+        XCTAssertEqual(result.positions["AAA.TO"]?.acbCAD ?? .nan, 378.75, accuracy: 1e-9)
+        XCTAssertEqual(result.sales.count, 1)
+        XCTAssertEqual(result.sales.first?.costCAD ?? .nan, 126.25, accuracy: 1e-9)
+        XCTAssertEqual(result.sales.first?.gainCAD ?? .nan, 71.75, accuracy: 1e-9)
+    }
+
+    /// 100 USD at 1.35 on the trade date is 135 CAD. Ten shares at 100 USD is 1,350 CAD of ACB.
+    func testForeignTradesCostInCADAtTheTradeDateRate() {
+        let trades = [trade("XYZ", date(2026, 1, 5), shares: 10, price: 100, currency: "USD", fx: 1.35)]
+        XCTAssertEqual(TradeLedger.build(trades).positions["XYZ"]?.acbCAD ?? .nan, 1350, accuracy: 1e-9)
+    }
+
+    /// Registered trades don't create ACB, so a TFSA buy leaves no non-registered position.
+    func testRegisteredTradesDoNotCreateACB() {
+        let trades = [trade(date(2026, 1, 5), shares: 10, price: 20, account: .tfsa)]
+        XCTAssertTrue(TradeLedger.build(trades).positions.isEmpty)
+    }
+
+    // MARK: Superficial losses
+
+    /// Bought 10 at 20 in January. Sold 10 at 15 on 10 March: a loss of 50. A TFSA buy on 25 March is inside
+    /// the 30-day window, so the loss is denied and lost for good. Net gain for 2026 is then 0.
+    func testSuperficialLossWithARegisteredRepurchaseIsPermanent() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 20),
+            trade(date(2026, 3, 10), buy: false, shares: 10, price: 15),
+            trade(date(2026, 3, 25), shares: 10, price: 14, account: .tfsa)
+        ]
+        let sales = TradeLedger.build(trades).sales
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: sales)
+
+        XCTAssertEqual(denied.count, 1)
+        XCTAssertEqual(denied.first?.replacedInRegisteredAccount, true)
+        // The only sale is denied, so no year has a net gain or loss to report.
+        XCTAssertTrue(TradeLedger.yearGains(sales: sales, denied: denied).isEmpty)
+    }
+
+    /// A repurchase in a non-registered account is still inside the window, so the loss is denied for now and
+    /// added to the cost of the new shares instead. It isn't lost for good.
+    func testSuperficialLossWithANonRegisteredRepurchaseIsNotPermanent() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 20),
+            trade(date(2026, 3, 10), buy: false, shares: 10, price: 15),
+            trade(date(2026, 3, 20), shares: 10, price: 14)
+        ]
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: TradeLedger.build(trades).sales)
+        XCTAssertEqual(denied.first?.replacedInRegisteredAccount, false)
+    }
+
+    /// 9 April is 30 days after 10 March, so it's inside the window. 10 April is 31 days, so it's outside.
+    func testWindowBoundaryIsThirtyDays() {
+        let sale = trade(date(2026, 3, 10), buy: false, shares: 10, price: 15)
+        let base = [trade(date(2026, 1, 5), shares: 10, price: 20), sale]
+        let inside = base + [trade(date(2026, 4, 9), shares: 10, price: 14)]
+        let outside = base + [trade(date(2026, 4, 10), shares: 10, price: 14)]
+
+        XCTAssertEqual(TradeLedger.superficialLosses(trades: inside, sales: TradeLedger.build(inside).sales).count, 1)
+        XCTAssertEqual(TradeLedger.superficialLosses(trades: outside, sales: TradeLedger.build(outside).sales).count, 0)
+    }
+
+    // MARK: T1135 peaks
+
+    /// 50 shares at 100 USD on 1 June 2025 at 1.4 is 7,000 CAD. In February 2026, 100 more at 150 USD at 1.35 adds
+    /// 20,250 CAD, so 2026 peaks at 27,250. The cost carries into 2027. 2025 peaks at 7,000.
+    func testForeignCostPeaksCarryForwardAcrossYears() {
+        let trades = [
+            trade("XYZ", date(2025, 6, 1), shares: 50, price: 100, currency: "USD", fx: 1.4),
+            trade("XYZ", date(2026, 2, 1), shares: 100, price: 150, currency: "USD", fx: 1.35)
+        ]
+        let peaks = TradeLedger.foreignCostPeakByYear(trades: trades, throughYear: 2027)
+
+        XCTAssertEqual(peaks[2025] ?? .nan, 7000, accuracy: 1e-9)
+        XCTAssertEqual(peaks[2026] ?? .nan, 27250, accuracy: 1e-9)
+        XCTAssertEqual(peaks[2027] ?? .nan, 27250, accuracy: 1e-9)
+    }
+
+    /// 1,000 shares at 100 USD at 1.4 is 140,000 CAD of cost, above the 100,000 threshold.
+    func testLargeForeignHoldingExceedsTheT1135Threshold() {
+        let trades = [trade("XYZ", date(2026, 2, 1), shares: 1000, price: 100, currency: "USD", fx: 1.4)]
+        let peak = TradeLedger.foreignCostPeakByYear(trades: trades, throughYear: 2026)[2026] ?? 0
+        XCTAssertGreaterThan(peak, TradeLedger.t1135Threshold)
+    }
+
+    /// A registered foreign holding doesn't count, because specified foreign property excludes registered plans.
+    func testRegisteredForeignHoldingDoesNotCountTowardT1135() {
+        let trades = [trade("XYZ", date(2026, 2, 1), shares: 1000, price: 100, currency: "USD", fx: 1.4, account: .tfsa)]
+        XCTAssertTrue(TradeLedger.foreignCostPeakByYear(trades: trades, throughYear: 2026).isEmpty)
+    }
+
+    // MARK: Tax-loss candidates
+
+    /// 10 shares at ACB 400 (40 each) trade at 30 CAD now: unrealized loss 100. A buy on 20 March is inside 30 days
+    /// of 1 April, so the candidate is flagged. A position at a gain isn't a candidate.
+    func testTaxLossCandidatesFlagRecentBuys() {
+        let trades = [
+            trade("AAA.TO", date(2026, 3, 20), shares: 10, price: 40),
+            trade("BBB.TO", date(2025, 1, 5), shares: 10, price: 10)
+        ]
+        let positions = TradeLedger.build(trades).positions
+        let prices = ["AAA.TO": 30.0, "BBB.TO": 20.0]
+        let candidates = TradeLedger.taxLossCandidates(positions: positions, pricesCAD: prices, trades: trades,
+                                                       now: date(2026, 4, 1))
+
+        XCTAssertEqual(candidates.map { $0.symbol }, ["AAA.TO"])
+        XCTAssertEqual(candidates.first?.unrealizedLossCAD ?? .nan, -100, accuracy: 1e-9)
+        XCTAssertEqual(candidates.first?.recentBuy, true)
+    }
+
+    // MARK: Risk
+
+    /// Three holdings worth 300 (Energy, CAD, fall −10%), 500 (Financials, CAD, fall −40%) and 200 (Technology, USD,
+    /// fall −20%). Weights are 30%, 50% and 20%. Financials is over the 35% sector line, and the 50% holding is over
+    /// the 20% position line. Rough fall: −3 − 20 − 4 = −27%.
+    func testRiskWeightsAndFlagsWithHandWorkedNumbers() {
+        let summary = PortfolioRisk.summarize([
+            RiskPosition(symbol: "A.TO", marketValueCAD: 300, currency: "CAD", sector: "Energy", maxDrawdown: -0.10),
+            RiskPosition(symbol: "B.TO", marketValueCAD: 500, currency: "CAD", sector: "Financials", maxDrawdown: -0.40),
+            RiskPosition(symbol: "C", marketValueCAD: 200, currency: "USD", sector: "Technology", maxDrawdown: -0.20)
+        ])
+
+        XCTAssertEqual(summary?.totalCAD ?? .nan, 1000, accuracy: 1e-9)
+        XCTAssertEqual(summary?.sectors.map { $0.sector }, ["Financials", "Energy", "Technology"])
+        XCTAssertEqual(summary?.sectors.first?.weight ?? .nan, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(summary?.nonCADWeight ?? .nan, 0.2, accuracy: 1e-9)
+        XCTAssertEqual(summary?.largestSymbol, "B.TO")
+        XCTAssertEqual(summary?.oversizedPosition, true)
+        XCTAssertEqual(summary?.concentratedSectors.map { $0.sector }, ["Financials"])
+        XCTAssertEqual(summary?.approximateDrawdown ?? .nan, -0.27, accuracy: 1e-9)
+        XCTAssertEqual(summary?.drawdowns.first?.symbol, "B.TO")
+    }
+
+    func testNoValueGivesNoRiskSummary() {
+        XCTAssertNil(PortfolioRisk.summarize([]))
+    }
+
+    // MARK: Dividends
+
+    /// AAA.TO: 100 shares at 2.00 a year is 200 CAD. Canadian, so no withholding. XYZ: 10 shares at 1.00 USD a year
+    /// at 1.35 is 13.50 CAD. It's a U.S.-style listing in a TFSA, so 15% is withheld: 2.025 CAD. Next ex-dates
+    /// put XYZ first (1 March), then AAA.TO (1 May).
+    func testDividendLinesWithWithholdingAndOrder() {
+        let positions = [
+            DividendPosition(symbol: "AAA.TO", shares: 100, marketValueCAD: 5000, dividendRate: 2.0,
+                             dividendYield: 0.04, exDividendDate: date(2026, 5, 1), currency: "CAD", fxToCAD: 1),
+            DividendPosition(symbol: "XYZ", shares: 10, marketValueCAD: 540, dividendRate: 1.0,
+                             dividendYield: 0.025, exDividendDate: date(2026, 3, 1), currency: "USD", fxToCAD: 1.35)
+        ]
+        let summary = DividendCalendar.summarize(positions, account: .tfsa)
+
+        XCTAssertEqual(summary.lines.map { $0.symbol }, ["XYZ", "AAA.TO"])
+        XCTAssertEqual(summary.totalGrossCAD, 213.5, accuracy: 1e-9)
+        XCTAssertEqual(summary.totalWithholdingCAD, 2.025, accuracy: 1e-9)
+        XCTAssertEqual(summary.totalNetCAD, 211.475, accuracy: 1e-9)
+    }
+
+    /// With no annual rate, the yield on market value stands in: 5% of 1,000 is 50.
+    func testYieldStandsInWhenNoRateIsReported() {
+        let positions = [DividendPosition(symbol: "AAA.TO", shares: 10, marketValueCAD: 1000, dividendRate: nil,
+                                          dividendYield: 0.05, exDividendDate: nil, currency: "CAD", fxToCAD: 1)]
+        XCTAssertEqual(DividendCalendar.summarize(positions, account: .nonRegistered).totalGrossCAD, 50, accuracy: 1e-9)
+    }
+
+    // MARK: Decision record
+
+    /// A: bought in January at 100, 110 at the end of March, so +10% over two months. XIC went 100 to 102, +2%.
+    /// B: bought in February at 100, 95 at the end of March, so −5% over one month. XIC went 101 to 102, about +0.99%.
+    /// Both are "20-day breakout", so the average stock return is 2.5%, the average XIC return about 1.495%,
+    /// and one of the two beat XIC. The "Bull flag" trade has no prices, so it doesn't appear.
+    func testDecisionRecordGroupsBySetupAgainstXIC() {
+        let buys = [
+            trade("A.TO", date(2026, 1, 15), shares: 10, price: 100, setup: "20-day breakout"),
+            trade("B.TO", date(2026, 2, 10), shares: 10, price: 100, setup: "20-day breakout"),
+            trade("C.TO", date(2026, 1, 20), shares: 10, price: 100, setup: "Bull flag"),
+            trade("D.TO", date(2026, 1, 20), shares: 10, price: 100, setup: nil)
+        ]
+        let prices: [String: [String: Double]] = [
+            "A.TO": ["2026-01": 100, "2026-03": 110],
+            "B.TO": ["2026-02": 100, "2026-03": 95]
+        ]
+        let benchmark = ["2026-01": 100.0, "2026-02": 101.0, "2026-03": 102.0]
+
+        let rows = DecisionRecord.summarize(buys: buys, monthlyPrices: prices, benchmark: benchmark,
+                                            lastComplete: "2026-03")
+
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows.first?.setup, "20-day breakout")
+        XCTAssertEqual(rows.first?.trades, 2)
+        XCTAssertEqual(rows.first?.averageReturn ?? .nan, 0.025, accuracy: 1e-9)
+        XCTAssertEqual(rows.first?.averageBenchmark ?? .nan, (0.02 + (102.0 / 101.0 - 1)) / 2, accuracy: 1e-9)
+        XCTAssertEqual(rows.first?.beatBenchmark ?? .nan, 0.5, accuracy: 1e-9)
+    }
+
+    /// A buy in the last complete month has no finished window yet, so it's left out.
+    func testBuyInTheLastCompleteMonthIsNotMeasured() {
+        let buys = [trade("A.TO", date(2026, 3, 5), shares: 10, price: 100, setup: "20-day breakout")]
+        let rows = DecisionRecord.summarize(buys: buys, monthlyPrices: ["A.TO": ["2026-03": 100]],
+                                            benchmark: ["2026-03": 100], lastComplete: "2026-03")
+        XCTAssertTrue(rows.isEmpty)
+    }
+}

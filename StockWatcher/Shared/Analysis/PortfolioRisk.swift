@@ -1,0 +1,102 @@
+import Foundation
+
+/// One holding for the risk view: its value in CAD, the sector it's grouped under, and its worst fall over the last year.
+public struct RiskPosition: Equatable, Sendable {
+    public let symbol: String
+    public let marketValueCAD: Double
+    /// The listing currency, such as "CAD" or "USD".
+    public let currency: String
+    public let sector: String
+    /// The largest peak-to-trough fall over the last year, as a negative fraction. Nil without a year of prices.
+    public let maxDrawdown: Double?
+
+    public init(symbol: String, marketValueCAD: Double, currency: String, sector: String, maxDrawdown: Double?) {
+        self.symbol = symbol
+        self.marketValueCAD = marketValueCAD
+        self.currency = currency
+        self.sector = sector
+        self.maxDrawdown = maxDrawdown
+    }
+}
+
+public struct SectorShare: Equatable, Sendable {
+    public let sector: String
+    public let weight: Double
+}
+
+/// A holding's weight and its worst fall. `contribution` is weight × fall: a rough share of the portfolio's
+/// fall. It's approximate, because the peaks of different holdings don't fall on the same dates.
+public struct DrawdownShare: Equatable, Sendable {
+    public let symbol: String
+    public let weight: Double
+    public let maxDrawdown: Double
+
+    public var contribution: Double { weight * maxDrawdown }
+}
+
+public struct RiskSummary: Equatable, Sendable {
+    public let totalCAD: Double
+    /// Sectors by weight, largest first.
+    public let sectors: [SectorShare]
+    /// Share of value in listings outside CAD.
+    public let nonCADWeight: Double
+    public let largestSymbol: String?
+    public let largestWeight: Double
+    /// Holdings with a drawdown, smallest contribution first (most negative).
+    public let drawdowns: [DrawdownShare]
+    /// The sum of the contributions: a rough portfolio-level fall. Nil when no holding has a drawdown.
+    public let approximateDrawdown: Double?
+    /// Sectors above `PortfolioRisk.sectorThreshold`.
+    public let concentratedSectors: [SectorShare]
+    /// True when the largest position is above `PortfolioRisk.positionThreshold` of the portfolio.
+    public let oversizedPosition: Bool
+}
+
+public enum PortfolioRisk {
+    /// A sector above this share of the portfolio is flagged. The threshold is a judgment, shown in the card.
+    public static let sectorThreshold = 0.35
+    /// A single holding above this share of the portfolio is flagged.
+    public static let positionThreshold = 0.20
+
+    private struct Weighted {
+        let position: RiskPosition
+        let weight: Double
+    }
+
+    public static func summarize(_ positions: [RiskPosition]) -> RiskSummary? {
+        let total = positions.reduce(0) { $0 + $1.marketValueCAD }
+        guard total > 0 else { return nil }
+        let weighted = positions.map { Weighted(position: $0, weight: $0.marketValueCAD / total) }
+
+        var sectorWeights: [String: Double] = [:]
+        for item in weighted {
+            sectorWeights[item.position.sector, default: 0] += item.weight
+        }
+        let sectors = sectorWeights
+            .map { SectorShare(sector: $0.key, weight: $0.value) }
+            .sorted { $0.weight > $1.weight }
+
+        let nonCAD = weighted
+            .filter { $0.position.currency != "CAD" }
+            .reduce(0) { $0 + $1.weight }
+        let largest = weighted.max { $0.weight < $1.weight }
+
+        let drawdowns: [DrawdownShare] = weighted.compactMap { item -> DrawdownShare? in
+            guard let fall = item.position.maxDrawdown else { return nil }
+            return DrawdownShare(symbol: item.position.symbol, weight: item.weight, maxDrawdown: fall)
+        }
+        .sorted { $0.contribution < $1.contribution }
+        let approximate = drawdowns.isEmpty ? nil : drawdowns.reduce(0) { $0 + $1.contribution }
+
+        return RiskSummary(
+            totalCAD: total,
+            sectors: sectors,
+            nonCADWeight: nonCAD,
+            largestSymbol: largest?.position.symbol,
+            largestWeight: largest?.weight ?? 0,
+            drawdowns: drawdowns,
+            approximateDrawdown: approximate,
+            concentratedSectors: sectors.filter { $0.weight > sectorThreshold },
+            oversizedPosition: (largest?.weight ?? 0) > positionThreshold)
+    }
+}

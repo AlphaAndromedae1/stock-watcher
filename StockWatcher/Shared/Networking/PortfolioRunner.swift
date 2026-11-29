@@ -1,0 +1,97 @@
+import Foundation
+
+/// One holding with the market data the portfolio screens need. Missing values stay nil rather than guessed.
+public struct HoldingSnapshot: Sendable {
+    public let holding: Holding
+    /// The listing currency, or an empty string when the quote didn't report one.
+    public let currency: String
+    public let price: Double?
+    /// CAD per one unit of the listing currency. Nil when the currency can't be converted, so the holding is left
+    /// out of the CAD totals.
+    public let fxToCAD: Double?
+    public let maxDrawdown: Double?
+    public let fundamentals: Fundamentals
+    public let sector: String
+}
+
+/// Gathers the portfolio's market data and measures the decision record. Each holding costs one chart request,
+/// shared through `UniverseChart`, and one fundamentals request. Names are fetched four at a time, with a short
+/// pause between batches, as the rankings are. Nothing here runs at launch.
+public enum PortfolioRunner {
+
+    public static func load(_ holdings: [Holding]) async -> [HoldingSnapshot] {
+        let usdToCad = (try? await YahooService.shared.fetchQuote(symbol: "CAD=X"))?.price
+        let byKey = Dictionary(holdings.map { ($0.symbol, $0) }, uniquingKeysWith: { first, _ in first })
+        let loaded: [String: HoldingSnapshot] = await mapInBatches(holdings.map { $0.symbol }) {
+            (symbol: String) async -> HoldingSnapshot? in
+            guard let holding = byKey[symbol] else { return nil }
+            return await loadOne(holding, usdToCad: usdToCad)
+        }
+        return loaded.values.sorted { $0.holding.symbol < $1.holding.symbol }
+    }
+
+    /// Monthly adjusted prices for every symbol with a buy, plus XIC.TO, then the decision record.
+    public static func decisionRecord(buys: [TradeRecord], now: Date = Date()) async -> [DecisionRow] {
+        let lastComplete = RankingTracking.lastCompleteMonth(now: now)
+        let symbols = Array(Set(buys.filter { $0.isBuy }.map { $0.symbol })).sorted()
+        let prices: [String: [String: Double]] = await mapInBatches(symbols) { symbol in
+            await MonthlyPrices.fetch(symbol: symbol)
+        }
+        let benchmark = await MonthlyPrices.fetch(symbol: RankingTracking.benchmarkSymbol) ?? [:]
+        return DecisionRecord.summarize(buys: buys, monthlyPrices: prices, benchmark: benchmark,
+                                        lastComplete: lastComplete)
+    }
+
+    private static func loadOne(_ holding: Holding, usdToCad: Double?) async -> HoldingSnapshot {
+        let symbol = holding.symbol
+        let chart = await UniverseChart.load(symbol: symbol, refresh: false)
+        let fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
+        let currency = chart?.quote.currency?.uppercased() ?? ""
+
+        let fx: Double?
+        if currency == "CAD" {
+            fx = 1
+        } else if !currency.isEmpty {
+            let conversion = Currency.conversion(from: currency, to: "CAD", usdToCad: usdToCad)
+            fx = conversion.converted ? conversion.factor : nil
+        } else {
+            fx = nil
+        }
+
+        let closes = chart?.candles.map { $0.close } ?? []
+        let sector = TSXCatalog.all.first { $0.symbol == symbol }?.sector ?? "Other"
+        return HoldingSnapshot(holding: holding, currency: currency, price: chart?.quote.price, fxToCAD: fx,
+                               maxDrawdown: QuantMetrics.maxDrawdown(closes), fundamentals: fundamentals,
+                               sector: sector)
+    }
+
+    /// Runs `fetch` for each symbol, four at a time with a pause between batches. Symbols that return nil are
+    /// left out of the result.
+    static func mapInBatches<T: Sendable>(_ symbols: [String],
+                                          _ fetch: @escaping @Sendable (String) async -> T?) async -> [String: T] {
+        var out: [String: T] = [:]
+        var start = 0
+        while start < symbols.count {
+            let end = min(start + 4, symbols.count)
+            let batch = Array(symbols[start..<end])
+            let results = await withTaskGroup(of: (String, T?).self) { group -> [(String, T?)] in
+                for symbol in batch {
+                    group.addTask { (symbol, await fetch(symbol)) }
+                }
+                var collected: [(String, T?)] = []
+                for await item in group {
+                    collected.append(item)
+                }
+                return collected
+            }
+            for (symbol, value) in results {
+                if let value { out[symbol] = value }
+            }
+            start = end
+            if start < symbols.count {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+        }
+        return out
+    }
+}
