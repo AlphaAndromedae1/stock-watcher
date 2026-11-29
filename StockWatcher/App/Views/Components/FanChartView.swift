@@ -32,7 +32,7 @@ struct FanChartView: View {
                 AreaMark(
                     x: .value("Day", item.offset),
                     yStart: .value("5th percentile", item.band[0]),
-                    yEnd: .value("95th percentile", item.band[4])
+                    yEnd: .value("95th percentile", item.band[4]), series: .value("Band", "5th to 95th percentile")
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(Color.accentColor.opacity(0.19))
@@ -41,7 +41,7 @@ struct FanChartView: View {
                 AreaMark(
                     x: .value("Day", item.offset),
                     yStart: .value("25th percentile", item.band[1]),
-                    yEnd: .value("75th percentile", item.band[3])
+                    yEnd: .value("75th percentile", item.band[3]), series: .value("Band", "25th to 75th percentile")
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(Color.accentColor.opacity(0.36))
@@ -49,7 +49,7 @@ struct FanChartView: View {
             ForEach(steps, id: \.offset) { item in
                 LineMark(
                     x: .value("Day", item.offset),
-                    y: .value("Median, no trend", item.band[2])
+                    y: .value("Median, no trend", item.band[2]), series: .value("Line", "No trend")
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(Color.accentColor)
@@ -57,7 +57,7 @@ struct FanChartView: View {
             ForEach(Array(result.trendMedian.enumerated()), id: \.offset) { item in
                 LineMark(
                     x: .value("Day", item.offset),
-                    y: .value("Median, past-year trend", item.element)
+                    y: .value("Median, past-year trend", item.element), series: .value("Line", "Past-year trend")
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(.secondary)

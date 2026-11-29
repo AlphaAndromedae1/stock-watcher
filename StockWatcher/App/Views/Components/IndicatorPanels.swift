@@ -139,11 +139,11 @@ struct MACDChartView: View {
                         .foregroundStyle(Color.forChange(p.1 >= 0).opacity(0.5))
                 }
                 ForEach(macd, id: \.0) { p in
-                    LineMark(x: .value("Date", p.0), y: .value("MACD", p.1))
+                    LineMark(x: .value("Date", p.0), y: .value("MACD", p.1), series: .value("Line", "MACD"))
                         .foregroundStyle(.blue)
                 }
                 ForEach(signal, id: \.0) { p in
-                    LineMark(x: .value("Date", p.0), y: .value("Signal", p.1))
+                    LineMark(x: .value("Date", p.0), y: .value("Signal", p.1), series: .value("Line", "Signal"))
                         .foregroundStyle(.orange)
                 }
             }
