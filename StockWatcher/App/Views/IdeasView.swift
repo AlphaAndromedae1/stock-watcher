@@ -57,9 +57,14 @@ struct IdeasView: View {
                         Text(item.name).font(.caption2).foregroundStyle(.secondary)
                         Text(Fmt.number(item.quote.price, decimals: item.quote.price > 1000 ? 0 : 2))
                             .font(.subheadline.bold().monospacedDigit())
-                        Text(Fmt.signedPercent(item.quote.changePercent))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(Color.forChange(item.quote.isUp))
+                        if item.quote.price == item.quote.previousClose {
+                            // Price equals the prior close: no new trades yet, so there's no change to show.
+                            Text("No new trades").font(.caption2).foregroundStyle(.secondary)
+                        } else {
+                            Text(Fmt.signedPercent(item.quote.changePercent))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(Color.forChange(item.quote.isUp))
+                        }
                     }
                     .frame(minWidth: 72, alignment: .leading)
                     .padding(10)
