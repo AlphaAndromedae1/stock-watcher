@@ -362,10 +362,10 @@ struct StockDetailView: View {
             oddsCell("Likely (50%)", "\(Fmt.price(s.p25)) – \(Fmt.price(s.p75))")
             oddsCell("Range (90%)", "\(Fmt.price(s.p5)) – \(Fmt.price(s.p95))")
             if let pt = s.probTarget {
-                oddsCell("Hits target", Fmt.percentFromFraction(pt))
+                oddsCell("Target hit first", Fmt.percentFromFraction(pt))
             }
             if let ps = s.probStop {
-                oddsCell("Hits stop", Fmt.percentFromFraction(ps))
+                oddsCell("Stop hit first", Fmt.percentFromFraction(ps))
             }
         }
     }
