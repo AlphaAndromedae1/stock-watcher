@@ -66,9 +66,19 @@ struct FanChartView: View {
         }
     }
 
+    /// A short name for the horizon, so the label at the end of the x-axis fits on the screen.
+    private var shortHorizon: String {
+        switch result.horizonDays {
+        case 21: return "1 mo"
+        case 63: return "3 mo"
+        case 252: return "1 yr"
+        default: return "\(result.horizonDays) d"
+        }
+    }
+
     private func xLabel(_ day: Int) -> String {
         if day == 0 { return "Today" }
-        if day == result.horizonDays { return horizonName }
+        if day == result.horizonDays { return shortHorizon }
         return "day \(day)"
     }
 
@@ -120,24 +130,12 @@ struct FanChartView: View {
                 .foregroundStyle(.secondary)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
-            if let last = steps.last {
-                PointMark(x: .value("Day", last.offset), y: .value("No trend end", last.band[2]))
-                    .symbolSize(0)
-                    .annotation(position: .top) {
-                        Text("No trend").font(.caption2).foregroundStyle(Color.accentColor)
-                    }
-            }
-            if let lastTrend = result.trendMedian.last {
-                PointMark(x: .value("Day", result.trendMedian.count - 1), y: .value("Trend end", lastTrend))
-                    .symbolSize(0)
-                    .annotation(position: .bottom) {
-                        Text("Past-year trend").font(.caption2).foregroundStyle(.secondary)
-                    }
-            }
-            RuleMark(y: .value("Now", result.startPrice))
-                .annotation(position: .topLeading, alignment: .leading) {
-                    Text("Now").font(.caption2).foregroundStyle(.secondary)
+            PointMark(x: .value("Day", 0), y: .value("Now label", result.startPrice))
+                .symbolSize(0)
+                .annotation(position: .topTrailing) {
+                    Text("Now \(Fmt.price(result.startPrice))").font(.caption2).foregroundStyle(.secondary)
                 }
+            RuleMark(y: .value("Now", result.startPrice))
                 .foregroundStyle(.secondary.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [4]))
             if let target {
