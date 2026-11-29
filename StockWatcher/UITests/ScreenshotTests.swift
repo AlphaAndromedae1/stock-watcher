@@ -40,11 +40,21 @@ final class ScreenshotTests: XCTestCase {
 
     /// Scrolls up until the element can be tapped or read, with a limit so a missing element fails rather than hangs.
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        // Scroll until the title sits near the top of the screen, so the chart and its key are below it in the shot.
-        var swipes = 0
-        while swipes < 16 && !(element.exists && element.frame.minY > 150 && element.frame.minY < 330) {
-            app.swipeUp()
-            swipes += 1
+        // Small, slow swipes in either direction, until the title sits near the top of the screen. The chart and its
+        // key are then below it in the screenshot. Large swipes overshot the card and never came back to it.
+        for _ in 0..<60 {
+            guard element.exists else {
+                app.swipeUp(velocity: .slow)
+                continue
+            }
+            let top = element.frame.minY
+            if top > 330 {
+                app.swipeUp(velocity: .slow)
+            } else if top < 150 {
+                app.swipeDown(velocity: .slow)
+            } else {
+                return
+            }
         }
     }
 
