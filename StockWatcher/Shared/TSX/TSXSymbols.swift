@@ -63,7 +63,6 @@ public enum TSXCatalog {
         .init(symbol: "OTEX.TO", name: "Open Text Corporation", sector: "Technology"),
         .init(symbol: "DSG.TO", name: "Descartes Systems Group", sector: "Technology"),
         .init(symbol: "LSPD.TO", name: "Lightspeed Commerce", sector: "Technology"),
-        .init(symbol: "NVEI.TO", name: "Nuvei Corporation", sector: "Technology"),
         .init(symbol: "KXS.TO", name: "Kinaxis Inc.", sector: "Technology"),
 
         // Industrials & rails
