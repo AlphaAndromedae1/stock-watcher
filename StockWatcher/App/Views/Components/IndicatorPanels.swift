@@ -124,12 +124,34 @@ struct VolumeChartView: View {
 /// MACD(12,26,9) subpanel: histogram + MACD and signal lines.
 struct MACDChartView: View {
     let candles: [Candle]
+    /// Daily bars for about a year. Short daily ranges take their MACD from these, so the averages have enough bars
+    /// to settle, and the lines are then cut to the dates on screen.
+    let history: [Candle]
+    /// True for the 5D, 1M, 6M and 1Y ranges. 1D and 5Y use the bars on screen.
+    let fromHistory: Bool
+
+    /// The histogram, MACD and signal values for the dates on screen, each paired with its date.
+    private func lines() -> (hist: [(Date, Double)], macd: [(Date, Double)], signal: [(Date, Double)]) {
+        let useHistory = fromHistory && !history.isEmpty
+        let source = useHistory ? history : candles
+        let m = Indicators.macd(source.closes)
+        // Start the history at the first day on screen.
+        let start = useHistory ? candles.first.map { Calendar.current.startOfDay(for: $0.date) } : nil
+        var hist: [(Date, Double)] = []
+        var macd: [(Date, Double)] = []
+        var signal: [(Date, Double)] = []
+        for i in source.indices {
+            let date = source[i].date
+            if let start, date < start { continue }
+            if m.histogram[i].isFinite { hist.append((date, m.histogram[i])) }
+            if m.macd[i].isFinite { macd.append((date, m.macd[i])) }
+            if m.signal[i].isFinite { signal.append((date, m.signal[i])) }
+        }
+        return (hist, macd, signal)
+    }
 
     var body: some View {
-        let m = Indicators.macd(candles.closes)
-        let hist = zip(candles, m.histogram).compactMap { c, v in v.isFinite ? (c.date, v) : nil }
-        let macd = zip(candles, m.macd).compactMap { c, v in v.isFinite ? (c.date, v) : nil }
-        let signal = zip(candles, m.signal).compactMap { c, v in v.isFinite ? (c.date, v) : nil }
+        let (hist, macd, signal) = lines()
 
         return VStack(alignment: .leading, spacing: 2) {
             Text("MACD (12,26,9)").font(.caption2).foregroundStyle(.secondary)

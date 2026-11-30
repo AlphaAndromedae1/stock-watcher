@@ -57,7 +57,7 @@ final class StockDetailViewModel: ObservableObject {
     @Published var sim: MonteCarloResult?
     @Published var simHorizon: Int = 63      // 21=1M, 63=3M, 252=1Y
 
-    private var ratingCandles: [Candle] = []
+    private(set) var ratingCandles: [Candle] = []
 
     private let service = YahooService.shared
 
