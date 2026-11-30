@@ -30,4 +30,18 @@ public enum ScreenIndicator {
         }
         return shown.map { valueByDay[calendar.startOfDay(for: $0.date)] ?? .nan }
     }
+
+    /// The last bar of each trading day, in order. On intraday bars, this gives one point per day.
+    public static func lastBarPerDay(_ bars: [Candle]) -> [Candle] {
+        let calendar = Calendar.current
+        var out: [Candle] = []
+        for bar in bars {
+            if let last = out.last, calendar.isDate(last.date, inSameDayAs: bar.date) {
+                out[out.count - 1] = bar
+            } else {
+                out.append(bar)
+            }
+        }
+        return out
+    }
 }

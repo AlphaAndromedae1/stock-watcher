@@ -67,6 +67,20 @@ final class ScreenIndicatorTests: XCTestCase {
         XCTAssertEqual(values[1], expected, accuracy: 1e-9)
     }
 
+    /// On intraday bars, the chart keeps the last bar of each day, so each day is one point.
+    func testLastBarPerDayKeepsOnePointPerDay() {
+        let history = daily(3)
+        let day = history[1].date
+        let bars = [
+            bar(day, close: 1),
+            bar(day.addingTimeInterval(1_800), close: 2),
+            bar(day.addingTimeInterval(3_600), close: 3),
+            history[2]
+        ]
+        let kept = ScreenIndicator.lastBarPerDay(bars)
+        XCTAssertEqual(kept.map(\.close), [3, history[2].close])
+    }
+
     /// Without history, the indicator is worked out on the bars on screen.
     func testWithoutHistoryTheBarsOnScreenAreUsed() {
         let shown = daily(30)

@@ -65,8 +65,11 @@ struct RSIChartView: View {
     let useHistory: Bool
 
     private var points: [(date: Date, value: Double)] {
-        let rsi = ScreenIndicator.values(shown: candles, history: history, useHistory: useHistory) { Indicators.rsi($0, 14) }
-        return zip(candles, rsi).compactMap { c, r in r.isFinite ? (c.date, r) : nil }
+        // On a daily-history range, one point per trading day, so an intraday chart draws one value per day.
+        let useDaily = useHistory && !history.isEmpty
+        let shown = useDaily ? ScreenIndicator.lastBarPerDay(candles) : candles
+        let rsi = ScreenIndicator.values(shown: shown, history: history, useHistory: useDaily) { Indicators.rsi($0, 14) }
+        return zip(shown, rsi).compactMap { c, r in r.isFinite ? (c.date, r) : nil }
     }
 
     var body: some View {
@@ -133,12 +136,15 @@ struct MACDChartView: View {
 
     /// The histogram, MACD and signal values for the bars on screen, each paired with its date.
     private func lines() -> (hist: [(Date, Double)], macd: [(Date, Double)], signal: [(Date, Double)]) {
+        // On a daily-history range, one point per trading day, so an intraday chart draws one value per day.
+        let useDaily = useHistory && !history.isEmpty
+        let shown = useDaily ? ScreenIndicator.lastBarPerDay(candles) : candles
         func pairs(_ values: [Double]) -> [(Date, Double)] {
-            zip(candles, values).compactMap { c, v in v.isFinite ? (c.date, v) : nil }
+            zip(shown, values).compactMap { c, v in v.isFinite ? (c.date, v) : nil }
         }
-        let macd = ScreenIndicator.values(shown: candles, history: history, useHistory: useHistory) { Indicators.macd($0).macd }
-        let signal = ScreenIndicator.values(shown: candles, history: history, useHistory: useHistory) { Indicators.macd($0).signal }
-        let hist = ScreenIndicator.values(shown: candles, history: history, useHistory: useHistory) { Indicators.macd($0).histogram }
+        let macd = ScreenIndicator.values(shown: shown, history: history, useHistory: useDaily) { Indicators.macd($0).macd }
+        let signal = ScreenIndicator.values(shown: shown, history: history, useHistory: useDaily) { Indicators.macd($0).signal }
+        let hist = ScreenIndicator.values(shown: shown, history: history, useHistory: useDaily) { Indicators.macd($0).histogram }
         return (pairs(hist), pairs(macd), pairs(signal))
     }
 
