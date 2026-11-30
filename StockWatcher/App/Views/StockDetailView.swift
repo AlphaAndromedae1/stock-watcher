@@ -16,6 +16,7 @@ struct StockDetailView: View {
     @State private var showPlanEditor = false
     @State private var showSizer = false
     @State private var planRevision = 0
+    @State private var showFullSummary = false
 
     init(symbol: String, name: String) {
         _model = StateObject(wrappedValue: StockDetailViewModel(symbol: symbol, name: name))
@@ -1149,7 +1150,16 @@ struct StockDetailView: View {
             if let c = p.country { aboutRow("Country", c) }
             if let e = p.employees { aboutRow("Employees", Fmt.bigNumber(Double(e))) }
             if let sum = p.summary, !sum.isEmpty {
-                Text(sum).font(.caption).foregroundStyle(.secondary).lineLimit(6)
+                Text(sum).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(showFullSummary ? nil : 6)
+                // Only a description long enough to be cut off gets the button.
+                if sum.count > 300 {
+                    Button(showFullSummary ? "Show less" : "Read more") {
+                        withAnimation { showFullSummary.toggle() }
+                    }
+                    .font(.caption.bold())
+                    .buttonStyle(.borderless)
+                }
             }
         }
     }
