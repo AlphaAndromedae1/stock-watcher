@@ -14,6 +14,11 @@ final class StockDetailViewModel: ObservableObject {
     @Published var fundamentalChecks: [FundamentalAnalyzer.Check] = []
     @Published var healthScore: Int?
     @Published var profile: StockProfile?
+    /// True for ETFs, funds and other listings without company statements. Those have no fundamentals to score.
+    var hasNoCompanyFundamentals: Bool {
+        guard let type = profile?.quoteType?.uppercased() else { return false }
+        return type != "EQUITY"
+    }
     @Published var earnings: EarningsHistory?
     @Published var relativeStrength: RelativeStrength?
     @Published var chartSignals: [ChartSignal] = []
@@ -141,20 +146,22 @@ final class StockDetailViewModel: ObservableObject {
             }
         }
 
-        // Best-effort company data — fundamentals, profile, earnings, and the
-        // benchmark series for relative strength — all fetched concurrently so
-        // the detail screen fills in one round-trip instead of four. None throw
-        // except the benchmark chart (guarded with try?).
+        // Best-effort company data: the profile, fundamentals, earnings, and the benchmark series for relative
+        // strength. The profile comes first, because ETFs and funds have no company statements. Asking for their
+        // fundamentals only returns a 404, so that request is skipped for them. The rest run concurrently.
         let bench = YahooService.benchmark(for: symbol)
         let peerInfo = QuantMetrics.peers(for: symbol)
-        async let fundamentalsTask = service.fetchFundamentals(symbol: symbol)
-        async let profileTask = service.fetchProfile(symbol: symbol)
+        profile = await service.fetchProfile(symbol: symbol)
         async let earningsTask = service.fetchEarnings(symbol: symbol)
         async let indexTask = service.fetchCandles(symbol: bench.symbol, range: .oneYear)
 
-        let f = await fundamentalsTask
+        let f: Fundamentals
+        if hasNoCompanyFundamentals {
+            f = Fundamentals()
+        } else {
+            f = await service.fetchFundamentals(symbol: symbol)
+        }
         fundamentals = f
-        profile = await profileTask
         earnings = await earningsTask
 
         let index = try? await indexTask

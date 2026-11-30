@@ -1215,7 +1215,9 @@ struct StockDetailView: View {
                 }
 
                 if model.fundamentals.isEmpty {
-                    Text("Fundamental data isn’t available right now (Yahoo throttles this endpoint). Pull to refresh later — the technical rating above doesn’t depend on it.")
+                    Text(model.hasNoCompanyFundamentals
+                         ? "ETFs and funds don’t have company fundamentals. The technical rating above is the only input here."
+                         : "Fundamental data isn’t available right now (Yahoo throttles this endpoint). Pull to refresh later — the technical rating above doesn’t depend on it.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
