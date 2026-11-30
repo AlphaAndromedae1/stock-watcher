@@ -168,18 +168,18 @@ struct StockDetailView: View {
                 }
 
                 Divider()
-                // Three equal columns, each label on one line. The section already says "Alerts", so the labels are short.
+                // Three equal columns, each label on one line. Plain text leaves room for "Drawdown" to read in full.
                 HStack(spacing: 8) {
                     Button { addKind = .priceAbove; showAddPrice = true } label: {
-                        Label("Above", systemImage: "arrow.up")
+                        Text("Above")
                     }
                     .frame(maxWidth: .infinity)
                     Button { addKind = .priceBelow; showAddPrice = true } label: {
-                        Label("Below", systemImage: "arrow.down")
+                        Text("Below")
                     }
                     .frame(maxWidth: .infinity)
                     Button { addKind = .drawdownBelow; showAddPrice = true } label: {
-                        Label("Drawdown", systemImage: "chart.line.downtrend.xyaxis")
+                        Text("Drawdown")
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -554,7 +554,9 @@ struct StockDetailView: View {
                     Divider()
                     VolumeChartView(candles: model.chartCandles)
                     RSIChartView(candles: model.chartCandles)
-                    MACDChartView(candles: model.chartCandles)
+                    MACDChartView(candles: model.chartCandles,
+                                  history: model.ratingCandles,
+                                  fromHistory: [ChartRange.fiveDay, .oneMonth, .sixMonth, .oneYear].contains(model.range))
                 }
             }
         }
