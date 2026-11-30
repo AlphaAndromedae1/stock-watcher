@@ -168,20 +168,24 @@ struct StockDetailView: View {
                 }
 
                 Divider()
-                HStack {
+                // Three equal columns, each label on one line. The section already says "Alerts", so the labels are short.
+                HStack(spacing: 8) {
                     Button { addKind = .priceAbove; showAddPrice = true } label: {
-                        Label("Price above", systemImage: "arrow.up")
+                        Label("Above", systemImage: "arrow.up")
                     }
-                    Spacer()
+                    .frame(maxWidth: .infinity)
                     Button { addKind = .priceBelow; showAddPrice = true } label: {
-                        Label("Price below", systemImage: "arrow.down")
+                        Label("Below", systemImage: "arrow.down")
                     }
-                    Spacer()
+                    .frame(maxWidth: .infinity)
                     Button { addKind = .drawdownBelow; showAddPrice = true } label: {
                         Label("Drawdown", systemImage: "chart.line.downtrend.xyaxis")
                     }
+                    .frame(maxWidth: .infinity)
                 }
                 .font(.subheadline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .buttonStyle(.bordered)
             }
         }
