@@ -414,7 +414,9 @@ struct StockDetailView: View {
                         }
                     }
                     if !c.components.contains(where: { $0.label == "Fundamentals" }) {
-                        Text("Fundamentals aren't available right now, so this is a technical rating only.")
+                        Text(model.hasNoCompanyFundamentals
+                             ? "ETFs and funds don't have company fundamentals, so this is a technical rating only."
+                             : "Fundamentals aren't available right now, so this is a technical rating only.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

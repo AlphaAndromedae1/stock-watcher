@@ -19,6 +19,12 @@ final class StockDetailViewModel: ObservableObject {
         guard let type = profile?.quoteType?.uppercased() else { return false }
         return type != "EQUITY"
     }
+
+    /// Earnings history is company data too, so ETFs and funds skip that request as well.
+    private func earningsIfCompany(symbol: String) async -> EarningsHistory? {
+        if hasNoCompanyFundamentals { return nil }
+        return await service.fetchEarnings(symbol: symbol)
+    }
     @Published var earnings: EarningsHistory?
     @Published var relativeStrength: RelativeStrength?
     @Published var chartSignals: [ChartSignal] = []
@@ -152,7 +158,7 @@ final class StockDetailViewModel: ObservableObject {
         let bench = YahooService.benchmark(for: symbol)
         let peerInfo = QuantMetrics.peers(for: symbol)
         profile = await service.fetchProfile(symbol: symbol)
-        async let earningsTask = service.fetchEarnings(symbol: symbol)
+        async let earningsTask = earningsIfCompany(symbol: symbol)
         async let indexTask = service.fetchCandles(symbol: bench.symbol, range: .oneYear)
 
         let f: Fundamentals
