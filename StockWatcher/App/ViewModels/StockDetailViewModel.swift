@@ -236,15 +236,13 @@ final class StockDetailViewModel: ObservableObject {
                                                 weights: SettingsStore.shared.weights,
                                                 peerMedianPE: peerMedianPE)
 
-        // Record the score over time so we can show its trend.
+        // Only a score that includes fundamentals is recorded: the history and the widgets both use it. Without
+        // fundamentals, any saved full score is removed, so a widget never shows a number the app has stopped
+        // producing. The widgets reload only when the saved value changes.
         if let c = composite {
-            ScoreHistoryStore.shared.record(symbol: symbol, score: c.score)
-            scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
-            // Only a score that includes fundamentals is saved for the widgets. Without fundamentals, any saved score
-            // is removed, so a widget never shows a full score the app has stopped producing. The widgets reload
-            // only when the saved value changes.
             let previous = FullScoreStore.shared.latest(symbol: symbol)?.score
             if c.components.contains(where: { $0.label == "Fundamentals" }) {
+                ScoreHistoryStore.shared.record(symbol: symbol, score: c.score)
                 FullScoreStore.shared.save(symbol: symbol, score: c.score, band: c.band)
                 if previous != c.score { WidgetCenter.shared.reloadAllTimelines() }
             } else if previous != nil {
@@ -252,6 +250,8 @@ final class StockDetailViewModel: ObservableObject {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
+        // Shows the trend of full scores only. Older entries recorded without fundamentals are no longer read.
+        scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
 
         await runSim()
     }

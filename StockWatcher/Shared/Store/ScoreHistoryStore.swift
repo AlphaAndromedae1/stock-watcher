@@ -24,7 +24,8 @@ public final class ScoreHistoryStore: @unchecked Sendable {
         defaults = UserDefaults(suiteName: WatchlistStore.appGroupID) ?? .standard
     }
 
-    private func key(_ symbol: String) -> String { "scoreHistory.\(symbol.uppercased())" }
+    // "v2": history recorded before full scores were separated held technical-only readings too, so it isn't read.
+    private func key(_ symbol: String) -> String { "scoreHistory.v2.\(symbol.uppercased())" }
 
     public func history(symbol: String) -> [ScoreSample] {
         guard let data = defaults.data(forKey: key(symbol)),
