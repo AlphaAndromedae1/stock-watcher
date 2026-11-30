@@ -118,7 +118,8 @@ struct StockProvider: TimelineProvider {
 
         // Reserve one slot for the gold row.
         let stockLimit = max(limit - 1, 1)
-        let items = Array(WatchlistStore.widgetSymbols.prefix(stockLimit))
+        // For now the widget shows two fixed holdings, XEQT and gold, whatever the watchlist holds.
+        let items = Array([WatchItem(symbol: "XEQT.TO", name: "iShares Core Equity ETF")].prefix(stockLimit))
         guard !items.isEmpty else {
             var rows: [WidgetRow] = []
             if let gold = await goldTask { rows.append(gold) }
