@@ -57,7 +57,12 @@ final class StockDetailViewModel: ObservableObject {
     @Published var sim: MonteCarloResult?
     @Published var simHorizon: Int = 63      // 21=1M, 63=3M, 252=1Y
 
-    private(set) var ratingCandles: [Candle] = []
+    @Published private(set) var ratingCandles: [Candle] = []
+
+    /// True for the ranges whose RSI and MACD come from the daily history: 5D, 1M, 6M and 1Y.
+    var usesDailyIndicators: Bool {
+        [ChartRange.fiveDay, .oneMonth, .sixMonth, .oneYear].contains(range)
+    }
 
     private let service = YahooService.shared
 

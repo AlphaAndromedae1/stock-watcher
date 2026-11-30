@@ -554,10 +554,10 @@ struct StockDetailView: View {
 
                     Divider()
                     VolumeChartView(candles: model.chartCandles)
-                    RSIChartView(candles: model.chartCandles)
-                    MACDChartView(candles: model.chartCandles,
-                                  history: model.ratingCandles,
-                                  fromHistory: [ChartRange.fiveDay, .oneMonth, .sixMonth, .oneYear].contains(model.range))
+                    RSIChartView(candles: model.chartCandles, history: model.ratingCandles,
+                                 useHistory: model.usesDailyIndicators)
+                    MACDChartView(candles: model.chartCandles, history: model.ratingCandles,
+                                  useHistory: model.usesDailyIndicators)
                 }
             }
         }
