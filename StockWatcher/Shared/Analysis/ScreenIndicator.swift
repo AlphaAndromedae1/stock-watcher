@@ -3,26 +3,31 @@ import Foundation
 /// The values of an indicator for the bars on screen.
 ///
 /// An indicator needs enough bars behind it to settle. A short chart, such as one month of daily bars, has too few,
-/// so its RSI and MACD come out flat or empty. When `useHistory` is set, the indicator is worked out on the daily
-/// history, and each bar on screen takes the value for its trading day. Otherwise it's worked out on the bars on screen.
+/// so its RSI and MACD come out flat or empty. When `useHistory` is set, the indicator is worked out on one close per
+/// trading day: the daily history, with any day on screen that the history doesn't cover added from the bars on screen.
+/// Each bar on screen then takes the value for its trading day. Without history, the bars on screen are used as they are.
 public enum ScreenIndicator {
     public static func values(shown: [Candle], history: [Candle], useHistory: Bool,
                               compute: ([Double]) -> [Double]) -> [Double] {
         guard useHistory, !history.isEmpty else { return compute(shown.map(\.close)) }
         let calendar = Calendar.current
-        let daily = compute(history.map(\.close))
-        var byDay: [Date: Double] = [:]
-        for (i, bar) in history.enumerated() where daily[i].isFinite {
-            byDay[calendar.startOfDay(for: bar.date)] = daily[i]
+
+        // The history first, then the bars on screen, so a day on screen takes its latest close. The history can
+        // end before the chart does, and the bars on screen fill that gap.
+        var closeByDay: [Date: Double] = [:]
+        for bar in history {
+            closeByDay[calendar.startOfDay(for: bar.date)] = bar.close
         }
-        // A day missing from the history keeps the last value before it.
-        var out: [Double] = []
-        out.reserveCapacity(shown.count)
-        var last = Double.nan
         for bar in shown {
-            if let value = byDay[calendar.startOfDay(for: bar.date)] { last = value }
-            out.append(last)
+            closeByDay[calendar.startOfDay(for: bar.date)] = bar.close
         }
-        return out
+
+        let days = closeByDay.keys.sorted()
+        let values = compute(days.map { closeByDay[$0] ?? .nan })
+        var valueByDay: [Date: Double] = [:]
+        for (day, value) in zip(days, values) {
+            valueByDay[day] = value
+        }
+        return shown.map { valueByDay[calendar.startOfDay(for: $0.date)] ?? .nan }
     }
 }

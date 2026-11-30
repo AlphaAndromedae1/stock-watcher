@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 // Shared sources are compiled directly into this test target.
 
-/// An indicator on a short chart takes its value from the daily history, so it has enough bars to settle.
+/// An indicator on a short chart is worked out on one close per trading day, so it has enough bars to settle.
 final class ScreenIndicatorTests: XCTestCase {
 
     private let calendar = Calendar.current
@@ -24,15 +24,15 @@ final class ScreenIndicatorTests: XCTestCase {
         }
     }
 
-    private func bar(_ date: Date) -> Candle {
-        Candle(date: date, open: 1, high: 1, low: 1, close: 1, volume: 1)
+    private func bar(_ date: Date, close: Double) -> Candle {
+        Candle(date: date, open: close, high: close, low: close, close: close, volume: 1)
     }
 
-    /// Two bars on the last day of the history. Each takes that day's RSI, which is computed on the whole history.
+    /// Two bars on the last day of the history, with that day's close. Both take the RSI from the whole history.
     func testShortChartTakesTheDailyValueForItsDay() {
         let history = daily(40)
-        let lastDay = history.last!.date
-        let shown = [bar(lastDay), bar(lastDay.addingTimeInterval(3600))]
+        let last = history.last!
+        let shown = [last, bar(last.date.addingTimeInterval(3600), close: last.close)]
         let values = ScreenIndicator.values(shown: shown, history: history, useHistory: true) { Indicators.rsi($0, 14) }
         let expected = Indicators.rsi(history.map(\.close), 14).last!
         XCTAssertTrue(expected.isFinite)
@@ -40,18 +40,34 @@ final class ScreenIndicatorTests: XCTestCase {
         XCTAssertEqual(values[1], expected, accuracy: 1e-9)
     }
 
-    /// A bar on a day the history doesn't have keeps the last value before it.
-    func testDayMissingFromHistoryCarriesTheLastValue() {
+    /// A history that ends before the chart: the days after it come from the bars on screen, so they get a real value.
+    func testDaysAfterAStaleHistoryUseTheBarsOnScreen() {
         let history = daily(40)
         let lastDay = history.last!.date
         let nextDay = calendar.date(byAdding: .day, value: 1, to: lastDay)!
-        let values = ScreenIndicator.values(shown: [bar(lastDay), bar(nextDay)], history: history, useHistory: true) {
+        let nextClose = 104.0
+        let values = ScreenIndicator.values(shown: [bar(nextDay, close: nextClose)], history: history, useHistory: true) {
             Indicators.rsi($0, 14)
         }
-        XCTAssertEqual(values[1], values[0], accuracy: 1e-9)
+        let expected = Indicators.rsi(history.map(\.close) + [nextClose], 14).last!
+        XCTAssertTrue(values[0].isFinite)
+        XCTAssertEqual(values[0], expected, accuracy: 1e-9)
     }
 
-    /// Without the history, the indicator is worked out on the bars on screen.
+    /// Several bars on one day take that day's latest close, so intraday bars give one value per day.
+    func testSeveralBarsOnOneDayUseTheLatestClose() {
+        let history = daily(40)
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: history.last!.date)!
+        let morning = nextDay.addingTimeInterval(3_600)
+        let afternoon = nextDay.addingTimeInterval(7_200)
+        let values = ScreenIndicator.values(shown: [bar(morning, close: 101), bar(afternoon, close: 105)],
+                                            history: history, useHistory: true) { Indicators.rsi($0, 14) }
+        XCTAssertEqual(values[0], values[1], accuracy: 1e-9)
+        let expected = Indicators.rsi(history.map(\.close) + [105], 14).last!
+        XCTAssertEqual(values[1], expected, accuracy: 1e-9)
+    }
+
+    /// Without history, the indicator is worked out on the bars on screen.
     func testWithoutHistoryTheBarsOnScreenAreUsed() {
         let shown = daily(30)
         let values = ScreenIndicator.values(shown: shown, history: [], useHistory: true) { Indicators.rsi($0, 14) }
