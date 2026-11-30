@@ -4,36 +4,21 @@ struct LearnView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 20) {
                     Text("Before you buy a stock, you're really asking two questions: *is this a good business*, and *is this a good price*. These are the things that matter most, roughly in order.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
 
-                    // Prominent, important heads-up before the evaluation topics.
-                    topicCard(LearnContent.dayTrading)
-                    topicCard(LearnContent.whenTaxed)
-                    topicCard(LearnContent.caTaxes)
-
-                    ForEach(LearnContent.topics) { topic in
-                        topicCard(topic)
-                    }
-
-                    Card {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("How this app's rating works", systemImage: "gauge.with.needle")
-                                .font(.headline)
-                            Text(LocalizedStringKey(LearnContent.ratingExplainer))
-                                .font(.subheadline)
-                        }
-                    }
-
-                    Card {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("How Market Mood works", systemImage: "gauge.medium")
-                                .font(.headline)
-                            Text(LocalizedStringKey(LearnContent.moodExplainer))
-                                .font(.subheadline)
+                    // Each topic opens when tapped, so the screen reads as a short list of sections.
+                    ForEach(LearnContent.sections) { section in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(section.title)
+                                .font(.title3.bold())
+                                .padding(.horizontal, 4)
+                            ForEach(section.topics) { topic in
+                                topicCard(topic)
+                            }
                         }
                     }
 
@@ -53,16 +38,20 @@ struct LearnView: View {
     @ViewBuilder
     private func topicCard(_ topic: LearnContent.Topic) -> some View {
         Card {
-            VStack(alignment: .leading, spacing: 8) {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(topic.points, id: \.self) { point in
+                        HStack(alignment: .top, spacing: 8) {
+                            Text("•").foregroundStyle(.tint)
+                            Text(LocalizedStringKey(point)).font(.subheadline)
+                        }
+                    }
+                }
+                .padding(.top, 8)
+            } label: {
                 Label(topic.title, systemImage: topic.icon)
                     .font(.headline)
                     .foregroundStyle(.primary)
-                ForEach(topic.points, id: \.self) { point in
-                    HStack(alignment: .top, spacing: 8) {
-                        Text("•").foregroundStyle(.tint)
-                        Text(LocalizedStringKey(point)).font(.subheadline)
-                    }
-                }
             }
         }
     }
@@ -118,7 +107,7 @@ enum LearnContent {
         "**Not tax advice.** Rates and rules change yearly and depend on your situation — confirm with the **CRA** and a **CPA** before filing."
     ])
 
-    static let topics: [Topic] = [
+    static let evaluationTopics: [Topic] = [
         Topic(title: "Understand the business", icon: "building.2.fill", points: [
             "**What does the company actually sell, and how does it make money?** If you can't explain it simply, that's a red flag.",
             "**Durable advantage (moat):** brand, scale, network effects, switching costs, or low-cost production that keeps competitors out.",
@@ -219,21 +208,50 @@ enum LearnContent {
             "**Rough levels:** under ~15 calm, 15–20 normal, 20–28 guarded, 28–38 fearful, 38+ panic — the same bands the Ideas tab's Market Mood card uses.",
             "**It's market-wide, not per-stock.** It tells you the weather, not whether one company is a buy.",
             "**Extremes tend to be contrarian:** a very high VIX often marks capitulation near market *bottoms* — usually the worst moment to sell in a panic.",
-            "**It's not the only signal.** Also watch the put/call ratio, the CNN Fear & Greed Index, widening credit spreads, weak market breadth, and money fleeing into gold and bonds."
+            "**It's not the only signal.** Also watch the put/call ratio, the CNN Fear & Greed Index, widening credit spreads, weak market breadth, and money fleeing into gold and bonds.",
+            "**Use it as context, not a trigger:** it frames how stressed the whole market is, which can inform position sizing and whether to wait for calmer conditions.",
+            "**Watch the direction:** a falling VIX (green on the Market Mood card) means fear is easing; a rising one means it's building."
         ])
     ]
 
-    static let ratingExplainer = """
-    The **buy/sell gauge** aggregates 11 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Buy, Sell or Neutral; the votes are averaged and bucketed into **Strong Sell → Strong Buy**.
+    /// A group of topics on the screen, in reading order.
+    struct TopicSection: Identifiable {
+        let id = UUID()
+        let title: String
+        let topics: [Topic]
+    }
 
-    It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting.
-    """
+    /// How the app's buy/sell gauge works, shown as a topic.
+    static let ratingTopic = Topic(title: "How this app's rating works", icon: "gauge.with.needle", points: [
+        "The **buy/sell gauge** aggregates 11 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Buy, Sell or Neutral; the votes are averaged and bucketed into **Strong Sell → Strong Buy**.",
+        "It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting."
+    ])
 
-    static let moodExplainer = """
-    The **Market Mood** card (Ideas tab) and the widget header read **VIX** and map it to a calm → panic band. Green means low fear or complacency; red means panic.
+    /// The screen's sections, in reading order. Topics are looked up by title.
+    static let sections: [TopicSection] = [
+        TopicSection(title: "Start here", topics: [dayTrading, whenTaxed, caTaxes]),
+        TopicSection(title: "Is the business good?", topics: named([
+            "Understand the business", "Financial health", "Profitability & returns", "Growth",
+            "Dividends & shareholder returns"
+        ])),
+        TopicSection(title: "Is the price right?", topics: named([
+            "Valuation — is the price reasonable?", "Cash yields: free cash flow and shareholder yield"
+        ])),
+        TopicSection(title: "Managing the position", topics: named([
+            "Risk & position sizing", "Timing & sentiment (secondary)",
+            "Chart signals — objective, not patterns", "Market mood & fear (VIX)"
+        ])),
+        TopicSection(title: "The app's tools", topics: named([
+            "Factor profile: what each measure asks", "Magic Formula: cheap and productive",
+            "Piotroski F-Score: a nine-point health check", "Altman Z″: a bankruptcy-risk screen",
+            "Quant checks: what they measure"
+        ]) + [ratingTopic])
+    ]
 
-    Treat it as *context, not a trigger*: it frames how stressed the whole market is, which can inform position sizing and whether to wait for calmer conditions. A falling VIX (shown in green) means fear is easing; a rising one means it's building.
-    """
+    /// The evaluation topics with these titles, in the order given.
+    private static func named(_ titles: [String]) -> [Topic] {
+        titles.compactMap { title in evaluationTopics.first { $0.title == title } }
+    }
 
     static let disclaimer = """
     Educational content only — not financial or investment advice. Investing involves risk, including loss of principal. Do your own research and consider a licensed advisor.
