@@ -119,6 +119,19 @@ final class MagicFormulaTests: XCTestCase {
         XCTAssertTrue(ranking.excluded.first?.reason.contains("1% of enterprise value") ?? false)
     }
 
+    /// Negative working capital counts as zero, so the capital base is net PP&E alone. Current liabilities exceed
+    /// current assets by 20 and PP&E is 20, so capital is 20 (not 0), and the return is 20 ÷ 20 = 1.0.
+    func testNegativeWorkingCapitalCountsAsZero() {
+        let item = MagicInputs(symbol: "CSU.TO", name: "CSU", statementsAvailable: true, price: 10,
+                               dilutedShares: 10, ebit: 20, totalDebt: 0, cash: 0,
+                               currentAssets: 20, currentLiabilities: 40, currentDebt: 0,
+                               netPPE: 20, statementCurrency: "CAD", quoteCurrency: "CAD",
+                               otherIncome: 0)
+        let ranking = MagicFormula.rank([item])
+        XCTAssertTrue(ranking.excluded.isEmpty)
+        XCTAssertEqual(ranking.rows.first?.returnOnCapital ?? -1, 1.0, accuracy: 1e-9)
+    }
+
     /// Greenblatt's universe here is the catalog minus financials: 72 catalog names
     /// less 14 banks and insurers, which is 58 (NVEI.TO was removed from the catalog).
     func testUniverseIsTheFiftyEightNonFinancialNames() {

@@ -197,10 +197,11 @@ public enum MagicFormula {
                 continue
             }
 
-            // Net working capital excludes cash and current debt.
+            // Net working capital excludes cash, short-term investments and current debt. Negative working capital
+            // counts as zero: a negative figure would shrink the capital base and inflate the return on capital.
             let currentDebt = item.currentDebt ?? 0
             let workingCapital = (ca - cash) - (cl - currentDebt)
-            let capital = workingCapital + ppe
+            let capital = max(workingCapital, 0) + ppe
             guard capital > 0 else {
                 excluded.append(MagicExclusion(symbol: item.symbol, reason: "Invested capital not positive"))
                 continue
