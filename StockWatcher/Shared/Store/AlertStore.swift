@@ -11,7 +11,7 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
     public var lastTriggered: Date?
 
     public enum Kind: String, Codable, Sendable, CaseIterable {
-        case priceAbove, priceBelow, ratingBuy, ratingSell
+        case priceAbove, priceBelow, ratingBuy, ratingSell, drawdownBelow
     }
 
     public init(id: UUID = UUID(), symbol: String, name: String, kind: Kind,
@@ -35,7 +35,15 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
         case .priceBelow: return "Price at/below \(Fmt.price(threshold))"
         case .ratingBuy:  return "Rating turns Buy"
         case .ratingSell: return "Rating turns Sell"
+        case .drawdownBelow: return "Down \(Fmt.percentFromFraction(abs(threshold), decimals: 0)) or more from its 1-year high"
         }
+    }
+
+    /// For a drawdown alert: whether the price is at least the threshold below the high. The threshold is a negative
+    /// fraction, so -0.20 means 20% below. Other kinds, and a missing high, never trigger.
+    public func drawdownTriggered(price: Double, yearHigh: Double) -> Bool {
+        guard kind == .drawdownBelow, yearHigh > 0 else { return false }
+        return price / yearHigh - 1 <= threshold
     }
 }
 

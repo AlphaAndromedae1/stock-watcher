@@ -83,8 +83,10 @@ struct StockDetailView: View {
                 kind: addKind,
                 suggested: model.quote?.price ?? 0,
                 onSave: { value in
+                    // A drawdown is entered as a positive percentage and stored as a negative fraction.
+                    let threshold = addKind == .drawdownBelow ? -value / 100 : value
                     AlertStore.shared.add(PriceAlert(symbol: model.symbol, name: model.name,
-                                                     kind: addKind, threshold: value))
+                                                     kind: addKind, threshold: threshold))
                     reloadAlerts()
                     showAddPrice = false
                 })
@@ -145,12 +147,13 @@ struct StockDetailView: View {
                 Toggle("Notify on Sell signal", isOn: ratingBinding(.ratingSell))
                     .font(.subheadline)
 
-                let priceAlerts = alerts.filter { $0.kind == .priceAbove || $0.kind == .priceBelow }
+                let priceAlerts = alerts.filter { $0.kind == .priceAbove || $0.kind == .priceBelow || $0.kind == .drawdownBelow }
                 if !priceAlerts.isEmpty {
                     Divider()
                     ForEach(priceAlerts) { a in
                         HStack {
-                            Image(systemName: a.kind == .priceAbove ? "arrow.up.circle" : "arrow.down.circle")
+                            Image(systemName: a.kind == .priceAbove ? "arrow.up.circle"
+                                : (a.kind == .drawdownBelow ? "chart.line.downtrend.xyaxis" : "arrow.down.circle"))
                                 .foregroundStyle(.secondary)
                             Text(a.describe).font(.subheadline)
                             Spacer()
@@ -172,6 +175,10 @@ struct StockDetailView: View {
                     Spacer()
                     Button { addKind = .priceBelow; showAddPrice = true } label: {
                         Label("Price below", systemImage: "arrow.down")
+                    }
+                    Spacer()
+                    Button { addKind = .drawdownBelow; showAddPrice = true } label: {
+                        Label("Drawdown", systemImage: "chart.line.downtrend.xyaxis")
                     }
                 }
                 .font(.subheadline)
@@ -1680,19 +1687,33 @@ struct AddPriceAlertSheet: View {
         self.kind = kind
         self.suggested = suggested
         self.onSave = onSave
-        _text = State(initialValue: suggested > 0 ? String(format: "%.2f", suggested) : "")
+        // A drawdown is entered as a percentage, starting at a common 20%. Prices start at the current price.
+        if kind == .drawdownBelow {
+            _text = State(initialValue: "20")
+        } else {
+            _text = State(initialValue: suggested > 0 ? String(format: "%.2f", suggested) : "")
+        }
     }
 
-    private var title: String { kind == .priceAbove ? "Alert when above" : "Alert when below" }
+    private var isDrawdown: Bool { kind == .drawdownBelow }
+
+    private var title: String {
+        switch kind {
+        case .priceAbove: return "Alert when above"
+        case .priceBelow: return "Alert when below"
+        case .drawdownBelow: return "Alert when down from high"
+        case .ratingBuy, .ratingSell: return "Alert"
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("\(symbol) — \(title)") {
                     HStack {
-                        Text("Price")
+                        Text(isDrawdown ? "Percent below 1-year high" : "Price")
                         Spacer()
-                        TextField("0.00", text: $text)
+                        TextField(isDrawdown ? "20" : "0.00", text: $text)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                     }
@@ -1705,7 +1726,8 @@ struct AddPriceAlertSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         let v = Double(text.replacingOccurrences(of: ",", with: "")) ?? 0
-                        if v > 0 { onSave(v) } else { dismiss() }
+                        let valid = isDrawdown ? (v > 0 && v < 100) : v > 0
+                        if valid { onSave(v) } else { dismiss() }
                     }
                 }
             }

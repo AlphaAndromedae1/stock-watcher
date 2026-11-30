@@ -33,8 +33,11 @@ final class NotificationManager: @unchecked Sendable {
             let recommendation = TechnicalAnalyzer.analyze(result.candles).summary
 
             for var alert in active where alert.symbol == symbol {
-                guard let message = evaluate(alert, price: quote.price, rec: recommendation) else { continue }
-                if let last = alert.lastTriggered, Date().timeIntervalSince(last) < debounce { continue }
+                let yearHigh = result.candles.map(\.close).max() ?? 0
+                guard let message = evaluate(alert, price: quote.price, rec: recommendation, yearHigh: yearHigh) else { continue }
+                // Drawdown alerts repeat at most once a day; the others use the usual debounce.
+                let wait = alert.kind == .drawdownBelow ? 24 * 3600 : debounce
+                if let last = alert.lastTriggered, Date().timeIntervalSince(last) < wait { continue }
                 await fire(title: "\(alert.symbolDisplay) alert", body: message)
                 alert.lastTriggered = Date()
                 store.update(alert)
@@ -53,8 +56,11 @@ final class NotificationManager: @unchecked Sendable {
         }
     }
 
-    private func evaluate(_ alert: PriceAlert, price: Double, rec: Recommendation) -> String? {
+    private func evaluate(_ alert: PriceAlert, price: Double, rec: Recommendation, yearHigh: Double) -> String? {
         switch alert.kind {
+        case .drawdownBelow:
+            guard alert.drawdownTriggered(price: price, yearHigh: yearHigh) else { return nil }
+            return "\(alert.symbolDisplay) is \(Fmt.percentFromFraction(abs(price / yearHigh - 1), decimals: 0)) below its 1-year high of \(Fmt.price(yearHigh))."
         case .priceAbove:
             return price >= alert.threshold ? "\(alert.symbolDisplay) is \(Fmt.price(price)) — at or above your \(Fmt.price(alert.threshold)) alert." : nil
         case .priceBelow:
