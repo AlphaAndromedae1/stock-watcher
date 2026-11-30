@@ -135,7 +135,11 @@ public final class YahooService: @unchecked Sendable {
             }
             return (data, response)
         } catch {
-            DebugLog.shared.record(.error, category: "yahoo", "Request failed for \(path): \(error.localizedDescription)")
+            // A request the app cancelled, such as a search the user typed past, is normal and isn't logged as an error.
+            let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
+            if !cancelled {
+                DebugLog.shared.record(.error, category: "yahoo", "Request failed for \(path): \(error.localizedDescription)")
+            }
             throw error
         }
     }
