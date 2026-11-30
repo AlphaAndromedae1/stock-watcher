@@ -43,7 +43,8 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
     /// fraction, so -0.20 means 20% below. Other kinds, and a missing high, never trigger.
     public func drawdownTriggered(price: Double, yearHigh: Double) -> Bool {
         guard kind == .drawdownBelow, yearHigh > 0 else { return false }
-        return price / yearHigh - 1 <= threshold
+        // A small tolerance keeps a fall of exactly the threshold from missing it through floating-point rounding.
+        return price / yearHigh - 1 <= threshold + 1e-9
     }
 }
 
