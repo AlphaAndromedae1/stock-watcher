@@ -1413,17 +1413,9 @@ struct StockDetailView: View {
         }
     }
 
-    /// A group of reference cards that opens on tap. Closed by default, so the verdict and chart come first.
-    private func collapsedGroup<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
-        DisclosureGroup {
-            VStack(spacing: 16) {
-                content()
-            }
-            .padding(.top, 8)
-        } label: {
-            Text(title).font(.headline)
-        }
-        .padding(.horizontal, 4)
+    /// A group of reference cards, closed by default, so the verdict and chart come first.
+    private func collapsedGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        CollapsibleBubble(title: title, content: content())
     }
 
     private var disclaimer: some View {
@@ -1459,6 +1451,41 @@ struct Card<Content: View>: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// A reference group shown as a bubble, like the topics on the Learn tab. Tapping the bubble opens or closes the cards below it.
+struct CollapsibleBubble<Content: View>: View {
+    let title: String
+    let content: Content
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isOpen.toggle() }
+            } label: {
+                HStack {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isOpen ? "Closes this group" : "Opens this group")
+
+            if isOpen {
+                content
+            }
+        }
     }
 }
 
