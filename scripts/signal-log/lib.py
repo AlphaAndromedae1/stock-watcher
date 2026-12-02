@@ -9,24 +9,34 @@ def catalog_symbols():
     text = open(CATALOG).read()
     return re.findall(r'\.init\(symbol: "([^"]+)"', text)
 
-def fetch_chart(symbol, rng, attempts=5):
-    """One daily chart request, the same endpoint the app uses. Retries rate limits and stalls with a short pause."""
-    url = ("https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(symbol)
-           + f"?range={rng}&interval=1d&includePrePost=false&events=div%2Csplit")
-    for attempt in range(attempts):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < attempts - 1:
-                time.sleep(20 * (attempt + 1)); continue
-            raise
-        except (urllib.error.URLError, TimeoutError):
-            if attempt < attempts - 1:
-                time.sleep(5 * (attempt + 1)); continue
-            raise
-    raise RuntimeError("unreachable")
+HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
+
+class RateLimited(Exception):
+    """Yahoo answered 429 on every host we tried."""
+
+def fetch_chart(symbol, rng):
+    """One daily chart request, the same endpoint the app uses. Tries query1, then query2, with a short pause after each
+    rate-limit answer. Raises RateLimited when every host says 429, so the caller can stop early."""
+    last_error = None
+    for host in HOSTS:
+        url = (f"https://{host}/v8/finance/chart/" + urllib.parse.quote(symbol)
+               + f"?range={rng}&interval=1d&includePrePost=false&events=div%2Csplit")
+        for attempt in range(2):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError as e:
+                last_error = e
+                if e.code != 429:
+                    raise
+                time.sleep(4 * (attempt + 1))
+            except (urllib.error.URLError, TimeoutError) as e:
+                last_error = e
+                time.sleep(3)
+    if isinstance(last_error, urllib.error.HTTPError) and last_error.code == 429:
+        raise RateLimited(symbol)
+    raise last_error
 
 def parse_bars(doc):
     """Bars in date order, like the app: a bar with a null open, high, low or close is dropped, and null volume is 0.

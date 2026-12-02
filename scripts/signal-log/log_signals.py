@@ -1,5 +1,6 @@
 """Logs today's technical rating for every catalog name, using the same rules as the app.
 Each run adds one row per name for the latest trading day. Rows that are already in the file are skipped.
+If Yahoo rate-limits the run, it stops after four names in a row and keeps what it has; the next run carries on.
 
 Usage: python3 scripts/signal-log/log_signals.py --out signals.csv [--existing signals.csv]"""
 import argparse, csv, json, os, sys, time, datetime as dt
@@ -7,6 +8,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib, tech
 
 FIELDS = ["date", "symbol", "votes", "osc_avg", "ma_avg", "avg", "rec", "flow", "setups", "close", "logged_at"]
+MIN_BARS = 200          # the app's minimumBars
+STOP_AFTER_LIMITED = 4  # consecutive rate-limited names before the run stops
+EXIT_RATE_LIMITED = 3  # exit status for a run that stopped on rate limits
+
+def write_rows(path, rows):
+    rows.sort(key=lambda r: (r["date"], r["symbol"]))
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        w.writerows(rows)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -22,16 +33,27 @@ def main():
 
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     added = 0
+    limited_in_a_row = 0
+    stopped_by_limit = False
     for sym in lib.catalog_symbols():
         try:
             doc = (json.load(open(os.path.join(args.raw_dir, sym.replace("^", "IDX_") + ".json")))
                    if args.raw_dir else lib.fetch_chart(sym, "1y"))
             bars = lib.parse_bars(doc)
+            limited_in_a_row = 0
+        except lib.RateLimited:
+            limited_in_a_row += 1
+            print(f"rate limited on {sym} ({limited_in_a_row} in a row)", flush=True)
+            if limited_in_a_row >= STOP_AFTER_LIMITED:
+                stopped_by_limit = True
+                print("Yahoo is rate-limiting this run, so stopping here. Rows gathered so far are saved. The later "
+                      "runs the same evening retry the names that are missing.", flush=True)
+                break
+            continue
         except Exception as e:
             print(f"skip {sym}: {e}", flush=True)
-            time.sleep(1.5)
             continue
-        if len(bars) < tech_minimum():
+        if len(bars) < MIN_BARS:
             print(f"skip {sym}: {len(bars)} days of history", flush=True)
             continue
         day = bars[-1]["date"].isoformat()
@@ -48,19 +70,15 @@ def main():
                      "setups": "|".join(tech.setups(bars)), "close": closes[-1], "logged_at": now})
         seen.add((day, sym))
         added += 1
-        if not args.raw_dir:
-            time.sleep(1.5)  # spread the requests out, so Yahoo doesn't rate-limit the run
+        write_rows(args.out, rows)   # saved after every name, so a stopped run keeps what it has
         print(f"{sym} {day} {tech.recommendation(avg)} ({avg:+.3f})", flush=True)
+        if not args.raw_dir:
+            time.sleep(3)            # spread the requests out, so Yahoo doesn't rate-limit the run
 
-    rows.sort(key=lambda r: (r["date"], r["symbol"]))
-    with open(args.out, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS)
-        w.writeheader()
-        w.writerows(rows)
+    write_rows(args.out, rows)
     print(f"added {added} rows, {len(rows)} in total", flush=True)
-
-def tech_minimum():
-    return 200   # the app's minimumBars
+    if stopped_by_limit:
+        sys.exit(EXIT_RATE_LIMITED)   # a visible failure, so an incomplete day never looks like a success
 
 if __name__ == "__main__":
     main()
