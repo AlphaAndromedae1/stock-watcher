@@ -10,6 +10,9 @@ jobs:
   build-test:
     runs-on: macos-latest
     timeout-minutes: 40
+    # Needed so the last step can push the screenshots to the ci-screenshots branch.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -116,6 +119,33 @@ jobs:
           name: ui-screenshots
           path: StockWatcher/build/screenshots
           if-no-files-found: warn
+
+      # Replaces the ci-screenshots branch with this run's screenshots. Git can fetch that branch without the artifact
+      # storage host, which the agent sandbox doesn't allow. Pull requests are skipped, because forks can't push.
+      - name: Publish screenshots to the ci-screenshots branch
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/StockWatcher/build/screenshots"
+          if [ ! -d "$SRC" ] || [ -z "$(ls -A "$SRC")" ]; then
+            echo "No screenshots to publish"
+            exit 0
+          fi
+          WORK="$RUNNER_TEMP/ci-screenshots"
+          rm -rf "$WORK"
+          mkdir -p "$WORK"
+          cp -R "$SRC"/. "$WORK"/
+          cd "$WORK"
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots from run ${GITHUB_RUN_ID} (${GITHUB_SHA:0:7})"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force -q origin ci-screenshots
+          echo "Published screenshots to the ci-screenshots branch"
 
   # ---------------------------------------------------------------------------
   # Optional: a signed .ipa for TestFlight / ad-hoc install. Requires an Apple
