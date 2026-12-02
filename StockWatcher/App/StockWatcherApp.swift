@@ -7,6 +7,8 @@ struct StockWatcherApp: App {
     init() {
         // Starts the error log: launch record, crash handlers, and any crash from the last session.
         DebugLog.shared.start()
+        // Registered once, here, for the signal log's background run.
+        SignalLogBackground.register()
         // UI tests launch with fixed sample market data, so screenshots don't depend on the network or market hours.
         if ProcessInfo.processInfo.arguments.contains(SampleDataProtocol.launchArgument) {
             SampleDataProtocol.enable()
@@ -18,9 +20,13 @@ struct StockWatcherApp: App {
             RootView()
                 .tint(.accentColor)
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { AppBackground.schedule() }
+                    if phase == .background {
+                        AppBackground.schedule()
+                        SignalLogBackground.schedule()
+                    }
                 }
                 .task {
+                    SignalLogBackground.schedule()
                     // Keep the on-device cache from growing: drop anything untouched for a week.
                     await Task.detached(priority: .utility) {
                         _ = DataCache.shared.purge(olderThan: 7 * 24 * 60 * 60)
