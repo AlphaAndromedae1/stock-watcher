@@ -1414,7 +1414,7 @@ struct StockDetailView: View {
     }
 
     /// A group of reference cards that opens on tap. Closed by default, so the verdict and chart come first.
-    private func collapsedGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func collapsedGroup<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         DisclosureGroup {
             VStack(spacing: 16) {
                 content()
