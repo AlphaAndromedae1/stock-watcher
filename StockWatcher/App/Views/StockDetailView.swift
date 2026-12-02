@@ -30,35 +30,40 @@ struct StockDetailView: View {
                 if let error = model.errorMessage, model.rating == nil {
                     errorCard(error)
                 }
+                // The verdict and chart first, then the things you hold, then reference material that opens on tap.
                 Group {
                     if model.composite != nil { scoreCard }
                     ratingCard
                     chartCard
                     chartSignalsCard
-                    relativeStrengthCard
-                    quantCard
-                    oddsCard
-                }
-                Group {
                     positionCard
                     planCard
                     alertsCard
                 }
                 if let rating = model.rating {
-                    breakdownCard(title: "Oscillators", group: rating.oscillators)
-                    breakdownCard(title: "Moving Averages", group: rating.movingAverages)
+                    collapsedGroup("All \(rating.allResults.count) indicators") {
+                        breakdownCard(title: "Oscillators", group: rating.oscillators)
+                        breakdownCard(title: "Moving Averages", group: rating.movingAverages)
+                    }
                 }
-                Group {
-                    aboutCard
-                    earningsCard
+                collapsedGroup("Business quality") {
                     fundamentalsCard
                     piotroskiCard
                     altmanCard
                     cashYieldsCard
                     factorsCard
-                    newsCard
-                    disclaimer
                 }
+                collapsedGroup("Price and outlook") {
+                    relativeStrengthCard
+                    quantCard
+                    oddsCard
+                    earningsCard
+                }
+                collapsedGroup("About and news") {
+                    aboutCard
+                    newsCard
+                }
+                disclaimer
             }
             .padding()
         }
@@ -1406,6 +1411,19 @@ struct StockDetailView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// A group of reference cards that opens on tap. Closed by default, so the verdict and chart come first.
+    private func collapsedGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        DisclosureGroup {
+            VStack(spacing: 16) {
+                content()
+            }
+            .padding(.top, 8)
+        } label: {
+            Text(title).font(.headline)
+        }
+        .padding(.horizontal, 4)
     }
 
     private var disclaimer: some View {
