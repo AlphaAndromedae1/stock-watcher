@@ -20,6 +20,18 @@ final class ScreenshotTests: XCTestCase {
         // Stock detail for RY, scrolled to the Possible Outcomes card.
         app.staticTexts["RY"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["RY"].waitForExistence(timeout: 30), "The RY detail screen did not open")
+
+        // The top of the detail screen: the score and technical rating before any scrolling.
+        XCTAssertTrue(app.staticTexts["Technical Rating"].waitForExistence(timeout: 60), "The technical rating did not load")
+        attach(app, name: "02a-stock-detail-top")
+
+        // The collapsed reference groups, below the chart.
+        let groups = app.staticTexts["Business quality"]
+        if groups.waitForExistence(timeout: 10) {
+            scroll(to: groups, in: app)
+            attach(app, name: "02b-stock-detail-groups")
+        }
+
         let outcomes = app.staticTexts["Possible Outcomes"]
         XCTAssertTrue(outcomes.waitForExistence(timeout: 60), "The outcomes card did not load")
         scroll(to: outcomes, in: app)
