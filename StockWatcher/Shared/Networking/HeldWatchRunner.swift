@@ -21,8 +21,14 @@ public enum HeldWatchRunner {
         var states = store.all()
         var alerts: [HeldAlert] = []
         for symbol in symbols {
-            let fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
-            let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
+            // Funds and ETFs have no company statements, so only equities (or an unknown type) get the two requests.
+            let type = await UniverseChart.load(symbol: symbol, refresh: false)?.quote.instrumentType?.uppercased()
+            var fundamentals = Fundamentals()
+            var series: [String: [AnnualPoint]]? = nil
+            if type == nil || type == "EQUITY" {
+                fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
+                series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
+            }
             let zone = series.flatMap { Altman.zScore(AnnualYears.build($0, maxYears: 1)) }?.zone
 
             let result = HeldWatch.evaluate(symbol: symbol, previous: states[symbol], altmanZone: zone,

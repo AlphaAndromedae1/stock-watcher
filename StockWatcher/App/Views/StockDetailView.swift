@@ -494,7 +494,8 @@ struct StockDetailView: View {
             } else if model.isLoadingRating {
                 ProgressView("Analyzing…").frame(maxWidth: .infinity).padding(.vertical, 30)
             } else {
-                Text("Rating unavailable.")
+                Text(!model.ratingCandles.isEmpty && model.ratingCandles.count < TechnicalAnalyzer.minimumBars
+                     ? "Not enough price history to rate yet." : "Rating unavailable.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity).padding(.vertical, 20)
             }
@@ -1541,7 +1542,7 @@ struct PositionEditor: View {
     }
 
     private static func parse(_ s: String) -> Double {
-        Double(s.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)) ?? 0
+        DecimalInput.parse(s) ?? 0
     }
 
     private static func trimmed(_ v: Double) -> String {
@@ -1743,7 +1744,7 @@ struct AddPriceAlertSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
-                        let v = Double(text.replacingOccurrences(of: ",", with: "")) ?? 0
+                        let v = DecimalInput.parse(text) ?? 0
                         let valid = isDrawdown ? (v > 0 && v < 100) : v > 0
                         if valid { onSave(v) } else { dismiss() }
                     }

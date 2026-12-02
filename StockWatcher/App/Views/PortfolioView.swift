@@ -130,7 +130,8 @@ struct PortfolioView: View {
                 infoRow("Expected dividends a year", Fmt.price(summary.totalGrossCAD, currency: "CAD"))
                 infoRow("Withholding", Fmt.price(-summary.totalWithholdingCAD, currency: "CAD"))
                 infoRow("After withholding", Fmt.price(summary.totalNetCAD, currency: "CAD"))
-                ForEach(summary.lines, id: \.symbol) { line in
+                // Position-based IDs: the same stock held in two accounts gives two lines with one symbol.
+                ForEach(Array(summary.lines.enumerated()), id: \.offset) { _, line in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
                             Text(line.symbol).font(.subheadline.weight(.medium))

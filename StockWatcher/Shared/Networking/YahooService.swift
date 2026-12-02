@@ -727,7 +727,8 @@ public final class YahooService: @unchecked Sendable {
                      price: price,
                      previousClose: prev,
                      exchange: meta.exchangeName,
-                     asOf: time)
+                     asOf: time,
+                     instrumentType: meta.instrumentType)
     }
 
     static func fundamentals(from r: QuoteSummaryResponse.Result) -> Fundamentals {

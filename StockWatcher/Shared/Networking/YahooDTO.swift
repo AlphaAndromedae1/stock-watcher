@@ -24,6 +24,8 @@ public struct ChartResponse: Decodable {
     public struct Meta: Decodable {
         public let currency: String?
         public let symbol: String?
+        /// "EQUITY", "ETF", "MUTUALFUND", and so on. Funds have no company fundamentals.
+        public let instrumentType: String?
         public let exchangeName: String?
         public let regularMarketPrice: Double?
         public let chartPreviousClose: Double?

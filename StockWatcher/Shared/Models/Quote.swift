@@ -9,9 +9,12 @@ public struct Quote: Equatable, Codable, Sendable {
     public let previousClose: Double
     public let exchange: String?
     public let asOf: Date
+    /// "EQUITY", "ETF", and so on, when the source says. Nil for older cached quotes.
+    public let instrumentType: String?
 
     public init(symbol: String, shortName: String?, currency: String?,
-                price: Double, previousClose: Double, exchange: String?, asOf: Date) {
+                price: Double, previousClose: Double, exchange: String?, asOf: Date,
+                instrumentType: String? = nil) {
         self.symbol = symbol
         self.shortName = shortName
         self.currency = currency
@@ -19,6 +22,7 @@ public struct Quote: Equatable, Codable, Sendable {
         self.previousClose = previousClose
         self.exchange = exchange
         self.asOf = asOf
+        self.instrumentType = instrumentType
     }
 
     public var change: Double { price - previousClose }

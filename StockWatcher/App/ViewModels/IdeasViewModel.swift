@@ -117,6 +117,11 @@ final class IdeasViewModel: ObservableObject {
         // The rating and setups come from today's saved year of daily bars. The price is always a live request.
         guard let candles = await DailyBars.oneYear(symbol: entry.symbol), !candles.isEmpty,
               let quote = try? await YahooService.shared.fetchQuote(symbol: entry.symbol) else { return nil }
+        guard candles.count >= TechnicalAnalyzer.minimumBars else {
+            DebugLog.shared.record(.warning, category: "ideas",
+                                   "\(entry.symbol) has \(candles.count) days of history, so it isn't rated")
+            return nil
+        }
         let rating = TechnicalAnalyzer.analyze(candles)
         let setups = SetupScanner.detect(candles)
         return Idea(entry: entry, quote: quote, rating: rating, setups: setups)
