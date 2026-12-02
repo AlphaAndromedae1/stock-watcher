@@ -40,9 +40,14 @@ final class AnalysisTests: XCTestCase {
 
     /// Both stochastics must be counted. Before the fix, the NaN warm-up silently dropped them (26 votes instead of 28).
     func testStochasticsAreCountedInTheRating() {
-        let closes = (0..<300).map { 100 + sin(Double($0) / 9) * 8 + Double($0) * 0.05 }
+        var closes: [Double] = []
+        for day in 0..<300 {
+            let wave: Double = sin(Double(day) / 9) * 8
+            let drift: Double = Double(day) * 0.05
+            closes.append(100 + wave + drift)
+        }
         let rating = TechnicalAnalyzer.analyze(candles(from: closes))
-        let names = rating.allResults.map(\.name)
+        let names: [String] = rating.allResults.map { (result: IndicatorResult) -> String in result.name }
         XCTAssertTrue(names.contains("Stochastic %K (14,3,3)"))
         XCTAssertTrue(names.contains("Stochastic RSI Fast (3,3,14,14)"))
         XCTAssertEqual(rating.allResults.count, 28)
