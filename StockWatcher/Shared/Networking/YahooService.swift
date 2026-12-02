@@ -1,5 +1,12 @@
 import Foundation
 
+extension Error {
+    /// True for a request the app cancelled on purpose. That is normal, so it isn't logged as an error.
+    var isCancelledRequest: Bool {
+        self is CancellationError || (self as? URLError)?.code == .cancelled
+    }
+}
+
 public enum YahooError: Error, LocalizedError {
     case badURL
     case http(Int)
@@ -124,23 +131,45 @@ public final class YahooService: @unchecked Sendable {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
-    /// Sends a request through the session. A failed request, or a non-success status, is written to the error log
-    /// before the error goes on to the caller.
+    /// Sends a request through the session. A brief stall (a timeout or a dropped connection, such as a Wi-Fi to
+    /// cellular handoff) gets one more try after a short pause. A failure that is still there after that is written
+    /// to the error log before the error goes on to the caller. A non-success status is logged as a warning.
     private func sendRequest(_ request: URLRequest) async throws -> (Data, URLResponse) {
         let path = request.url?.path ?? "(no address)"
         do {
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                DebugLog.shared.record(.warning, category: "yahoo", "HTTP \(http.statusCode) for \(path)")
+            return try await perform(request)
+        } catch let error as URLError where Self.isTransientStall(error) {
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            do {
+                return try await perform(request)
+            } catch {
+                logFailure(error, path: path)
+                throw error
             }
-            return (data, response)
         } catch {
-            // A request the app cancelled, such as a search the user typed past, is normal and isn't logged as an error.
-            let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
-            if !cancelled {
-                DebugLog.shared.record(.error, category: "yahoo", "Request failed for \(path): \(error.localizedDescription)")
-            }
+            logFailure(error, path: path)
             throw error
+        }
+    }
+
+    private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let (data, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            DebugLog.shared.record(.warning, category: "yahoo", "HTTP \(http.statusCode) for \(request.url?.path ?? "(no address)")")
+        }
+        return (data, response)
+    }
+
+    /// Only a stall is worth one more try. Cancellations and server errors are not retried, because retrying them
+    /// immediately makes rate limiting worse.
+    static func isTransientStall(_ error: URLError) -> Bool {
+        error.code == .timedOut || error.code == .networkConnectionLost
+    }
+
+    private func logFailure(_ error: Error, path: String) {
+        // A request the app cancelled, such as a search the user typed past, is normal and isn't logged as an error.
+        if !error.isCancelledRequest {
+            DebugLog.shared.record(.error, category: "yahoo", "Request failed for \(path): \(error.localizedDescription)")
         }
     }
 
