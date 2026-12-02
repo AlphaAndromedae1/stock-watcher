@@ -60,3 +60,21 @@ def parse_bars(doc):
         bars.append({"date": dt.datetime.fromtimestamp(t, dt.timezone.utc).date(),
                      "o": o, "h": h, "l": l, "c": c, "v": q["volume"][i] or 0.0, "f": f})
     return bars
+
+
+def drop_unfinished_bar(doc, bars, now_ts=None):
+    """The chart's last bar is today's session while that session is still trading, so its close isn't final yet.
+    Drop that bar until the session has closed. Uses the chart's own session times, so holidays and daylight saving
+    are handled. Returns (bars, known), where known is False when the chart doesn't give session times."""
+    meta = doc["chart"]["result"][0].get("meta", {})
+    regular = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
+    start, end = regular.get("start"), regular.get("end")
+    if not bars or start is None or end is None:
+        return bars, False
+    now_ts = time.time() if now_ts is None else now_ts
+    if now_ts >= end:
+        return bars, True
+    session_date = dt.datetime.fromtimestamp(start, dt.timezone.utc).date()
+    if bars[-1]["date"] >= session_date:
+        return bars[:-1], True
+    return bars, True

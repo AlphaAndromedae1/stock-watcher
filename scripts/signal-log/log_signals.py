@@ -41,6 +41,9 @@ def main():
             doc = (json.load(open(os.path.join(args.raw_dir, sym.replace("^", "IDX_") + ".json")))
                    if args.raw_dir else lib.fetch_chart(sym, "1y"))
             bars = lib.parse_bars(doc)
+            bars, known = lib.drop_unfinished_bar(doc, bars)
+            if not known:
+                print(f"warning {sym}: the chart gives no session times, so its last bar is kept as it is", flush=True)
             limited_in_a_row = 0
         except lib.RateLimited:
             limited_in_a_row += 1
