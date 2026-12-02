@@ -40,7 +40,6 @@ public enum TSXCatalog {
         .init(symbol: "IMO.TO", name: "Imperial Oil", sector: "Energy"),
         .init(symbol: "PPL.TO", name: "Pembina Pipeline", sector: "Energy"),
         .init(symbol: "TOU.TO", name: "Tourmaline Oil", sector: "Energy"),
-        .init(symbol: "ARX.TO", name: "ARC Resources", sector: "Energy"),
         .init(symbol: "WCP.TO", name: "Whitecap Resources", sector: "Energy"),
         .init(symbol: "KEY.TO", name: "Keyera Corp.", sector: "Energy"),
 
@@ -95,7 +94,6 @@ public enum TSXCatalog {
         .init(symbol: "EMA.TO", name: "Emera Inc.", sector: "Utilities"),
         .init(symbol: "H.TO",   name: "Hydro One", sector: "Utilities"),
         .init(symbol: "AQN.TO", name: "Algonquin Power & Utilities", sector: "Utilities"),
-        .init(symbol: "BIP-UN.TO", name: "Brookfield Infrastructure Partners", sector: "Utilities"),
         .init(symbol: "BEP-UN.TO", name: "Brookfield Renewable Partners", sector: "Utilities"),
 
         // Real estate (REITs)
