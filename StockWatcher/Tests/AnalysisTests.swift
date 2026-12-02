@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 // The Shared sources are compiled directly into this test target, so the
 // analysis types are available without importing the app module.
@@ -27,6 +28,24 @@ final class AnalysisTests: XCTestCase {
         XCTAssertTrue(s[0].isNaN)
         XCTAssertEqual(s[1], 3, accuracy: 1e-9)
         XCTAssertEqual(s[3], 7, accuracy: 1e-9)
+    }
+
+    /// Leading warm-up NaNs must not stop the average once the window is clean. The Stochastic %K relies on this.
+    func testSMARecoversAfterLeadingNaN() {
+        let s = Indicators.sma([.nan, .nan, 2, 4, 6, 8], 2)
+        XCTAssertTrue(s[2].isNaN)
+        XCTAssertEqual(s[3], 3, accuracy: 1e-9)
+        XCTAssertEqual(s[5], 7, accuracy: 1e-9)
+    }
+
+    /// Both stochastics must be counted. Before the fix, the NaN warm-up silently dropped them (26 votes instead of 28).
+    func testStochasticsAreCountedInTheRating() {
+        let closes = (0..<300).map { 100 + sin(Double($0) / 9) * 8 + Double($0) * 0.05 }
+        let rating = TechnicalAnalyzer.analyze(candles(from: closes))
+        let names = rating.allResults.map(\.name)
+        XCTAssertTrue(names.contains("Stochastic %K (14,3,3)"))
+        XCTAssertTrue(names.contains("Stochastic RSI Fast (3,3,14,14)"))
+        XCTAssertEqual(rating.allResults.count, 28)
     }
 
     func testEMAApproxLast() {
