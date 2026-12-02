@@ -53,7 +53,10 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -q -m "Signals for $(date -u +%F) (run ${GITHUB_RUN_ID})"
-            git push -q origin signal-log
+            if ! git push -q origin signal-log; then
+              echo "::error::Pushing to the signal-log branch failed"
+              exit 1
+            fi
             echo "Pushed the signals to the signal-log branch"
           fi
           if [ "$STATUS" -ne 0 ]; then

@@ -35,6 +35,7 @@ def main():
     added = 0
     limited_in_a_row = 0
     stopped_by_limit = False
+    fetch_failures = 0
     for sym in lib.catalog_symbols():
         try:
             doc = (json.load(open(os.path.join(args.raw_dir, sym.replace("^", "IDX_") + ".json")))
@@ -51,6 +52,7 @@ def main():
                 break
             continue
         except Exception as e:
+            fetch_failures += 1
             print(f"skip {sym}: {e}", flush=True)
             continue
         if len(bars) < MIN_BARS:
@@ -77,8 +79,10 @@ def main():
 
     write_rows(args.out, rows)
     print(f"added {added} rows, {len(rows)} in total", flush=True)
-    if stopped_by_limit:
-        sys.exit(EXIT_RATE_LIMITED)   # a visible failure, so an incomplete day never looks like a success
+    if stopped_by_limit or (added == 0 and fetch_failures > 0):
+        # A visible failure, so a day with nothing logged never looks like a success.
+        print(f"failed: {fetch_failures} fetch failures, stopped on rate limits: {stopped_by_limit}", flush=True)
+        sys.exit(EXIT_RATE_LIMITED)
 
 if __name__ == "__main__":
     main()
