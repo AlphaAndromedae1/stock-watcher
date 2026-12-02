@@ -141,7 +141,9 @@ struct IdeasView: View {
                     HStack(spacing: 4) {
                         ForEach(idea.setups, id: \.self) { s in
                             Text(s.rawValue)
-                                .font(.system(size: 9, weight: .semibold))
+                                .font(.caption2.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(.quaternary, in: Capsule())
                                 .foregroundStyle(.secondary)
