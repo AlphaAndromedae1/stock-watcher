@@ -1,14 +1,9 @@
 name: Signal log
 
-# Logs each catalog name's technical rating once per trading day, to the signal-log branch. Each run adds rows
-# and never rewrites history, so the record can be scored later. The first run comes after the TSX close (16:00 ET =
-# 20:00 UTC). Later runs the same evening retry names that Yahoo rate-limited. Runs that stop on rate limits fail on
-# purpose, so an incomplete day is visible.
+# Manual logger for the Python replay tools. The scheduled run was removed: Yahoo rate-limits GitHub's runners, so
+# scheduled runs failed every weekday. Each run adds rows to the signal-log branch and never rewrites history.
+# Runs that stop on rate limits fail on purpose, so an incomplete day is visible.
 on:
-  schedule:
-    - cron: '30 22 * * 1-5'
-    - cron: '30 23 * * 1-5'
-    - cron: '30 1 * * 2-6'
   workflow_dispatch:
 
 permissions:
