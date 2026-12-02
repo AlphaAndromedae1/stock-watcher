@@ -4,6 +4,7 @@ import Charts
 /// Candlestick chart drawn with paired RuleMarks (thin wick + thick body).
 struct CandleChartView: View {
     let candles: [Candle]
+    let range: ChartRange
 
     /// Cap bars so candles stay readable on phone widths.
     private var shown: [Candle] { Array(candles.suffix(90)) }
@@ -23,18 +24,21 @@ struct CandleChartView: View {
     private func color(_ c: Candle) -> Color { Color.forChange(c.close >= c.open) }
 
     var body: some View {
-        Chart(shown) { c in
-            RuleMark(x: .value("Date", c.date),
-                     yStart: .value("Low", c.low),
-                     yEnd: .value("High", c.high))
-                .foregroundStyle(color(c))
-                .lineStyle(StrokeStyle(lineWidth: 1))
+        Chart {
+            ForEach(Array(shown.enumerated()), id: \.offset) { index, c in
+                let x = ChartTime.xPosition(index: index, date: c.date, range: range)
+                RuleMark(x: .value("Date", x),
+                         yStart: .value("Low", c.low),
+                         yEnd: .value("High", c.high))
+                    .foregroundStyle(color(c))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
 
-            RuleMark(x: .value("Date", c.date),
-                     yStart: .value("Open", c.open),
-                     yEnd: .value("Close", c.close))
-                .foregroundStyle(color(c))
-                .lineStyle(StrokeStyle(lineWidth: bodyWidth, lineCap: .round))
+                RuleMark(x: .value("Date", x),
+                         yStart: .value("Open", c.open),
+                         yEnd: .value("Close", c.close))
+                    .foregroundStyle(color(c))
+                    .lineStyle(StrokeStyle(lineWidth: bodyWidth, lineCap: .round))
+            }
         }
         .chartYScale(domain: yDomain)
         .chartYAxis {
@@ -47,13 +51,28 @@ struct CandleChartView: View {
                 }
             }
         }
-        .chartXAxis {
+        .chartXAxis { xAxis }
+        .frame(height: 200)
+    }
+
+    /// Intraday labels show the bar's own time or day. Daily labels show the date.
+    @AxisContentBuilder
+    private var xAxis: some AxisContent {
+        if ChartTime.isIntraday(range) {
+            AxisMarks(values: ChartTime.ticks(shown, range: range)) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let x = value.as(Date.self) {
+                        Text(ChartTime.label(for: x, candles: shown, range: range))
+                    }
+                }
+            }
+        } else {
             AxisMarks { _ in
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day())
             }
         }
-        .frame(height: 200)
     }
 }
 
@@ -102,8 +121,13 @@ struct RSIChartView: View {
 /// Volume subpanel: bars colored by up/down day, with relative-volume label.
 struct VolumeChartView: View {
     let candles: [Candle]
+    let range: ChartRange
+    /// Daily bars for about a year. Intraday ranges take their relative volume from the last full day in this history.
+    let history: [Candle]
 
-    private var relVol: Double? { Indicators.relativeVolume(candles.volumes) }
+    private var relVol: Double? {
+        ChartTime.relativeVolume(range: range, bars: candles, history: history)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -111,14 +135,18 @@ struct VolumeChartView: View {
                 Text("Volume").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
                 if let r = relVol {
-                    Text(String(format: "%.1f× avg", r))
+                    let suffix = ChartTime.isIntraday(range) ? " (last full day)" : ""
+                    Text(String(format: "%.1f× avg", r) + suffix)
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(r >= 1.5 ? Color.forChange(true) : .secondary)
                 }
             }
-            Chart(candles) { c in
-                BarMark(x: .value("Date", c.date), y: .value("Volume", c.volume))
-                    .foregroundStyle(Color.forChange(c.close >= c.open).opacity(0.45))
+            Chart {
+                ForEach(Array(candles.enumerated()), id: \.offset) { index, c in
+                    BarMark(x: .value("Date", ChartTime.xPosition(index: index, date: c.date, range: range)),
+                            y: .value("Volume", c.volume))
+                        .foregroundStyle(Color.forChange(c.close >= c.open).opacity(0.45))
+                }
             }
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)

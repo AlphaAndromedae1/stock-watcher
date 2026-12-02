@@ -545,15 +545,15 @@ struct StockDetailView: View {
                 } else {
                     Group {
                         if chartStyle == .line {
-                            PriceChartView(candles: model.chartCandles)
+                            PriceChartView(candles: model.chartCandles, range: model.range)
                         } else {
-                            CandleChartView(candles: model.chartCandles)
+                            CandleChartView(candles: model.chartCandles, range: model.range)
                         }
                     }
                     .opacity(model.isLoadingChart ? 0.4 : 1)
 
                     Divider()
-                    VolumeChartView(candles: model.chartCandles)
+                    VolumeChartView(candles: model.chartCandles, range: model.range, history: model.ratingCandles)
                     RSIChartView(candles: model.chartCandles, history: model.ratingCandles,
                                  useHistory: model.usesDailyIndicators)
                     MACDChartView(candles: model.chartCandles, history: model.ratingCandles,
