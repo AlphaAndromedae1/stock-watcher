@@ -1,14 +1,22 @@
 name: Signal log
 
 # Logs each catalog name's technical rating once per trading day, to the signal-log branch. Each run adds rows
-# and never rewrites history, so the record can be scored later. Runs after the TSX close (16:00 ET = 20:00 UTC).
+# and never rewrites history, so the record can be scored later. The first run comes after the TSX close (16:00 ET =
+# 20:00 UTC). Later runs the same evening retry names that Yahoo rate-limited. Runs that stop on rate limits fail on
+# purpose, so an incomplete day is visible.
 on:
   schedule:
     - cron: '30 22 * * 1-5'
+    - cron: '30 23 * * 1-5'
+    - cron: '30 1 * * 2-6'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: signal-log
+  cancel-in-progress: false
 
 jobs:
   log:
@@ -25,7 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           WORK="$RUNNER_TEMP/signal-log"
           rm -rf "$WORK"
@@ -36,14 +44,19 @@ jobs:
             git -C "$WORK" remote add origin "$REMOTE"
           fi
           python3 scripts/signal-log/log_signals.py --out "$WORK/signals.csv" --existing "$WORK/signals.csv"
+          STATUS=$?
           cd "$WORK"
           git add signals.csv
           if git diff --cached --quiet; then
             echo "Nothing new to log"
-            exit 0
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "Signals for $(date -u +%F) (run ${GITHUB_RUN_ID})"
+            git push -q origin signal-log
+            echo "Pushed the signals to the signal-log branch"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "Signals for $(date -u +%F)"
-          git push -q origin signal-log
-          echo "Pushed today's signals to the signal-log branch"
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::The logger stopped on Yahoo rate limits (exit $STATUS). Rows so far are saved; the later run retries the rest."
+            exit "$STATUS"
+          fi

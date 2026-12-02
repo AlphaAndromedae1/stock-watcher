@@ -4,7 +4,7 @@ on the same day. Signals whose 20 days haven't elapsed yet are counted as pendin
 
 Usage: python3 scripts/signal-log/score_signals.py --log signals.csv [--raw-dir DIR]
   --raw-dir reads saved chart files (name.json, ^ written as IDX_) instead of fetching, for checking against the replay."""
-import argparse, csv, json, os, sys, collections
+import argparse, csv, json, os, sys, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
 
@@ -32,12 +32,19 @@ def main():
     outcome = {}   # (date, symbol) -> excess return
     pending = 0
     raw_by_sym = {}
+    stopped = False
     for sym, srows in by_sym.items():
         try:
             prices, order = series_for(sym, args.raw_dir)
+        except lib.RateLimited:
+            stopped = True
+            print(f"rate limited on {sym}, so scoring stops here. Run again later; scored results so far are below.", flush=True)
+            break
         except Exception as e:
             print(f"skip {sym}: {e}", flush=True)
             continue
+        if not args.raw_dir:
+            time.sleep(3)   # spread the requests out, so Yahoo doesn't rate-limit the scoring run
         pos = {d: i for i, d in enumerate(order)}
         for r in srows:
             i = pos.get(r["date"])
@@ -58,7 +65,8 @@ def main():
         key = (r["date"], r["symbol"])
         if key in outcome:
             buckets[r["rec"]].append(outcome[key] - day_mean[r["date"]])
-    print(f"scored {sum(len(v) for v in buckets.values())} signals, {pending} still pending (20 trading days not yet elapsed)")
+    print(f"scored {sum(len(v) for v in buckets.values())} signals, {pending} still pending (20 trading days not yet elapsed)"
+          + ("  [INCOMPLETE: stopped on rate limits]" if stopped else ""))
     order_names = ["Strong Buy", "Buy", "Neutral", "Sell", "Strong Sell"]
     print(f"{'rating':<12}{'n':>8}{'mean excess %':>16}{'hit rate %':>13}")
     for name in order_names:
