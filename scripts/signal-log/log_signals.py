@@ -2,7 +2,7 @@
 Each run adds one row per name for the latest trading day. Rows that are already in the file are skipped.
 
 Usage: python3 scripts/signal-log/log_signals.py --out signals.csv [--existing signals.csv]"""
-import argparse, csv, os, sys, time, datetime as dt
+import argparse, csv, json, os, sys, time, datetime as dt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib, tech
 
@@ -12,6 +12,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--existing", default=None)
+    ap.add_argument("--raw-dir", default=None, help="test only: read saved chart files instead of fetching")
     args = ap.parse_args()
 
     rows = []
@@ -23,7 +24,9 @@ def main():
     added = 0
     for sym in lib.catalog_symbols():
         try:
-            bars = lib.parse_bars(lib.fetch_chart(sym, "1y"))
+            doc = (json.load(open(os.path.join(args.raw_dir, sym.replace("^", "IDX_") + ".json")))
+                   if args.raw_dir else lib.fetch_chart(sym, "1y"))
+            bars = lib.parse_bars(doc)
         except Exception as e:
             print(f"skip {sym}: {e}", flush=True)
             time.sleep(1.5)
@@ -45,7 +48,8 @@ def main():
                      "setups": "|".join(tech.setups(bars)), "close": closes[-1], "logged_at": now})
         seen.add((day, sym))
         added += 1
-        time.sleep(1.5)  # spread the requests out, so Yahoo doesn't rate-limit the run
+        if not args.raw_dir:
+            time.sleep(1.5)  # spread the requests out, so Yahoo doesn't rate-limit the run
         print(f"{sym} {day} {tech.recommendation(avg)} ({avg:+.3f})", flush=True)
 
     rows.sort(key=lambda r: (r["date"], r["symbol"]))
