@@ -1,0 +1,49 @@
+name: Signal log
+
+# Logs each catalog name's technical rating once per trading day, to the signal-log branch. Each run adds rows
+# and never rewrites history, so the record can be scored later. Runs after the TSX close (16:00 ET = 20:00 UTC).
+on:
+  schedule:
+    - cron: '30 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Log today's ratings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          WORK="$RUNNER_TEMP/signal-log"
+          rm -rf "$WORK"
+          if git ls-remote --exit-code --heads "$REMOTE" signal-log >/dev/null 2>&1; then
+            git clone -q --depth 1 --branch signal-log "$REMOTE" "$WORK"
+          else
+            git init -q -b signal-log "$WORK"
+            git -C "$WORK" remote add origin "$REMOTE"
+          fi
+          python3 scripts/signal-log/log_signals.py --out "$WORK/signals.csv" --existing "$WORK/signals.csv"
+          cd "$WORK"
+          git add signals.csv
+          if git diff --cached --quiet; then
+            echo "Nothing new to log"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Signals for $(date -u +%F)"
+          git push -q origin signal-log
+          echo "Pushed today's signals to the signal-log branch"
