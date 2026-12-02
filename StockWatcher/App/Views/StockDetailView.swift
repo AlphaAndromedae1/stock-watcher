@@ -36,6 +36,7 @@ struct StockDetailView: View {
                     ratingCard
                     chartCard
                     chartSignalsCard
+                    oddsCard
                     positionCard
                     planCard
                     alertsCard
@@ -56,7 +57,6 @@ struct StockDetailView: View {
                 collapsedGroup("Price and outlook") {
                     relativeStrengthCard
                     quantCard
-                    oddsCard
                     earningsCard
                 }
                 collapsedGroup("About and news") {
