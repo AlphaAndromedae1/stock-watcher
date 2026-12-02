@@ -9,6 +9,8 @@ struct SignalPill: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(signal.color, in: Capsule())
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
@@ -26,7 +28,6 @@ struct IndicatorRow: View {
                     .frame(minWidth: 70, alignment: .trailing)
             }
             SignalPill(signal: result.signal)
-                .frame(width: 66, alignment: .trailing)
         }
         .padding(.vertical, 2)
     }
