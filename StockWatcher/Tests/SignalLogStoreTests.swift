@@ -131,7 +131,7 @@ final class SignalPriceStoreTests: XCTestCase {
         store.upsertPrices([PriceRow(date: "2026-12-02", symbol: "TD.TO", open: 1, close: 1),
                             PriceRow(date: "2026-12-01", symbol: "TD.TO", open: 1, close: 1),
                             PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 1)])
-        XCTAssertEqual(priceLines().dropFirst().map { String($0.prefix(14)) },
+        XCTAssertEqual(priceLines().dropFirst().map { $0.split(separator: ",").prefix(2).joined(separator: ",") },
                        ["2026-12-01,RY.TO", "2026-12-01,TD.TO", "2026-12-02,TD.TO"])
     }
 
