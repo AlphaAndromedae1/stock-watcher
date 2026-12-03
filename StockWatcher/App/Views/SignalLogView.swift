@@ -1,4 +1,5 @@
 import SwiftUI
+import BackgroundTasks
 
 /// The signal log: what has been logged on this phone, the last run, a run in the foreground, the upload, and the export.
 struct SignalLogView: View {
@@ -9,6 +10,8 @@ struct SignalLogView: View {
     @State private var hasToken = SignalUploadToken.load() != nil
     @State private var tokenText = ""
     @State private var busy = false
+    @State private var nextRun = SessionGuard.nextRunStart(after: Date())
+    @State private var queued: Bool?
 
     var body: some View {
         List {
@@ -17,6 +20,13 @@ struct SignalLogView: View {
                 LabeledContent("Rows", value: "\(summary.rows)")
                 LabeledContent("Size on this phone",
                                value: ByteCountFormatter.string(fromByteCount: Int64(summary.bytes), countStyle: .file))
+            }
+
+            Section {
+                LabeledContent("Next run", value: nextRun.formatted(date: .abbreviated, time: .shortened))
+                LabeledContent("Queued with iOS", value: queuedText)
+            } footer: {
+                Text("iOS picks the exact time, usually overnight while the phone charges. If this says No, open the app once to queue the run.")
             }
 
             Section {
@@ -105,6 +115,21 @@ struct SignalLogView: View {
         }
     }
 
+    private var queuedText: String {
+        switch queued {
+        case .none: return "Checking…"
+        case .some(true): return "Yes"
+        case .some(false): return "No"
+        }
+    }
+
+    private func checkQueued() {
+        BGTaskScheduler.shared.getPendingTaskRequests { requests in
+            let found = requests.contains { $0.identifier == SignalLogBackground.identifier }
+            DispatchQueue.main.async { queued = found }
+        }
+    }
+
     private func saveToken() {
         let token = tokenText.trimmingCharacters(in: .whitespacesAndNewlines)
         tokenText = ""
@@ -130,6 +155,8 @@ struct SignalLogView: View {
     }
 
     private func reload() {
+        nextRun = SessionGuard.nextRunStart(after: Date())
+        checkQueued()
         summary = SignalLogStore.shared.summary()
         lastRun = SignalLogStore.shared.status()
         lastUpload = SignalUploader.lastStatus(directory: SignalLogStore.shared.directory)
