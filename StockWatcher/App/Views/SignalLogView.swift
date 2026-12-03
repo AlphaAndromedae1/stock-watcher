@@ -19,7 +19,7 @@ struct SignalLogView: View {
                                value: ByteCountFormatter.string(fromByteCount: Int64(summary.bytes), countStyle: .file))
             }
 
-            Section("Last run") {
+            Section {
                 if let lastRun {
                     LabeledContent("Finished", value: lastRun.finishedAt.formatted(date: .abbreviated, time: .shortened))
                     LabeledContent("Logged", value: "\(lastRun.logged)")
@@ -40,6 +40,8 @@ struct SignalLogView: View {
                 if let exportFile {
                     ShareLink("Export CSV", item: exportFile)
                 }
+            } header: {
+                Text("Last run")
             } footer: {
                 Text("Each name's rating is saved once per completed session. Background runs are scheduled by iOS, most likely "
                      + "overnight while the phone charges, so some days can be missed. Log now runs the same check here, and takes "
