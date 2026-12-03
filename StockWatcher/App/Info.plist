@@ -43,6 +43,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.stockwatcher.refresh</string>
+		<string>com.stockwatcher.signallog</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

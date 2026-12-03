@@ -161,8 +161,8 @@ struct AddTradeView: View {
         return out
     }
 
-    /// Reads a number typed with a decimal point or a comma as a thousands separator.
+    /// Reads a typed number in the device's own format, so "1,5" is 1.5 on a comma-decimal device.
     private func number(_ text: String) -> Double? {
-        Double(text.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces))
+        DecimalInput.parse(text)
     }
 }

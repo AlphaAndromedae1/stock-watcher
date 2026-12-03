@@ -1,5 +1,12 @@
 import Foundation
 
+extension Error {
+    /// True for a request the app cancelled on purpose. That is normal, so it isn't logged as an error.
+    var isCancelledRequest: Bool {
+        self is CancellationError || (self as? URLError)?.code == .cancelled
+    }
+}
+
 public enum YahooError: Error, LocalizedError {
     case badURL
     case http(Int)
@@ -124,23 +131,45 @@ public final class YahooService: @unchecked Sendable {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
-    /// Sends a request through the session. A failed request, or a non-success status, is written to the error log
-    /// before the error goes on to the caller.
+    /// Sends a request through the session. A brief stall (a timeout or a dropped connection, such as a Wi-Fi to
+    /// cellular handoff) gets one more try after a short pause. A failure that is still there after that is written
+    /// to the error log before the error goes on to the caller. A non-success status is logged as a warning.
     private func sendRequest(_ request: URLRequest) async throws -> (Data, URLResponse) {
         let path = request.url?.path ?? "(no address)"
         do {
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                DebugLog.shared.record(.warning, category: "yahoo", "HTTP \(http.statusCode) for \(path)")
+            return try await perform(request)
+        } catch let error as URLError where Self.isTransientStall(error) {
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            do {
+                return try await perform(request)
+            } catch {
+                logFailure(error, path: path)
+                throw error
             }
-            return (data, response)
         } catch {
-            // A request the app cancelled, such as a search the user typed past, is normal and isn't logged as an error.
-            let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
-            if !cancelled {
-                DebugLog.shared.record(.error, category: "yahoo", "Request failed for \(path): \(error.localizedDescription)")
-            }
+            logFailure(error, path: path)
             throw error
+        }
+    }
+
+    private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let (data, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            DebugLog.shared.record(.warning, category: "yahoo", "HTTP \(http.statusCode) for \(request.url?.path ?? "(no address)")")
+        }
+        return (data, response)
+    }
+
+    /// Only a stall is worth one more try. Cancellations and server errors are not retried, because retrying them
+    /// immediately makes rate limiting worse.
+    static func isTransientStall(_ error: URLError) -> Bool {
+        error.code == .timedOut || error.code == .networkConnectionLost
+    }
+
+    private func logFailure(_ error: Error, path: String) {
+        // A request the app cancelled, such as a search the user typed past, is normal and isn't logged as an error.
+        if !error.isCancelledRequest {
+            DebugLog.shared.record(.error, category: "yahoo", "Request failed for \(path): \(error.localizedDescription)")
         }
     }
 
@@ -153,7 +182,7 @@ public final class YahooService: @unchecked Sendable {
 
     // MARK: - Chart / history
 
-    public func fetchCandles(symbol: String, range: ChartRange) async throws -> (candles: [Candle], meta: ChartResponse.Meta) {
+    private func chartResult(symbol: String, range: ChartRange) async throws -> ChartResponse.Result {
         let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
         guard let url = URL(string:
             "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=\(range.rawValue)&interval=\(range.interval)&includePrePost=false")
@@ -176,8 +205,39 @@ public final class YahooService: @unchecked Sendable {
             throw YahooError.empty
         }
 
-        let candles = Self.candles(from: result)
-        return (candles, result.meta)
+        return result
+    }
+
+    public func fetchCandles(symbol: String, range: ChartRange) async throws -> (candles: [Candle], meta: ChartResponse.Meta) {
+        let result = try await chartResult(symbol: symbol, range: range)
+        return (Self.candles(from: result), result.meta)
+    }
+
+    /// Like `fetchCandles`, plus each bar's dividend and split factor (adjusted close divided by close). A bar with no
+    /// adjusted close gets 1, so its prices stay as they are.
+    public func fetchCandlesAndFactors(symbol: String, range: ChartRange) async throws -> (candles: [Candle], factors: [Double]) {
+        let result = try await chartResult(symbol: symbol, range: range)
+        let pair = Self.candlesAndFactors(from: result)
+        return (pair.candles, pair.factors)
+    }
+
+    /// The candles and their factors, skipping a bar with a null open, high, low or close, as `candles(from:)` does.
+    static func candlesAndFactors(from result: ChartResponse.Result) -> (candles: [Candle], factors: [Double]) {
+        guard let ts = result.timestamp, let q = result.indicators.quote?.first else { return ([], []) }
+        let adjusted = result.indicators.adjclose?.first?.adjclose ?? []
+        func at(_ array: [Double?]?, _ i: Int) -> Double? {
+            guard let array, array.indices.contains(i) else { return nil }
+            return array[i]
+        }
+        var candles: [Candle] = []
+        var factors: [Double] = []
+        for i in ts.indices {
+            guard let o = at(q.open, i), let h = at(q.high, i), let l = at(q.low, i), let c = at(q.close, i), c > 0 else { continue }
+            candles.append(Candle(date: Date(timeIntervalSince1970: ts[i]), open: o, high: h, low: l, close: c,
+                                  volume: at(q.volume, i) ?? 0))
+            factors.append((at(adjusted, i) ?? c) / c)
+        }
+        return (candles, factors)
     }
 
     /// A lightweight live quote. Uses a tiny chart request so it works without a
@@ -698,7 +758,8 @@ public final class YahooService: @unchecked Sendable {
                      price: price,
                      previousClose: prev,
                      exchange: meta.exchangeName,
-                     asOf: time)
+                     asOf: time,
+                     instrumentType: meta.instrumentType)
     }
 
     static func fundamentals(from r: QuoteSummaryResponse.Result) -> Fundamentals {

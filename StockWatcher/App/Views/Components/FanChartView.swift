@@ -130,9 +130,11 @@ struct FanChartView: View {
                 .foregroundStyle(.secondary)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
-            PointMark(x: .value("Day", 0), y: .value("Now label", result.startPrice))
+            // The label sits above the rule, four-fifths of the way along the horizon. At the left end the trend and median
+            // lines start from this same price, so a label there ran over them. At the right end it ran past the chart's edge.
+            PointMark(x: .value("Day", result.horizonDays * 4 / 5), y: .value("Now label", result.startPrice))
                 .symbolSize(0)
-                .annotation(position: .topTrailing) {
+                .annotation(position: .top) {
                     Text("Now \(Fmt.price(result.startPrice))").font(.caption2).foregroundStyle(.secondary)
                 }
             RuleMark(y: .value("Now", result.startPrice))

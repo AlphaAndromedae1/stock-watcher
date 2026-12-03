@@ -12,6 +12,10 @@ import Foundation
 /// computed from the supplied history are skipped rather than counted neutral.
 public enum TechnicalAnalyzer {
 
+    /// The fewest daily bars a rating is built from. The 200-day average needs 200 bars, and a shorter history
+    /// would leave most of the indicators out, so the rating isn't shown for it.
+    public static let minimumBars = 200
+
     public static func analyze(_ candles: [Candle]) -> TechnicalRating {
         let close = candles.closes
         let high = candles.highs

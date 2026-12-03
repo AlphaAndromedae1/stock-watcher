@@ -155,6 +155,16 @@ struct SettingsView: View {
                     Text("Failed requests, bad replies and crashes recorded on this device. Nothing is sent anywhere.")
                 }
 
+                Section {
+                    NavigationLink {
+                        SignalLogView()
+                    } label: {
+                        Label("Signal log", systemImage: "list.bullet.rectangle")
+                    }
+                } footer: {
+                    Text("Each day's ratings, saved on this phone for scoring later. Export it to share.")
+                }
+
                 Section("About") {
                     HStack {
                         Text("Version")

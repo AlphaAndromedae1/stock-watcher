@@ -2,15 +2,32 @@
 at the adjusted close 20 trading days after D. The excess return is that return minus the average of all names logged
 on the same day. Signals whose 20 days haven't elapsed yet are counted as pending.
 
-Usage: python3 scripts/signal-log/score_signals.py --log signals.csv [--raw-dir DIR]
-  --raw-dir reads saved chart files (name.json, ^ written as IDX_) instead of fetching, for checking against the replay."""
+Usage: python3 scripts/signal-log/score_signals.py --log signals.csv [--raw-dir DIR | --prices DIR]
+  --raw-dir reads saved chart files (name.json, ^ written as IDX_) instead of fetching, for checking against the replay.
+  --prices reads the phone's price files (prices-YYYY-MM.csv: date,symbol,open,close) and makes no network requests.
+  Phone prices are not dividend-adjusted, so a dividend inside a 20-day window lowers that trade's return slightly."""
 import argparse, csv, json, os, sys, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
 
 H = 20
 
-def series_for(sym, raw_dir):
+def load_phone_prices(folder):
+    """All prices-*.csv files in the folder, as {symbol: {date: (open, close)}}. Duplicate rows are read once."""
+    out = collections.defaultdict(dict)
+    for name in sorted(os.listdir(folder)):
+        if not (name.startswith("prices-") and name.endswith(".csv")):
+            continue
+        with open(os.path.join(folder, name)) as f:
+            for r in csv.DictReader(f):
+                out[r["symbol"]][r["date"]] = (float(r["open"]), float(r["close"]))
+    return out
+
+def series_for(sym, raw_dir, phone_prices=None):
+    if phone_prices is not None:
+        days = phone_prices.get(sym, {})
+        order = sorted(days)
+        return days, order
     if raw_dir:
         doc = json.load(open(os.path.join(raw_dir, sym.replace("^", "IDX_") + ".json")))
     else:
@@ -22,7 +39,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--log", required=True)
     ap.add_argument("--raw-dir", default=None)
+    ap.add_argument("--prices", default=None, help="folder with the phone's prices-*.csv files; no network requests")
     args = ap.parse_args()
+    phone_prices = load_phone_prices(args.prices) if args.prices else None
 
     rows = list(csv.DictReader(open(args.log)))
     by_sym = collections.defaultdict(list)
@@ -35,7 +54,7 @@ def main():
     stopped = False
     for sym, srows in by_sym.items():
         try:
-            prices, order = series_for(sym, args.raw_dir)
+            prices, order = series_for(sym, args.raw_dir, phone_prices)
         except lib.RateLimited:
             stopped = True
             print(f"rate limited on {sym}, so scoring stops here. Run again later; scored results so far are below.", flush=True)
@@ -43,7 +62,7 @@ def main():
         except Exception as e:
             print(f"skip {sym}: {e}", flush=True)
             continue
-        if not args.raw_dir:
+        if not args.raw_dir and phone_prices is None:
             time.sleep(3)   # spread the requests out, so Yahoo doesn't rate-limit the scoring run
         pos = {d: i for i, d in enumerate(order)}
         for r in srows:

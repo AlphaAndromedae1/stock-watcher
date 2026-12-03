@@ -108,7 +108,10 @@ public enum BankOfCanadaFX {
             }
             return data
         } catch {
-            DebugLog.shared.record(.error, category: "bank of canada", "Rate request failed: \(error.localizedDescription)")
+            // A request the app cancelled is normal and isn't logged as an error.
+            if !error.isCancelledRequest {
+                DebugLog.shared.record(.error, category: "bank of canada", "Rate request failed: \(error.localizedDescription)")
+            }
             return nil
         }
     }

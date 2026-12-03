@@ -30,35 +30,40 @@ struct StockDetailView: View {
                 if let error = model.errorMessage, model.rating == nil {
                     errorCard(error)
                 }
+                // The verdict and chart first, then the things you hold, then reference material that opens on tap.
                 Group {
                     if model.composite != nil { scoreCard }
                     ratingCard
                     chartCard
                     chartSignalsCard
-                    relativeStrengthCard
-                    quantCard
                     oddsCard
-                }
-                Group {
                     positionCard
                     planCard
                     alertsCard
                 }
                 if let rating = model.rating {
-                    breakdownCard(title: "Oscillators", group: rating.oscillators)
-                    breakdownCard(title: "Moving Averages", group: rating.movingAverages)
+                    collapsedGroup("All \(rating.allResults.count) indicators") {
+                        breakdownCard(title: "Oscillators", group: rating.oscillators)
+                        breakdownCard(title: "Moving Averages", group: rating.movingAverages)
+                    }
                 }
-                Group {
-                    aboutCard
-                    earningsCard
+                collapsedGroup("Business quality") {
                     fundamentalsCard
                     piotroskiCard
                     altmanCard
                     cashYieldsCard
                     factorsCard
-                    newsCard
-                    disclaimer
                 }
+                collapsedGroup("Price and outlook") {
+                    relativeStrengthCard
+                    quantCard
+                    earningsCard
+                }
+                collapsedGroup("About and news") {
+                    aboutCard
+                    newsCard
+                }
+                disclaimer
             }
             .padding()
         }
@@ -494,7 +499,8 @@ struct StockDetailView: View {
             } else if model.isLoadingRating {
                 ProgressView("Analyzing…").frame(maxWidth: .infinity).padding(.vertical, 30)
             } else {
-                Text("Rating unavailable.")
+                Text(!model.ratingCandles.isEmpty && model.ratingCandles.count < TechnicalAnalyzer.minimumBars
+                     ? "Not enough price history to rate yet." : "Rating unavailable.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity).padding(.vertical, 20)
             }
@@ -1407,6 +1413,11 @@ struct StockDetailView: View {
         }
     }
 
+    /// A group of reference cards, closed by default, so the verdict and chart come first.
+    private func collapsedGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        CollapsibleBubble(title: title, content: content())
+    }
+
     private var disclaimer: some View {
         Text("For research and education only — not financial advice. Ratings are algorithmic signals derived from price data (methodology mirrors TradingView). Market data may be delayed. Always do your own research.")
             .font(.caption2)
@@ -1440,6 +1451,41 @@ struct Card<Content: View>: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// A reference group shown as a bubble, like the topics on the Learn tab. Tapping the bubble opens or closes the cards below it.
+struct CollapsibleBubble<Content: View>: View {
+    let title: String
+    let content: Content
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isOpen.toggle() }
+            } label: {
+                HStack {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isOpen ? "Closes this group" : "Opens this group")
+
+            if isOpen {
+                content
+            }
+        }
     }
 }
 
@@ -1541,7 +1587,7 @@ struct PositionEditor: View {
     }
 
     private static func parse(_ s: String) -> Double {
-        Double(s.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)) ?? 0
+        DecimalInput.parse(s) ?? 0
     }
 
     private static func trimmed(_ v: Double) -> String {
@@ -1743,7 +1789,7 @@ struct AddPriceAlertSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
-                        let v = Double(text.replacingOccurrences(of: ",", with: "")) ?? 0
+                        let v = DecimalInput.parse(text) ?? 0
                         let valid = isDrawdown ? (v > 0 && v < 100) : v > 0
                         if valid { onSave(v) } else { dismiss() }
                     }

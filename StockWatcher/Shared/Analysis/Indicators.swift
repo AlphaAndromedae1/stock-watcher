@@ -23,14 +23,21 @@ public enum Indicators {
 
     // MARK: - Moving averages
 
+    /// Simple moving average. A window that contains a NaN is NaN, but the NaN only affects the windows that
+    /// hold it, so a series that starts with warm-up NaNs (such as the raw %K before Stochastic smoothing)
+    /// still produces values once the window is clean.
     public static func sma(_ src: [Double], _ period: Int) -> [Double] {
         var out = Array(repeating: Double.nan, count: src.count)
         guard period > 0, src.count >= period else { return out }
         var sum = 0.0
+        var missing = 0   // non-finite values inside the current window
         for i in src.indices {
-            sum += src[i]
-            if i >= period { sum -= src[i - period] }
-            if i >= period - 1 { out[i] = sum / Double(period) }
+            if src[i].isFinite { sum += src[i] } else { missing += 1 }
+            if i >= period {
+                let old = src[i - period]
+                if old.isFinite { sum -= old } else { missing -= 1 }
+            }
+            if i >= period - 1, missing == 0 { out[i] = sum / Double(period) }
         }
         return out
     }

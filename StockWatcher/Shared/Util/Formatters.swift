@@ -1,5 +1,18 @@
 import Foundation
 
+/// Reads a number someone typed, in the device's own number format. In English "1,500.25" and "1.5". In a
+/// comma-decimal locale, "1 500,25" and "1,5". Spaces are ignored, since a grouping space is never meaningful.
+public enum DecimalInput {
+    public static func parse(_ text: String, locale: Locale = .current) -> Double? {
+        let decimal = locale.decimalSeparator ?? "."
+        let grouping = locale.groupingSeparator ?? ","
+        var s = String(text.filter { !$0.isWhitespace })
+        s = s.replacingOccurrences(of: grouping, with: "")
+        if decimal != "." { s = s.replacingOccurrences(of: decimal, with: ".") }
+        return Double(s)
+    }
+}
+
 public enum Fmt {
     public static func price(_ v: Double?, currency: String? = nil) -> String {
         guard let v, v.isFinite else { return "—" }
