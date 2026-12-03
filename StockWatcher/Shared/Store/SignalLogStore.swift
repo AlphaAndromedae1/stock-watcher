@@ -160,32 +160,36 @@ public final class SignalLogStore: @unchecked Sendable {
         try? data.write(to: statusURL, options: .atomic)
     }
 
-    /// Adds price rows that aren't logged yet (same date and symbol), in monthly files `prices-YYYY-MM.csv`. Returns the
-    /// number of rows added. The runner passes the last 25 sessions for each name, so a day iOS skipped is filled in later.
+    /// Sets the price rows, replacing any row already logged for the same date and symbol. Each run passes the whole year
+    /// it fetched, so every row shares that run's adjustment for dividends and splits. A monthly file is only rewritten
+    /// when one of its rows changes. Returns the number of rows that were added or changed.
     @discardableResult
-    public func appendPrices(_ rows: [PriceRow]) -> Int {
+    public func upsertPrices(_ rows: [PriceRow]) -> Int {
         lock.lock()
         defer { lock.unlock() }
-        var added = 0
+        var changed = 0
         let byMonth = Dictionary(grouping: rows) { String($0.date.prefix(7)) }
         for (month, group) in byMonth.sorted(by: { $0.key < $1.key }) {
             let url = directory.appendingPathComponent("prices-\(month).csv")
-            var lines = readLines(url)
-            if lines.isEmpty { lines = [Self.priceHeader] }
-            var logged = Set(lines.dropFirst().compactMap(Self.key))
-            var fresh = 0
-            for row in group.sorted(by: { $0.date == $1.date ? $0.symbol < $1.symbol : $0.date < $1.date }) {
-                let key = "\(row.date),\(row.symbol)"
-                guard !logged.contains(key) else { continue }
-                logged.insert(key)
-                lines.append([row.date, row.symbol, String(format: "%.4f", row.open), String(format: "%.4f", row.close)]
-                    .joined(separator: ","))
-                fresh += 1
+            var table: [String: String] = [:]   // "date,symbol" -> the CSV line
+            for line in readLines(url).dropFirst() {
+                if let k = Self.key(line) { table[k] = line }
             }
-            guard fresh > 0 else { continue }
-            if write(lines, to: url) { added += fresh }
+            var edits = 0
+            for row in group {
+                let k = "\(row.date),\(row.symbol)"
+                let line = [row.date, row.symbol, String(format: "%.4f", row.open), String(format: "%.4f", row.close)]
+                    .joined(separator: ",")
+                if table[k] != line {
+                    table[k] = line
+                    edits += 1
+                }
+            }
+            guard edits > 0 else { continue }
+            let lines = [Self.priceHeader] + table.keys.sorted().compactMap { table[$0] }
+            if write(lines, to: url) { changed += edits }
         }
-        return added
+        return changed
     }
 
     // MARK: - Files

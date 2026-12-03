@@ -88,7 +88,7 @@ final class SignalLogStoreTests: XCTestCase {
     }
 }
 
-/// The phone's price log: rows are added once per date and symbol, and kept in monthly files.
+/// The phone's price log: a row is set once per date and symbol, and a later run replaces it when its adjustment changes.
 final class SignalPriceStoreTests: XCTestCase {
 
     private var dir: URL!
@@ -105,19 +105,38 @@ final class SignalPriceStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    func testPricesAreWrittenWithAHeaderAndNotDuplicated() {
-        let price = PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 181.2, close: 181.68)
-        XCTAssertEqual(store.appendPrices([price]), 1)
-        XCTAssertEqual(store.appendPrices([price, PriceRow(date: "2026-12-01", symbol: "TD.TO", open: 1, close: 2)]), 1)
+    private func priceLines() -> [String] {
         let text = (try? String(contentsOf: dir.appendingPathComponent("prices-2026-12.csv"), encoding: .utf8)) ?? ""
-        let lines = text.split(separator: "\n").map(String.init)
-        XCTAssertEqual(lines, [SignalLogStore.priceHeader,
-                               "2026-12-01,RY.TO,181.2000,181.6800",
-                               "2026-12-01,TD.TO,1.0000,2.0000"])
+        return text.split(separator: "\n").map(String.init)
+    }
+
+    func testPricesAreWrittenWithAHeader() {
+        XCTAssertEqual(store.upsertPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 181.2, close: 181.68)]), 1)
+        XCTAssertEqual(priceLines(), [SignalLogStore.priceHeader, "2026-12-01,RY.TO,181.2000,181.6800"])
+    }
+
+    func testARepeatedRowWithTheSamePriceIsNotRewritten() {
+        let row = PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 2)
+        XCTAssertEqual(store.upsertPrices([row]), 1)
+        XCTAssertEqual(store.upsertPrices([row]), 0)
+    }
+
+    func testANewAdjustmentReplacesTheRowAndKeepsTheRowCount() {
+        XCTAssertEqual(store.upsertPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 100, close: 101)]), 1)
+        XCTAssertEqual(store.upsertPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 99, close: 100)]), 1)
+        XCTAssertEqual(priceLines(), [SignalLogStore.priceHeader, "2026-12-01,RY.TO,99.0000,100.0000"])
+    }
+
+    func testRowsStaySortedByDateThenSymbol() {
+        store.upsertPrices([PriceRow(date: "2026-12-02", symbol: "TD.TO", open: 1, close: 1),
+                            PriceRow(date: "2026-12-01", symbol: "TD.TO", open: 1, close: 1),
+                            PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 1)])
+        XCTAssertEqual(priceLines().dropFirst().map { String($0.prefix(14)) },
+                       ["2026-12-01,RY.TO", "2026-12-01,TD.TO", "2026-12-02,TD.TO"])
     }
 
     func testPricesDoNotCountAsSignalRows() {
-        store.appendPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 1)])
+        store.upsertPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 1)])
         XCTAssertEqual(store.summary().rows, 0)
     }
 }

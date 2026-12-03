@@ -25,12 +25,15 @@ public enum SignalLogRunner {
     public static func run(store: SignalLogStore = .shared) async -> Summary {
         var summary = Summary()
         var rateLimitsInARow = 0
+        var priceRows: [PriceRow] = []
         for entry in TSXCatalog.all {
             if Task.isCancelled {
                 summary.cancelled = true
                 break
             }
-            switch await rateOne(entry, store: store) {
+            let (outcome, prices) = await rateOne(entry, store: store)
+            priceRows += prices
+            switch outcome {
             case .logged:
                 summary.logged += 1
                 rateLimitsInARow = 0
@@ -47,6 +50,8 @@ public enum SignalLogRunner {
             try? await Task.sleep(nanoseconds: pauseNanoseconds)
         }
 
+        // One write for the whole run, so every price row shares this run's adjustment.
+        store.upsertPrices(priceRows)
         store.save(status: SignalLogStatus(finishedAt: Date(), logged: summary.logged, skipped: summary.skipped,
                                            stoppedOnRateLimit: summary.stoppedOnRateLimit, cancelled: summary.cancelled))
         var line = "Logged \(summary.logged), skipped \(summary.skipped)"
@@ -56,7 +61,8 @@ public enum SignalLogRunner {
         return summary
     }
 
-    private static func rateOne(_ entry: TSXCatalog.Entry, store: SignalLogStore) async -> Outcome {
+    /// Rates one name and returns its outcome, plus the year of prices it fetched, adjusted for dividends and splits.
+    private static func rateOne(_ entry: TSXCatalog.Entry, store: SignalLogStore) async -> (Outcome, [PriceRow]) {
         do {
             let (candles, factors) = try await YahooService.shared.fetchCandlesAndFactors(symbol: entry.symbol, range: .oneYear)
             let fetched = Date()
@@ -67,14 +73,11 @@ public enum SignalLogRunner {
                 bars.removeLast()
                 adjustments.removeLast()
             }
-            // Recent prices, adjusted for dividends and splits, so scoring can run without Yahoo. The last 25 sessions
-            // cover any day iOS skipped.
-            let recent = Array(zip(bars, adjustments).suffix(25))
-            store.appendPrices(recent.map { pair -> PriceRow in
+            let prices = zip(bars, adjustments).map { pair -> PriceRow in
                 PriceRow(date: dayString(pair.0.date), symbol: entry.symbol,
                          open: pair.0.open * pair.1, close: pair.0.close * pair.1)
-            })
-            guard bars.count >= TechnicalAnalyzer.minimumBars, let last = bars.last else { return .skipped }
+            }
+            guard bars.count >= TechnicalAnalyzer.minimumBars, let last = bars.last else { return (.skipped, prices) }
             let rating = TechnicalAnalyzer.analyze(bars)
             let setups = SetupScanner.detect(bars).map(\.rawValue).joined(separator: "|")
             let row = SignalRow(date: dayString(last.date), symbol: entry.symbol, votes: rating.allResults.count,
@@ -82,11 +85,11 @@ public enum SignalLogRunner {
                                 setups: setups, close: last.close,
                                 fetchedAt: ISO8601DateFormatter().string(from: fetched))
             store.append([row])
-            return .logged
+            return (.logged, prices)
         } catch YahooError.http(429) {
-            return .rateLimited
+            return (.rateLimited, [])
         } catch {
-            return .skipped
+            return (.skipped, [])
         }
     }
 
