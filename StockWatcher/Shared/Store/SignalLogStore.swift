@@ -26,6 +26,21 @@ public struct SignalRow: Equatable, Sendable {
     }
 }
 
+/// One name's daily prices for one completed session, as the price log records them. Not dividend-adjusted.
+public struct PriceRow: Equatable, Sendable {
+    public let date: String   // yyyy-MM-dd
+    public let symbol: String
+    public let open: Double
+    public let close: Double
+
+    public init(date: String, symbol: String, open: Double, close: Double) {
+        self.date = date
+        self.symbol = symbol
+        self.open = open
+        self.close = close
+    }
+}
+
 /// The last run of the signal log, shown on its screen.
 public struct SignalLogStatus: Codable, Equatable, Sendable {
     public let finishedAt: Date
@@ -52,6 +67,7 @@ public final class SignalLogStore: @unchecked Sendable {
 
     /// Column names. `date`, `symbol` and `rec` match the replay and scoring scripts.
     public static let header = "date,symbol,votes,avg,rec,flow,setups,close,fetched_at"
+    public static let priceHeader = "date,symbol,open,close"
 
     public let directory: URL
     private let lock = NSLock()
@@ -142,6 +158,34 @@ public final class SignalLogStore: @unchecked Sendable {
     public func save(status: SignalLogStatus) {
         guard let data = try? JSONEncoder().encode(status) else { return }
         try? data.write(to: statusURL, options: .atomic)
+    }
+
+    /// Adds price rows that aren't logged yet (same date and symbol), in monthly files `prices-YYYY-MM.csv`. Returns the
+    /// number of rows added. The runner passes the last 25 sessions for each name, so a day iOS skipped is filled in later.
+    @discardableResult
+    public func appendPrices(_ rows: [PriceRow]) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        var added = 0
+        let byMonth = Dictionary(grouping: rows) { String($0.date.prefix(7)) }
+        for (month, group) in byMonth.sorted(by: { $0.key < $1.key }) {
+            let url = directory.appendingPathComponent("prices-\(month).csv")
+            var lines = readLines(url)
+            if lines.isEmpty { lines = [Self.priceHeader] }
+            var logged = Set(lines.dropFirst().compactMap(Self.key))
+            var fresh = 0
+            for row in group.sorted(by: { $0.date == $1.date ? $0.symbol < $1.symbol : $0.date < $1.date }) {
+                let key = "\(row.date),\(row.symbol)"
+                guard !logged.contains(key) else { continue }
+                logged.insert(key)
+                lines.append([row.date, row.symbol, String(format: "%.4f", row.open), String(format: "%.4f", row.close)]
+                    .joined(separator: ","))
+                fresh += 1
+            }
+            guard fresh > 0 else { continue }
+            if write(lines, to: url) { added += fresh }
+        }
+        return added
     }
 
     // MARK: - Files

@@ -30,7 +30,7 @@ enum SignalLogBackground {
         // Queue the next run before this one starts, so a crash or an expiry can't leave none queued.
         schedule()
         let work = Task.detached(priority: .utility) {
-            let summary = await SignalLogRunner.run()
+            let summary = await SignalLogJob.run()
             task.setTaskCompleted(success: !summary.stoppedOnRateLimit)
         }
         task.expirationHandler = { work.cancel() }

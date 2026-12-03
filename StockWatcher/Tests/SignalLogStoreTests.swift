@@ -87,3 +87,37 @@ final class SignalLogStoreTests: XCTestCase {
         XCTAssertEqual(store.status(), status)
     }
 }
+
+/// The phone's price log: rows are added once per date and symbol, and kept in monthly files.
+final class SignalPriceStoreTests: XCTestCase {
+
+    private var dir: URL!
+    private var store: SignalLogStore!
+
+    override func setUp() {
+        super.setUp()
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        store = SignalLogStore(directory: dir)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: dir)
+        super.tearDown()
+    }
+
+    func testPricesAreWrittenWithAHeaderAndNotDuplicated() {
+        let price = PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 181.2, close: 181.68)
+        XCTAssertEqual(store.appendPrices([price]), 1)
+        XCTAssertEqual(store.appendPrices([price, PriceRow(date: "2026-12-01", symbol: "TD.TO", open: 1, close: 2)]), 1)
+        let text = (try? String(contentsOf: dir.appendingPathComponent("prices-2026-12.csv"), encoding: .utf8)) ?? ""
+        let lines = text.split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines, [SignalLogStore.priceHeader,
+                               "2026-12-01,RY.TO,181.2000,181.6800",
+                               "2026-12-01,TD.TO,1.0000,2.0000"])
+    }
+
+    func testPricesDoNotCountAsSignalRows() {
+        store.appendPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 1)])
+        XCTAssertEqual(store.summary().rows, 0)
+    }
+}

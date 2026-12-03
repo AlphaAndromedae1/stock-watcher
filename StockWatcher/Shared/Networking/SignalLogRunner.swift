@@ -65,6 +65,10 @@ public enum SignalLogRunner {
             if let last = bars.last, !SessionGuard.isFinal(barDate: last.date, now: fetched) {
                 bars.removeLast()
             }
+            // Recent prices, so scoring can run without Yahoo. The last 25 sessions cover any day iOS skipped.
+            store.appendPrices(bars.suffix(25).map {
+                PriceRow(date: dayString($0.date), symbol: entry.symbol, open: $0.open, close: $0.close)
+            })
             guard bars.count >= TechnicalAnalyzer.minimumBars, let last = bars.last else { return .skipped }
             let rating = TechnicalAnalyzer.analyze(bars)
             let setups = SetupScanner.detect(bars).map(\.rawValue).joined(separator: "|")
