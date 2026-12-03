@@ -182,7 +182,7 @@ public final class YahooService: @unchecked Sendable {
 
     // MARK: - Chart / history
 
-    public func fetchCandles(symbol: String, range: ChartRange) async throws -> (candles: [Candle], meta: ChartResponse.Meta) {
+    private func chartResult(symbol: String, range: ChartRange) async throws -> ChartResponse.Result {
         let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
         guard let url = URL(string:
             "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=\(range.rawValue)&interval=\(range.interval)&includePrePost=false")
@@ -205,8 +205,39 @@ public final class YahooService: @unchecked Sendable {
             throw YahooError.empty
         }
 
-        let candles = Self.candles(from: result)
-        return (candles, result.meta)
+        return result
+    }
+
+    public func fetchCandles(symbol: String, range: ChartRange) async throws -> (candles: [Candle], meta: ChartResponse.Meta) {
+        let result = try await chartResult(symbol: symbol, range: range)
+        return (Self.candles(from: result), result.meta)
+    }
+
+    /// Like `fetchCandles`, plus each bar's dividend and split factor (adjusted close divided by close). A bar with no
+    /// adjusted close gets 1, so its prices stay as they are.
+    public func fetchCandlesAndFactors(symbol: String, range: ChartRange) async throws -> (candles: [Candle], factors: [Double]) {
+        let result = try await chartResult(symbol: symbol, range: range)
+        let pair = Self.candlesAndFactors(from: result)
+        return (pair.candles, pair.factors)
+    }
+
+    /// The candles and their factors, skipping a bar with a null open, high, low or close, as `candles(from:)` does.
+    static func candlesAndFactors(from result: ChartResponse.Result) -> (candles: [Candle], factors: [Double]) {
+        guard let ts = result.timestamp, let q = result.indicators.quote?.first else { return ([], []) }
+        let adjusted = result.indicators.adjclose?.first?.adjclose ?? []
+        func at(_ array: [Double?]?, _ i: Int) -> Double? {
+            guard let array, array.indices.contains(i) else { return nil }
+            return array[i]
+        }
+        var candles: [Candle] = []
+        var factors: [Double] = []
+        for i in ts.indices {
+            guard let o = at(q.open, i), let h = at(q.high, i), let l = at(q.low, i), let c = at(q.close, i), c > 0 else { continue }
+            candles.append(Candle(date: Date(timeIntervalSince1970: ts[i]), open: o, high: h, low: l, close: c,
+                                  volume: at(q.volume, i) ?? 0))
+            factors.append((at(adjusted, i) ?? c) / c)
+        }
+        return (candles, factors)
     }
 
     /// A lightweight live quote. Uses a tiny chart request so it works without a

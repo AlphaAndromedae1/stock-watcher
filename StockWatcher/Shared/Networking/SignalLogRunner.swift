@@ -58,16 +58,21 @@ public enum SignalLogRunner {
 
     private static func rateOne(_ entry: TSXCatalog.Entry, store: SignalLogStore) async -> Outcome {
         do {
-            let (candles, _) = try await YahooService.shared.fetchCandles(symbol: entry.symbol, range: .oneYear)
+            let (candles, factors) = try await YahooService.shared.fetchCandlesAndFactors(symbol: entry.symbol, range: .oneYear)
             let fetched = Date()
             var bars = candles
+            var adjustments = factors
             // The newest bar is today's session until the session closes, so its close isn't final yet.
             if let last = bars.last, !SessionGuard.isFinal(barDate: last.date, now: fetched) {
                 bars.removeLast()
+                adjustments.removeLast()
             }
-            // Recent prices, so scoring can run without Yahoo. The last 25 sessions cover any day iOS skipped.
-            store.appendPrices(bars.suffix(25).map {
-                PriceRow(date: dayString($0.date), symbol: entry.symbol, open: $0.open, close: $0.close)
+            // Recent prices, adjusted for dividends and splits, so scoring can run without Yahoo. The last 25 sessions
+            // cover any day iOS skipped.
+            let recent = Array(zip(bars, adjustments).suffix(25))
+            store.appendPrices(recent.map { pair -> PriceRow in
+                PriceRow(date: dayString(pair.0.date), symbol: entry.symbol,
+                         open: pair.0.open * pair.1, close: pair.0.close * pair.1)
             })
             guard bars.count >= TechnicalAnalyzer.minimumBars, let last = bars.last else { return .skipped }
             let rating = TechnicalAnalyzer.analyze(bars)
