@@ -134,6 +134,12 @@ public enum MagicFormula {
         "GIB-A.TO": "Client funds distort working capital, so return on capital isn't reliable"
     ]
 
+    /// Whether a run ranked enough names to use. Below three there's no top third to show or track, and a run that
+    /// ranks almost nothing usually means the statements or prices didn't load.
+    public static func isUsable(_ ranking: MagicRanking) -> Bool {
+        ranking.rows.count >= 3
+    }
+
     public static func rank(_ inputs: [MagicInputs], savedAt: Date = Date()) -> MagicRanking {
         var scored: [Scored] = []
         var excluded: [MagicExclusion] = []
@@ -158,7 +164,7 @@ public enum MagicFormula {
             }
             guard let ebit = item.ebit else {
                 excluded.append(MagicExclusion(symbol: item.symbol,
-                                               reason: "EBIT unavailable (no interest expense reported)"))
+                                               reason: "EBIT unavailable (pre-tax income or interest not reported)"))
                 continue
             }
             guard ebit > 0 else {
