@@ -51,6 +51,7 @@ Buy advantage.
   volume revision after the close would explain it. The phone does not store volume, so this can't be confirmed.
 - **Port vs Swift test vector:** `AnalysisTests.testStochasticsAreCountedInTheRating` expects 28 votes for a synthetic
   300-bar series. The Python port gives 28, with both stochastics counted.
+- **Final bars:** all 70 saved files were written between 18:47 and 18:55 Toronto on 2026-12-03, after the close and after the 16:30 margin. Judged at save time, no file's newest bar is unfinished, so none is dropped.
 - **Prices:** the phone's adjusted prices agree with Yahoo's history up to a per-name, per-month factor, which is the
   dividend adjustment. Within each name-month the factor is constant (median spread 0.0).
 
@@ -62,6 +63,7 @@ Buy advantage.
   small gap worse.
 - **Sample:** 70 names over about five years. Overlapping 20-day windows reduce the effective sample size.
 - **Data:** volume and high/low come from Yahoo's current history, which can be revised after the close.
+- **Alerts are not tested here.** The app's rating alerts fire on the rating level (Buy or Strong Buy, or Sell or Strong Sell) with a 6-hour debounce, and they rate the candles that include today's unfinished bar. Intraday alert ratings are therefore not what this backtest measures.
 - **Not financial advice.** This tests the app's own rule on past data. It does not show that the rule will work in
   the future.
 

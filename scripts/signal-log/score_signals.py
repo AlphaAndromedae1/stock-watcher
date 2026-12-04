@@ -29,11 +29,16 @@ def series_for(sym, raw_dir, phone_prices=None):
         days = phone_prices.get(sym, {})
         order = sorted(days)
         return days, order
+    saved_at = None   # a live fetch is judged as of now
     if raw_dir:
-        doc = json.load(open(os.path.join(raw_dir, sym.replace("^", "IDX_") + ".json")))
+        path = os.path.join(raw_dir, sym.replace("^", "IDX_") + ".json")
+        doc = json.load(open(path))
+        saved_at = os.path.getmtime(path)   # a saved file is judged as of when it was saved
     else:
         doc = lib.fetch_chart(sym, "5y")
     bars = lib.parse_bars(doc)
+    # Today's bar is still trading until the session closes, so it can't be an exit.
+    bars, _ = lib.drop_unfinished_bar(doc, bars, now_ts=saved_at)
     return {b["date"].isoformat(): (b["o"] * b["f"], b["c"] * b["f"]) for b in bars}, [b["date"].isoformat() for b in bars]
 
 def main():

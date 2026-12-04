@@ -11,8 +11,10 @@ struct CandleChartView: View {
 
     private var yDomain: ClosedRange<Double> {
         let lows = shown.map(\.low), highs = shown.map(\.high)
-        guard let lo = lows.min(), let hi = highs.max(), hi > lo else { return 0...1 }
-        let pad = (hi - lo) * 0.06
+        guard let lo = lows.min(), let hi = highs.max() else { return 0...1 }
+        // A flat series has no range of its own, so pad around its one price. A 0...1 domain would draw it off the chart.
+        let span = hi > lo ? hi - lo : max(abs(hi) * 0.02, 0.01)
+        let pad = span * 0.06
         return (lo - pad)...(hi + pad)
     }
 

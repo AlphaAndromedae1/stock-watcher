@@ -28,7 +28,10 @@ def load_all(raw):
     data = {}
     for fn in sorted(glob.glob(os.path.join(raw, "*.json"))):
         sym = os.path.basename(fn)[:-5].replace("IDX_", "^")
-        data[sym] = lib.parse_bars(json.load(open(fn)))
+        doc = json.load(open(fn))
+        bars = lib.parse_bars(doc)
+        bars, _ = lib.drop_unfinished_bar(doc, bars, now_ts=os.path.getmtime(fn))   # judged as of when it was saved
+        data[sym] = bars
     return data
 
 
