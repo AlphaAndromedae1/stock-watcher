@@ -83,7 +83,14 @@ public enum MagicFormulaRunner {
                 fallbackShares = newest.value
                 sharesDiagnosis = "newest count is dated \(newest.asOfDate)"
             } else {
-                sharesDiagnosis = "Yahoo reports no diluted share count for this name"
+                // Yahoo reports no share count in the statements for some names. Its market cap, divided by the
+                // price, gives one, from the same quote summary the held-name checks already use.
+                let marketCap = await YahooService.shared.fetchFundamentals(symbol: symbol).marketCap
+                if let marketCap, let price = quote?.price, price > 0, marketCap > 0 {
+                    fallbackShares = marketCap / price
+                } else {
+                    sharesDiagnosis = "Yahoo reports neither a diluted share count nor a market cap for this name"
+                }
             }
         }
         return makeInputs(symbol: symbol, name: entry.name, latest: latest,
