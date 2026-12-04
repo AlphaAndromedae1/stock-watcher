@@ -223,7 +223,7 @@ enum LearnContent {
 
     /// How the app's buy/sell gauge works, shown as a topic.
     static let ratingTopic = Topic(title: "How this app's rating works", icon: "gauge.with.needle", points: [
-        "The **buy/sell gauge** aggregates 11 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Buy, Sell or Neutral; the votes are averaged and bucketed into **Strong Sell → Strong Buy**.",
+        "The **buy/sell gauge** aggregates 13 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Buy, Sell or Neutral; the votes are averaged and bucketed into **Strong Sell → Strong Buy**.",
         "It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting."
     ])
 

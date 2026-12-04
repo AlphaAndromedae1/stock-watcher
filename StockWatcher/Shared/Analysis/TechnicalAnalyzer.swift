@@ -2,7 +2,7 @@ import Foundation
 
 /// Turns price history into a TradingView-style rating.
 ///
-/// Each of 11 oscillators and up to 15 moving averages casts a Buy / Sell /
+/// Each of 13 oscillators and up to 15 moving averages casts a Buy / Sell /
 /// Neutral vote using TradingView's published methodology. Votes are averaged
 /// (Buy = +1, Sell = -1, Neutral = 0) and bucketed into Strong Sell … Strong Buy.
 /// The headline summary averages every indicator in both groups.

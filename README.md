@@ -4,7 +4,7 @@ An iOS 17 app that gives a **TradingView‑style buy / sell evaluation** for a s
 (with a focus on the **Toronto Stock Exchange**) plus a **lightweight home‑ and
 lock‑screen widget** for tracking your watchlist at a glance.
 
-- **Technical rating** — 11 oscillators + up to 15 moving averages aggregated into
+- **Technical rating** — 13 oscillators + up to 15 moving averages aggregated into
   **Strong Sell → Strong Buy**, the same methodology TradingView's "Technicals" uses.
 - **Stock Watcher Score** — a custom 0–100 composite blending technicals, fundamentals,
   analyst consensus and target upside, shown on the detail screen *and* in the widget.
@@ -125,8 +125,9 @@ scripts/                      bootstrap.sh, make_icon.py, ExportOptions sample
 On ~1 year of **daily** candles, each indicator casts a vote
 (Buy `+1` / Neutral `0` / Sell `-1`) using TradingView's rules:
 
-- **Oscillators (11):** RSI, Stochastic %K, CCI, ADX (+DI/−DI), Awesome Oscillator,
-  Momentum, MACD, Stochastic RSI, Williams %R, Ultimate Oscillator, Bull Bear Power.
+- **Oscillators (13):** RSI, Stochastic %K, CCI, ADX (+DI/−DI), Awesome Oscillator,
+  Momentum, MACD, Stochastic RSI, Williams %R, Ultimate Oscillator, Bull Bear Power,
+  Money Flow Index, On-Balance Volume.
 - **Moving Averages (≤15):** SMA & EMA (10/20/30/50/100/200), Ichimoku Base Line,
   VWMA(20), Hull MA(9).
 

@@ -5,7 +5,8 @@ on the same day. Signals whose 20 days haven't elapsed yet are counted as pendin
 Usage: python3 scripts/signal-log/score_signals.py --log signals.csv [--raw-dir DIR | --prices DIR]
   --raw-dir reads saved chart files (name.json, ^ written as IDX_) instead of fetching, for checking against the replay.
   --prices reads the phone's price files (prices-YYYY-MM.csv: date,symbol,open,close) and makes no network requests.
-  Phone prices are not dividend-adjusted, so a dividend inside a 20-day window lowers that trade's return slightly."""
+  Phone prices are adjusted for dividends and splits as of the phone's last run, so an ex-dividend date after that run
+  is not yet in the older rows of its file."""
 import argparse, csv, json, os, sys, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
@@ -67,7 +68,7 @@ def main():
         pos = {d: i for i, d in enumerate(order)}
         for r in srows:
             i = pos.get(r["date"])
-            if i is None or i + H + 1 >= len(order):
+            if i is None or i + H >= len(order):
                 pending += 1
                 continue
             entry = prices[order[i + 1]][0]
