@@ -26,12 +26,14 @@ public struct MagicInputs: Equatable, Sendable {
     public let otherIncome: Double?
     /// True when EBIT is estimated from net interest income, because interest expense wasn't reported.
     public let ebitEstimated: Bool
+    /// Why no share count is in the latest year, when that happens. Shown in the exclusion reason.
+    public let sharesDiagnosis: String?
 
     public init(symbol: String, name: String, statementsAvailable: Bool, price: Double?,
                 dilutedShares: Double?, ebit: Double?, totalDebt: Double?, cash: Double?,
                 currentAssets: Double?, currentLiabilities: Double?, currentDebt: Double?,
                 netPPE: Double?, statementCurrency: String? = nil, quoteCurrency: String? = nil,
-                otherIncome: Double? = nil, ebitEstimated: Bool = false) {
+                otherIncome: Double? = nil, ebitEstimated: Bool = false, sharesDiagnosis: String? = nil) {
         self.symbol = symbol
         self.name = name
         self.statementsAvailable = statementsAvailable
@@ -48,6 +50,7 @@ public struct MagicInputs: Equatable, Sendable {
         self.quoteCurrency = quoteCurrency
         self.otherIncome = otherIncome
         self.ebitEstimated = ebitEstimated
+        self.sharesDiagnosis = sharesDiagnosis
     }
 }
 
@@ -159,7 +162,8 @@ public enum MagicFormula {
                 continue
             }
             guard let shares = item.dilutedShares, shares > 0 else {
-                excluded.append(MagicExclusion(symbol: item.symbol, reason: "Share count missing"))
+                let reason = item.sharesDiagnosis.map { "Share count missing (\($0))" } ?? "Share count missing"
+                excluded.append(MagicExclusion(symbol: item.symbol, reason: reason))
                 continue
             }
             guard let ebit = item.ebit else {

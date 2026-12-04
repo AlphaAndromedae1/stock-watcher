@@ -188,6 +188,29 @@ final class MagicFormulaTests: XCTestCase {
         XCTAssertFalse(MagicFormula.isUsable(ranking))
     }
 
+    /// When the latest year has no share count, the share count's own newest value is used.
+    func testShareCountFallsBackToItsNewestValue() {
+        let inputs = MagicFormulaRunner.makeInputs(
+            symbol: "X.TO", name: "X", latest: ["annualPretaxIncome": 100], statementCurrency: "CAD",
+            price: 10, quoteCurrency: "CAD", usdToCad: nil, fallbackShares: 500,
+            sharesDiagnosis: "newest count is dated 2025-12-31")
+
+        XCTAssertEqual(inputs.dilutedShares, 500)
+        XCTAssertEqual(inputs.sharesDiagnosis, "newest count is dated 2025-12-31")
+    }
+
+    /// A name with no share count at all says why in its exclusion reason.
+    func testMissingShareCountReasonSaysWhy() {
+        let item = MagicInputs(symbol: "S", name: "S", statementsAvailable: true, price: 10,
+                               dilutedShares: nil, ebit: 20, totalDebt: 0, cash: 0,
+                               currentAssets: 50, currentLiabilities: 30, currentDebt: 0, netPPE: 30,
+                               sharesDiagnosis: "Yahoo reports no diluted share count for this name")
+        let ranking = MagicFormula.rank([item])
+
+        XCTAssertEqual(ranking.excluded.first?.reason,
+                       "Share count missing (Yahoo reports no diluted share count for this name)")
+    }
+
     /// Three ranked names is the smallest usable ranking, so a run with three rows counts.
     func testThreeRankedNamesAreUsable() {
         let items = [
