@@ -147,9 +147,11 @@ final class StockDetailViewModel: ObservableObject {
         do {
             // Ratings always use ~1 year of daily bars so long MAs are defined.
             let (candles, meta) = try await service.fetchCandles(symbol: symbol, range: .oneYear)
+            // Only the rating and the chart signals use finished sessions. The outcomes, quant metrics, relative strength
+            // and the indicator panels keep the live bar, so they agree with the live price shown in the header.
             let finished = SessionGuard.finished(candles, now: Date())
             rating = finished.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(finished) : nil
-            ratingCandles = finished
+            ratingCandles = candles
             chartSignals = ChartSignalScanner.scan(finished)
             if quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
         } catch {
