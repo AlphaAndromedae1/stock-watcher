@@ -76,3 +76,19 @@ python3 scripts/signal-log/backtest_tiers.py --raw DIR
 ```
 
 The phone's signal log is not needed for the backtest. It is only needed to check the harness against the app.
+
+## Follow-up checks (exploratory)
+
+These were run after the main result. No thresholds were changed.
+
+- **Newey-West t-stat on the daily Buy-minus-Sell spread** (1,267 days, lag 19 for the overlapping 20-day outcomes):
+  mean -0.086%, standard error 0.277%, t = -0.31. At 80% power and a 5% two-sided test, the smallest effect this sample
+  can detect is about 2.8 standard errors, roughly 0.8%. An earlier draft of this summary said 0.3%, which was wrong.
+- **Rank correlation (IC) by group**, daily, Newey-West: full rating -0.003 (t -0.22); oscillators only -0.0005 (t -0.07);
+  moving averages only +0.0001 (t +0.01). Neither group has a signal, and they don't cancel: the two group averages
+  are positively correlated across names (+0.40).
+- **Tier flip rate:** a name changes tier between consecutive trading days 44.5% of the time. Any rule built on these
+  tiers would carry heavy turnover, and costs would be large.
+- **Ichimoku:** the rule could not be checked against TradingView's published Technical Ratings text, because that site
+  could not be reached from this environment. The base-line vote is one of 28 votes, so it moves the average by at most
+  0.07 on the -1 to +1 scale. It can't create an edge on its own.
