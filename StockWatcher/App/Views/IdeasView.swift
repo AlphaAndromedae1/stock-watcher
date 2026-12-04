@@ -223,10 +223,10 @@ struct MarketMoodCard: View {
 
                 scale
 
-                // The TSX VIX has no free feed in the app, so the card links to the index's own page instead.
-                if let url = URL(string: "https://www.spglobal.com/spdji/en/indices/indicators/sp-tsx-60-vix-index/#overview") {
+                // The number is CBOE's S&P 500 VIX (CboeVIX), so the card credits and links that index.
+                if let url = URL(string: "https://www.cboe.com/tradable_products/vix/") {
                     Link(destination: url) {
-                        Label("S&P/TSX 60 VIX · S&P Dow Jones Indices", systemImage: "arrow.up.right.square")
+                        Label("Cboe VIX (S&P 500) · Cboe Global Markets", systemImage: "arrow.up.right.square")
                             .font(.caption2)
                     }
                 }
