@@ -332,8 +332,9 @@ public enum Indicators {
     /// Today's volume relative to its trailing average (e.g. 1.8 == 180% of normal).
     public static func relativeVolume(_ volume: [Double], period: Int = 20) -> Double? {
         guard volume.count > period, let last = volume.last else { return nil }
-        let smaVol = sma(volume, period)
-        guard let avg = lastFinite(smaVol), avg > 0 else { return nil }
+        // The average is over the sessions before the latest one, so a spike isn't diluted by its own volume.
+        let prior = Array(volume.dropLast())
+        guard let avg = lastFinite(sma(prior, period)), avg > 0 else { return nil }
         return last / avg
     }
 

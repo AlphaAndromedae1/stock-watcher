@@ -30,11 +30,21 @@ final class NotificationManager: @unchecked Sendable {
             guard let result = try? await YahooService.shared.fetchCandles(symbol: symbol, range: .oneYear),
                   !result.candles.isEmpty else { continue }
             let quote = YahooService.quote(from: result.meta, fallbackSymbol: symbol, candles: result.candles)
-            let recommendation = TechnicalAnalyzer.analyze(result.candles).summary
+            // Ratings use finished sessions only, the same as the signal log and the Ideas tab.
+            let finished = SessionGuard.finished(result.candles, now: Date())
+            let ratingNow = finished.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(finished).summary : nil
 
             for var alert in active where alert.symbol == symbol {
                 let yearHigh = result.candles.map(\.close).max() ?? 0
-                guard let message = evaluate(alert, price: quote.price, rec: recommendation, yearHigh: yearHigh) else { continue }
+                if alert.kind == .ratingBuy || alert.kind == .ratingSell {
+                    guard let ratingNow else { continue }
+                    let seenBefore = alert.lastRecommendation
+                    alert.lastRecommendation = ratingNow
+                    store.update(alert)
+                    // The first look only records the rating. After that, a rating alert fires when the rating moves into its tier.
+                    guard let seenBefore, !Self.isInTier(seenBefore, alert.kind) else { continue }
+                }
+                guard let message = evaluate(alert, price: quote.price, rec: ratingNow ?? .neutral, yearHigh: yearHigh) else { continue }
                 // Drawdown alerts repeat at most once a day; the others use the usual debounce.
                 let wait = alert.kind == .drawdownBelow ? 24 * 3600 : debounce
                 if let last = alert.lastTriggered, Date().timeIntervalSince(last) < wait { continue }
@@ -53,6 +63,15 @@ final class NotificationManager: @unchecked Sendable {
     private func checkHeld() async {
         for alert in await HeldWatchRunner.checkIfDue() {
             await fire(title: "Holding update", body: "\(alert.symbol) \(alert.text)")
+        }
+    }
+
+    /// Whether a rating sits in the tier a rating alert watches for.
+    static func isInTier(_ rec: Recommendation, _ kind: PriceAlert.Kind) -> Bool {
+        switch kind {
+        case .ratingBuy: return rec == .buy || rec == .strongBuy
+        case .ratingSell: return rec == .sell || rec == .strongSell
+        default: return false
         }
     }
 

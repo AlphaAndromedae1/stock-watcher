@@ -147,9 +147,10 @@ final class StockDetailViewModel: ObservableObject {
         do {
             // Ratings always use ~1 year of daily bars so long MAs are defined.
             let (candles, meta) = try await service.fetchCandles(symbol: symbol, range: .oneYear)
-            rating = candles.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(candles) : nil
-            ratingCandles = candles
-            chartSignals = ChartSignalScanner.scan(candles)
+            let finished = SessionGuard.finished(candles, now: Date())
+            rating = finished.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(finished) : nil
+            ratingCandles = finished
+            chartSignals = ChartSignalScanner.scan(finished)
             if quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
         } catch {
             if errorMessage == nil {
