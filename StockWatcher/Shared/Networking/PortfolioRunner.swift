@@ -54,12 +54,14 @@ public enum PortfolioRunner {
     private static func loadOne(_ holding: Holding, usdToCad: Double?) async -> HoldingSnapshot {
         let symbol = holding.symbol
         let chart = await UniverseChart.load(symbol: symbol, refresh: false)
-        // ETFs and funds have no company fundamentals, so asking for them only fails and fills the error log. An unknown
-        // type (an older cached chart) still asks, as before.
+        // ETFs and funds get only the dividend fields, since their yield is what the holding's income uses. An unknown
+        // type (an older cached chart) still asks for the full set, as before.
         let type = chart?.quote.instrumentType?.uppercased()
-        var fundamentals = Fundamentals()
+        let fundamentals: Fundamentals
         if type == nil || type == "EQUITY" {
             fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
+        } else {
+            fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
         }
         let currency = chart?.quote.currency?.uppercased() ?? ""
 

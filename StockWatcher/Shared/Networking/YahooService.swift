@@ -525,17 +525,21 @@ public final class YahooService: @unchecked Sendable {
 
     // MARK: - Fundamentals (best effort)
 
-    public func fetchFundamentals(symbol: String) async -> Fundamentals {
+    /// Equities get the full module set. Funds get the dividend fields only.
+    /// shortcut: the fund module list is unverified against Yahoo; check an ETF's yield on the phone before relying on it.
+    public static let equityModules = "summaryDetail,defaultKeyStatistics,financialData,calendarEvents,netSharePurchaseActivity"
+    public static let fundModules = "summaryDetail,calendarEvents"
+
+    public func fetchFundamentals(symbol: String, modules: String = YahooService.equityModules) async -> Fundamentals {
         do {
-            return try await requestFundamentals(symbol: symbol, retryOnAuth: true)
+            return try await requestFundamentals(symbol: symbol, modules: modules, retryOnAuth: true)
         } catch {
             return Fundamentals()  // graceful: UI hides the section
         }
     }
 
-    private func requestFundamentals(symbol: String, retryOnAuth: Bool) async throws -> Fundamentals {
+    private func requestFundamentals(symbol: String, modules: String, retryOnAuth: Bool) async throws -> Fundamentals {
         let crumb = try await crumbs.crumb(session: session, userAgent: Self.userAgent)
-        let modules = "summaryDetail,defaultKeyStatistics,financialData,calendarEvents,netSharePurchaseActivity"
         let encodedSymbol = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
         let encodedCrumb = crumb.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? crumb
         guard let url = URL(string:
@@ -546,7 +550,7 @@ public final class YahooService: @unchecked Sendable {
         if let http = response as? HTTPURLResponse {
             if http.statusCode == 401 && retryOnAuth {
                 await crumbs.invalidate()
-                return try await requestFundamentals(symbol: symbol, retryOnAuth: false)
+                return try await requestFundamentals(symbol: symbol, modules: modules, retryOnAuth: false)
             }
             if !(200...299).contains(http.statusCode) { throw YahooError.http(http.statusCode) }
         }

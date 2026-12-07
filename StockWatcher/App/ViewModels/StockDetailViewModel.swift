@@ -171,7 +171,7 @@ final class StockDetailViewModel: ObservableObject {
 
         let f: Fundamentals
         if hasNoCompanyFundamentals {
-            f = Fundamentals()
+            f = await service.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
         } else {
             f = await service.fetchFundamentals(symbol: symbol)
         }
