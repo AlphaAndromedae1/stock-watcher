@@ -1252,6 +1252,11 @@ struct StockDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
+                    if model.hasNoCompanyFundamentals {
+                        Text("ETFs and funds don’t have company fundamentals. The technical rating above is the only input here.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     keyStats
                     keyDates
                     if !model.fundamentalChecks.isEmpty {
