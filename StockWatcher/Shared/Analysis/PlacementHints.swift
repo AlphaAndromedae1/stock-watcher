@@ -17,8 +17,8 @@ public struct PlacementHint: Equatable, Sendable, Identifiable {
 }
 
 public enum PlacementHints {
-    /// A note for one holding, or nil when the account doesn't change anything, as for a Canadian dividend
-    /// payer. The withholding rules are the same as the stock screen's tax notes.
+    /// A note for one holding, or nil when it has no dividend yield to withhold on. A Canadian payer gets a note
+    /// saying nothing is withheld. The withholding rules are the same as the stock screen's tax notes.
     public static func hint(symbol: String, account: TaxAccount?, dividendYield: Double?,
                             marketValueCAD: Double) -> PlacementHint? {
         // A plain ticker is a U.S. listing, as in QuantMetrics.withholding.

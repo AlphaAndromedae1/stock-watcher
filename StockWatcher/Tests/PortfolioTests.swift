@@ -260,6 +260,20 @@ final class PortfolioTests: XCTestCase {
         XCTAssertTrue(DividendCalendar.exDividendText(tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 1)).hasPrefix("Next ex-dividend"))
     }
 
+    /// Upcoming ex-dates come first, then past ones, then holdings with no date.
+    func testUpcomingExDatesSortBeforePastOnes() {
+        let positions = [
+            DividendPosition(symbol: "OLD.TO", shares: 1, marketValueCAD: 100, dividendRate: 1, dividendYield: nil,
+                             exDividendDate: tsxDay(2026, 4, 1), currency: "CAD", fxToCAD: 1),
+            DividendPosition(symbol: "NONE.TO", shares: 1, marketValueCAD: 100, dividendRate: 1, dividendYield: nil,
+                             exDividendDate: nil, currency: "CAD", fxToCAD: 1),
+            DividendPosition(symbol: "NEXT.TO", shares: 1, marketValueCAD: 100, dividendRate: 1, dividendYield: nil,
+                             exDividendDate: tsxDay(2026, 5, 20), currency: "CAD", fxToCAD: 1)
+        ]
+        let summary = DividendCalendar.summarize(positions, account: .nonRegistered, now: tsxDay(2026, 5, 1))
+        XCTAssertEqual(summary.lines.map { $0.symbol }, ["NEXT.TO", "OLD.TO", "NONE.TO"])
+    }
+
     private func tsxDay(_ year: Int, _ month: Int, _ day: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = SessionGuard.zone

@@ -44,7 +44,7 @@ public struct DividendLine: Equatable, Sendable {
 }
 
 public struct DividendSummary: Equatable, Sendable {
-    /// Holdings by next ex-dividend date, soonest first. Holdings without a date come last.
+    /// Upcoming ex-dates soonest first, then past ones, then holdings without a date.
     public let lines: [DividendLine]
 
     public var totalGrossCAD: Double { lines.reduce(0) { $0 + $1.annualGrossCAD } }
@@ -56,7 +56,13 @@ public enum DividendCalendar {
     /// Expected annual dividends. Gross comes from the annual rate per share, or from the yield when no rate
     /// is available. Withholding uses the same rules as the stock screen's tax notes, for the holding's own
     /// account, or the caller's account when the holding has none. The app passes the Settings account.
-    public static func summarize(_ positions: [DividendPosition], account: TaxAccount) -> DividendSummary {
+    public static func summarize(_ positions: [DividendPosition], account: TaxAccount, now: Date = Date()) -> DividendSummary {
+        let today = tsxCalendar.startOfDay(for: now)
+        // Upcoming ex-dates sort first, then past ones, then holdings with no date.
+        let rank: (Date?) -> Int = { date in
+            guard let date else { return 2 }
+            return date < today ? 1 : 0
+        }
         let lines = positions.map { position -> DividendLine in
             let gross: Double
             if let rate = position.dividendRate, rate > 0 {
@@ -78,12 +84,11 @@ public enum DividendCalendar {
                                 withholdingNote: note?.text ?? "No withholding note for this listing.")
         }
         .sorted { a, b in
-            switch (a.nextExDividend, b.nextExDividend) {
-            case let (x?, y?): return x != y ? x < y : a.symbol < b.symbol
-            case (_?, nil): return true
-            case (nil, _?): return false
-            case (nil, nil): return a.symbol < b.symbol
-            }
+            let rankA = rank(a.nextExDividend)
+            let rankB = rank(b.nextExDividend)
+            if rankA != rankB { return rankA < rankB }
+            if let x = a.nextExDividend, let y = b.nextExDividend, x != y { return x < y }
+            return a.symbol < b.symbol
         }
         return DividendSummary(lines: lines)
     }
