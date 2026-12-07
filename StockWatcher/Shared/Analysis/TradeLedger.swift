@@ -14,6 +14,23 @@ public enum TradeLedger {
     /// The superficial-loss window in days, on either side of a sale.
     public static let superficialWindowDays = 30.0
 
+    /// Trades are dated by the Toronto day the user sees, whatever time of day they were entered.
+    private static var tradeCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = SessionGuard.zone
+        return calendar
+    }
+
+    /// Midnight in Toronto on the trade's day. Trades compare by this, so a buy and a sell on one day compare equal.
+    static func tradeDay(_ date: Date) -> Date {
+        tradeCalendar.startOfDay(for: date)
+    }
+
+    /// Midnight in Toronto, `days` days from the trade's day.
+    static func tradeDay(_ date: Date, shiftedBy days: Int) -> Date {
+        tradeCalendar.date(byAdding: .day, value: days, to: tradeDay(date)) ?? tradeDay(date)
+    }
+
     /// A non-registered position: shares and the ACB they carry, in CAD.
     public struct Position: Equatable, Sendable {
         public let symbol: String
@@ -89,10 +106,11 @@ public enum TradeLedger {
         var acb: Double
     }
 
-    /// Trades in date order, with buys before sells on the same day.
+    /// Trades in day order, with buys before sells on the same day, whatever time each was entered.
     static func ordered(_ trades: [TradeRecord]) -> [TradeRecord] {
         trades.sorted { a, b in
-            if a.date != b.date { return a.date < b.date }
+            let dayA = tradeDay(a.date), dayB = tradeDay(b.date)
+            if dayA != dayB { return dayA < dayB }
             return a.isBuy && !b.isBuy
         }
     }
@@ -142,12 +160,12 @@ public enum TradeLedger {
     /// is denied. Buying and then selling the same shares within the window doesn't count, so selling a whole
     /// position at a loss, with no rebuy, is not superficial.
     public static func superficialLosses(trades: [TradeRecord], sales: [Sale]) -> [SuperficialLoss] {
-        let window = superficialWindowDays * 86_400
+        let days = Int(superficialWindowDays)
         return sales.compactMap { sale -> SuperficialLoss? in
             guard sale.gainCAD < 0, sale.shares > 1e-9 else { return nil }
             let replacing = heldAcquisitions(symbol: sale.symbol, trades: trades,
-                                             from: sale.date.addingTimeInterval(-window),
-                                             through: sale.date.addingTimeInterval(window))
+                                             from: tradeDay(sale.date, shiftedBy: -days),
+                                             through: tradeDay(sale.date, shiftedBy: days))
             let replacingShares = replacing.reduce(0) { $0 + $1.shares }
             guard replacingShares > 1e-9 else { return nil }
             let denied = min(sale.shares, replacingShares)
@@ -159,16 +177,20 @@ public enum TradeLedger {
         }
     }
 
-    /// The shares bought from `start` onward that are still held at `end`, across every account. Each sale takes the
-    /// oldest shares first, so a sale followed by a rebuy keeps only the rebuy.
+    /// The shares bought from `start` onward that are still held at `end`, across every account, compared by trade
+    /// day. Each account keeps its own lots, and a sale uses up only its own account's shares, oldest first. So a
+    /// sale followed by a rebuy keeps only the rebuy, and a non-registered sale can't use up TFSA shares.
     static func heldAcquisitions(symbol: String, trades: [TradeRecord], from start: Date,
                                  through end: Date) -> [Acquisition] {
-        var lots: [Acquisition] = []
-        for trade in ordered(trades.filter { $0.symbol == symbol && $0.date <= end }) {
+        let first = tradeDay(start), last = tradeDay(end)
+        var lotsByAccount: [TaxAccount: [Acquisition]] = [:]
+        for trade in ordered(trades.filter { $0.symbol == symbol && tradeDay($0.date) <= last }) {
             if trade.isBuy {
-                lots.append(Acquisition(date: trade.date, shares: trade.shares, isRegistered: trade.isRegistered))
+                lotsByAccount[trade.account, default: []].append(
+                    Acquisition(date: trade.date, shares: trade.shares, isRegistered: trade.isRegistered))
                 continue
             }
+            var lots = lotsByAccount[trade.account] ?? []
             var remaining = trade.shares
             while remaining > 1e-9, !lots.isEmpty {
                 let matched = min(remaining, lots[0].shares)
@@ -176,8 +198,9 @@ public enum TradeLedger {
                 lots[0].shares -= matched
                 if lots[0].shares <= 1e-9 { lots.removeFirst() }
             }
+            lotsByAccount[trade.account] = lots
         }
-        return lots.filter { $0.date >= start }
+        return lotsByAccount.values.joined().filter { tradeDay($0.date) >= first }
     }
 
     /// Net gains by calendar year. The denied part of a loss doesn't count. Losses offset gains within a year only
@@ -230,7 +253,6 @@ public enum TradeLedger {
     /// Non-registered holdings with an unrealized loss at today's prices, largest loss first.
     public static func taxLossCandidates(positions: [String: Position], pricesCAD: [String: Double],
                                          trades: [TradeRecord], now: Date) -> [TaxLossCandidate] {
-        let window = superficialWindowDays * 86_400
         return positions.values.compactMap { position -> TaxLossCandidate? in
             guard let price = pricesCAD[position.symbol] else { return nil }
             let unrealized = position.shares * price - position.acbCAD
@@ -241,7 +263,7 @@ public enum TradeLedger {
                                       price: 0, currency: "CAD", fxToCAD: 1, feesCAD: 0,
                                       account: .nonRegistered, setup: nil)
             let remaining = heldAcquisitions(symbol: position.symbol, trades: trades + [sellAll],
-                                             from: now.addingTimeInterval(-window), through: now)
+                                             from: tradeDay(now, shiftedBy: -Int(superficialWindowDays)), through: now)
             let recent = remaining.reduce(0) { $0 + $1.shares } > 1e-9
             return TaxLossCandidate(symbol: position.symbol, unrealizedLossCAD: unrealized, recentBuy: recent)
         }
@@ -249,6 +271,12 @@ public enum TradeLedger {
     }
 
     static func year(of date: Date) -> Int {
-        Int(RankingTracking.month(of: date).prefix(4)) ?? 0
+        tradeCalendar.component(.year, from: date)
+    }
+
+    /// The Toronto calendar month, "YYYY-MM", that a trade falls in.
+    static func month(of date: Date) -> String {
+        let parts = tradeCalendar.dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", parts.year ?? 1970, parts.month ?? 1)
     }
 }

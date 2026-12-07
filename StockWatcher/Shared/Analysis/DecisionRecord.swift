@@ -38,7 +38,7 @@ public enum DecisionRecord {
         var samples: [String: [Sample]] = [:]
         for buy in buys where buy.isBuy {
             guard let setup = buy.setup, !setup.isEmpty else { continue }
-            let start = RankingTracking.month(of: buy.date)
+            let start = TradeLedger.month(of: buy.date)
             guard let startIndex = RankingTracking.monthIndex(start),
                   let endIndex = RankingTracking.monthIndex(lastComplete),
                   startIndex < endIndex else { continue }
