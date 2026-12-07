@@ -22,6 +22,11 @@ final class YahooDatesTests: XCTestCase {
         XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: exDate, now: torontoDay(2026, 5, 1)), torontoDay(2026, 5, 4))
     }
 
+    /// 15 January 2026 is in winter time (UTC−5), so UTC midnight would read as the day before in Toronto. It keeps its day.
+    func testWinterDateKeepsItsCalendarDay() {
+        XCTAssertEqual(YahooService.dayAnchored(1_768_435_200), torontoDay(2026, 1, 15))
+    }
+
     /// 1777953600 is Toronto midnight on 5 May (04:00 UTC), an instant that isn't on a UTC day boundary. It's unchanged.
     func testInstantPassesThroughUnchanged() {
         XCTAssertEqual(YahooService.dayAnchored(1_777_953_600), Date(timeIntervalSince1970: 1_777_953_600))

@@ -61,7 +61,7 @@ public enum PortfolioRunner {
         if type == nil || type == "EQUITY" {
             fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
         } else {
-            fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
+            fundamentals = await fundFundamentals(symbol)
         }
         let currency = chart?.quote.currency?.uppercased() ?? ""
 
@@ -84,6 +84,21 @@ public enum PortfolioRunner {
 
     /// Runs `fetch` for each symbol, four at a time with a pause between batches. Symbols that return nil are
     /// left out of the result.
+    /// A fund's dividend fields change slowly, so they're reused. A failed fetch comes back empty, so it's kept for an
+    /// hour only. That still caps the error log at about one request an hour per fund.
+    /// shortcut: pull-to-refresh reuses these too, so a fund's dividend can be up to 12 hours old; pass a refresh flag from refresh() to bypass.
+    private static func fundFundamentals(_ symbol: String) async -> Fundamentals {
+        let key = "fund-fundamentals-\(symbol)"
+        if let cached = DataCache.shared.load(Fundamentals.self, key: key),
+           let age = DataCache.shared.age(key: key),
+           age < (cached.isEmpty ? 3600 : 12 * 3600) {
+            return cached
+        }
+        let fresh = await YahooService.shared.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
+        DataCache.shared.save(fresh, key: key)
+        return fresh
+    }
+
     static func mapInBatches<T: Sendable>(_ symbols: [String],
                                           _ fetch: @escaping @Sendable (String) async -> T?) async -> [String: T] {
         var out: [String: T] = [:]
