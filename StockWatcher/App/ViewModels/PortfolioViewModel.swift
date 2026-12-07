@@ -5,7 +5,9 @@ import Combine
 /// The decision record is measured only when the user asks, since that costs a request per traded name.
 @MainActor
 final class PortfolioViewModel: ObservableObject {
-    @Published private(set) var trades: [TradeRecord] = []
+    @Published private(set) var trades: [TradeRecord] = [] {
+        didSet { recomputeTax() }
+    }
     /// Read from the store, not from market data, so the holdings check works before the network load and offline.
     @Published private(set) var holdings: [Holding] = []
     @Published private(set) var snapshots: [HoldingSnapshot] = []
@@ -116,16 +118,15 @@ final class PortfolioViewModel: ObservableObject {
         }
     }
 
-    var ledger: (positions: [String: TradeLedger.Position], sales: [TradeLedger.Sale]) {
-        TradeLedger.build(trades)
-    }
+    /// The ledger and the tax figures from it. They're recomputed when the trades change, not on every redraw.
+    private(set) var ledger: (positions: [String: TradeLedger.Position], sales: [TradeLedger.Sale]) = TradeLedger.build([])
+    private(set) var superficial: [TradeLedger.SuperficialLoss] = []
+    private(set) var realized: [TradeLedger.YearGains] = []
 
-    var superficial: [TradeLedger.SuperficialLoss] {
-        TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
-    }
-
-    var realized: [TradeLedger.YearGains] {
-        TradeLedger.yearGains(sales: ledger.sales, denied: superficial)
+    private func recomputeTax() {
+        ledger = TradeLedger.build(trades)
+        superficial = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+        realized = TradeLedger.yearGains(sales: ledger.sales, denied: superficial)
     }
 
     var foreignPeaks: [Int: Double] {
