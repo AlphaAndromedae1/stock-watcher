@@ -766,6 +766,20 @@ public final class YahooService: @unchecked Sendable {
                      instrumentType: meta.instrumentType)
     }
 
+    /// A date-only value that Yahoo sends as UTC midnight keeps its calendar day, moved to Toronto midnight. Read in
+    /// Toronto it would otherwise fall on the day before. Other epochs are instants and pass through unchanged.
+    /// shortcut: assumes Yahoo's date-only values sit exactly on a UTC day boundary; a Toronto-midnight value passes through.
+    static func dayAnchored(_ epoch: Double) -> Date {
+        let instant = Date(timeIntervalSince1970: epoch)
+        guard epoch.truncatingRemainder(dividingBy: 86_400) == 0 else { return instant }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        var toronto = Calendar(identifier: .gregorian)
+        toronto.timeZone = SessionGuard.zone
+        let parts = utc.dateComponents([.year, .month, .day], from: instant)
+        return toronto.date(from: parts) ?? instant
+    }
+
     static func fundamentals(from r: QuoteSummaryResponse.Result) -> Fundamentals {
         var f = Fundamentals()
         f.marketCap = r.summaryDetail?.marketCap?.raw
@@ -791,11 +805,15 @@ public final class YahooService: @unchecked Sendable {
             guard let epoch, epoch > 0 else { return nil }
             return Date(timeIntervalSince1970: epoch)
         }
-        f.exDividendDate = date(r.summaryDetail?.exDividendDate?.raw ?? r.calendarEvents?.exDividendDate?.raw)
+        // Date-only fields, so they keep their calendar day. Earnings stay instants, since their time can matter.
+        func dayDate(_ epoch: Double?) -> Date? {
+            date(epoch).map { Self.dayAnchored($0.timeIntervalSince1970) }
+        }
+        f.exDividendDate = dayDate(r.summaryDetail?.exDividendDate?.raw ?? r.calendarEvents?.exDividendDate?.raw)
         f.nextEarningsDate = date(r.calendarEvents?.earnings?.earningsDate?.first?.raw)
         f.shortPercentOfFloat = r.defaultKeyStatistics?.shortPercentOfFloat?.raw
         f.shortRatio = r.defaultKeyStatistics?.shortRatio?.raw
-        f.shortInterestDate = date(r.defaultKeyStatistics?.dateShortInterest?.raw)
+        f.shortInterestDate = dayDate(r.defaultKeyStatistics?.dateShortInterest?.raw)
         f.insiderNetShares = r.netSharePurchaseActivity?.netShares?.raw
         return f
     }
