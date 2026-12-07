@@ -132,6 +132,69 @@ final class PortfolioTests: XCTestCase {
         XCTAssertEqual(TradeLedger.yearGains(sales: sales, denied: denied).first?.netCAD ?? .nan, -300, accuracy: 1e-9)
     }
 
+    /// Bought 10 at 10 in January, sold at 7 in February: a loss of 30. Rebought 10 at 7 on 20 February, inside the
+    /// window, so the 30 is denied and added to their cost: 70 + 30 = 100. Selling them at 7 on 1 May realizes 30,
+    /// so 2026 nets to −30, not 0.
+    func testDeniedLossIsAddedBackToNonRegisteredReplacementCost() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 10),
+            trade(date(2026, 2, 5), buy: false, shares: 10, price: 7),
+            trade(date(2026, 2, 20), shares: 10, price: 7),
+            trade(date(2026, 5, 1), buy: false, shares: 10, price: 7)
+        ]
+        let ledger = TradeLedger.build(trades)
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+
+        XCTAssertEqual(denied.first?.addedToCostCAD ?? .nan, 30, accuracy: 1e-9)
+        XCTAssertEqual(TradeLedger.yearGains(sales: ledger.sales, denied: denied).first?.netCAD ?? .nan, -30, accuracy: 1e-9)
+        XCTAssertEqual(TradeLedger.build(Array(trades.prefix(3))).positions["AAA.TO"]?.acbCAD ?? .nan, 100, accuracy: 1e-9)
+    }
+
+    /// Bought 10 at 20 and sold all at 15 on 10 March: a loss of 50. In the window, 5 shares are bought in a TFSA and
+    /// 5 in a non-registered account at 15. Half the denied loss goes to the non-registered shares: 75 + 25 = 100.
+    /// The TFSA half is lost for good.
+    func testMixedReplacementAddsBackOnlyTheNonRegisteredShare() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 20),
+            trade(date(2026, 3, 10), buy: false, shares: 10, price: 15),
+            trade(date(2026, 3, 15), shares: 5, price: 15, account: .tfsa),
+            trade(date(2026, 3, 20), shares: 5, price: 15)
+        ]
+        let ledger = TradeLedger.build(trades)
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+
+        XCTAssertEqual(denied.first?.replacedInRegisteredAccount, true)
+        XCTAssertEqual(denied.first?.addedToCostCAD ?? .nan, 25, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.shares ?? .nan, 5, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.acbCAD ?? .nan, 100, accuracy: 1e-9)
+    }
+
+    /// Bought 10 at 20 in January and 10 at 14 on 25 February. Selling 10 at 15 on 10 March takes 170 of the 340
+    /// pooled cost, a loss of 20. The 25 February shares are in the window and held, so the 20 is added to the pool
+    /// after the sale: 170 + 20 = 190 is left for the 10 shares. The sale's own cost stays at 170.
+    func testAddBackToAnEarlierReplacementIsNotChargedToTheSale() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 20),
+            trade(date(2026, 2, 25), shares: 10, price: 14),
+            trade(date(2026, 3, 10), buy: false, shares: 10, price: 15)
+        ]
+        let ledger = TradeLedger.build(trades)
+
+        XCTAssertEqual(ledger.sales.first?.costCAD ?? .nan, 170, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.shares ?? .nan, 10, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.acbCAD ?? .nan, 190, accuracy: 1e-9)
+    }
+
+    /// Only 10 shares are held, so selling 20 sells 10. The 4 CAD fee is on the whole trade, so only its half counts:
+    /// proceeds are 100 − 2 = 98.
+    func testSellFeeIsProratedToSharesActuallySold() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 10),
+            trade(date(2026, 2, 5), buy: false, shares: 20, price: 10, fees: 4)
+        ]
+        XCTAssertEqual(TradeLedger.build(trades).sales.first?.proceedsCAD ?? .nan, 98, accuracy: 1e-9)
+    }
+
     // MARK: T1135 peaks
 
     /// 50 shares at 100 USD on 1 June 2025 at 1.4 is 7,000 CAD. In February 2026, 100 more at 150 USD at 1.35 adds

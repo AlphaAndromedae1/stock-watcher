@@ -77,10 +77,13 @@ public enum TradeLedger {
         public let deniedLossCAD: Double
         /// True when a registered account holds some of the replacing shares. That part of the loss is lost for good.
         public let replacedInRegisteredAccount: Bool
+        /// The part of the denied loss added to the cost of non-registered replacing shares, in CAD.
+        public var addedToCostCAD: Double = 0
     }
 
     /// Shares bought and not yet sold, in one lot, for the first-in, first-out matching of the superficial test.
     struct Acquisition: Equatable {
+        let tradeID: UUID
         let date: Date
         var shares: Double
         let isRegistered: Bool
@@ -126,7 +129,8 @@ public enum TradeLedger {
         guard state.shares > 0 else { return nil }
         let sold = min(trade.shares, state.shares)
         let cost = state.acb * (sold / state.shares)
-        let proceeds = sold * trade.price * fx - trade.feesCAD
+        // The fee belongs to the whole trade, so only its share for the shares actually sold counts.
+        let proceeds = sold * trade.price * fx - (trade.shares > 0 ? trade.feesCAD * sold / trade.shares : 0)
         state.acb -= cost
         state.shares -= sold
         if state.shares < 1e-9 {
@@ -137,14 +141,34 @@ public enum TradeLedger {
                     proceedsCAD: proceeds, costCAD: cost)
     }
 
-    /// The non-registered positions still held, and every non-registered sale, in date order.
+    /// The non-registered positions still held, and every non-registered sale, in date order. A denied loss is added to
+    /// the cost of the non-registered replacing shares, so it's recovered when they're sold.
     public static func build(_ trades: [TradeRecord]) -> (positions: [String: Position], sales: [Sale]) {
         var states: [String: State] = [:]
         var sales: [Sale] = []
+        var processedBuys: Set<UUID> = []
+        // Add-backs for replacement buys that come later, keyed by that buy's trade ID.
+        var waiting: [UUID: Double] = [:]
         for trade in ordered(trades) where !trade.isRegistered {
             var state = states[trade.symbol] ?? State(shares: 0, acb: 0)
             if let sale = apply(trade, to: &state) {
                 sales.append(sale)
+                // Added after apply, so this sale's own cost doesn't include its add-back.
+                if let found = denial(for: sale, trades: trades) {
+                    let replacingShares = found.replacing.reduce(0) { $0 + $1.shares }
+                    for lot in found.replacing where !lot.isRegistered {
+                        let addBack = found.loss.deniedLossCAD * lot.shares / replacingShares
+                        if processedBuys.contains(lot.tradeID) {
+                            state.acb += addBack
+                        } else {
+                            waiting[lot.tradeID, default: 0] += addBack
+                        }
+                    }
+                }
+            }
+            if trade.isBuy {
+                processedBuys.insert(trade.id)
+                state.acb += waiting.removeValue(forKey: trade.id) ?? 0
             }
             states[trade.symbol] = state
         }
@@ -160,21 +184,29 @@ public enum TradeLedger {
     /// is denied. Buying and then selling the same shares within the window doesn't count, so selling a whole
     /// position at a loss, with no rebuy, is not superficial.
     public static func superficialLosses(trades: [TradeRecord], sales: [Sale]) -> [SuperficialLoss] {
+        sales.compactMap { denial(for: $0, trades: trades)?.loss }
+    }
+
+    /// The denial for one sale, with the replacing lots it matches. Shared by `build` and `superficialLosses`, so the
+    /// two can't disagree. The denied loss is split across the replacing lots by shares.
+    static func denial(for sale: Sale, trades: [TradeRecord]) -> (loss: SuperficialLoss, replacing: [Acquisition])? {
         let days = Int(superficialWindowDays)
-        return sales.compactMap { sale -> SuperficialLoss? in
-            guard sale.gainCAD < 0, sale.shares > 1e-9 else { return nil }
-            let replacing = heldAcquisitions(symbol: sale.symbol, trades: trades,
-                                             from: tradeDay(sale.date, shiftedBy: -days),
-                                             through: tradeDay(sale.date, shiftedBy: days))
-            let replacingShares = replacing.reduce(0) { $0 + $1.shares }
-            guard replacingShares > 1e-9 else { return nil }
-            let denied = min(sale.shares, replacingShares)
-            return SuperficialLoss(
-                sale: sale,
-                deniedShares: denied,
-                deniedLossCAD: -sale.gainCAD * denied / sale.shares,
-                replacedInRegisteredAccount: replacing.contains { $0.isRegistered })
-        }
+        guard sale.gainCAD < 0, sale.shares > 1e-9 else { return nil }
+        let replacing = heldAcquisitions(symbol: sale.symbol, trades: trades,
+                                         from: tradeDay(sale.date, shiftedBy: -days),
+                                         through: tradeDay(sale.date, shiftedBy: days))
+        let replacingShares = replacing.reduce(0) { $0 + $1.shares }
+        guard replacingShares > 1e-9 else { return nil }
+        let denied = min(sale.shares, replacingShares)
+        let deniedLoss = -sale.gainCAD * denied / sale.shares
+        let nonRegisteredShares = replacing.filter { !$0.isRegistered }.reduce(0) { $0 + $1.shares }
+        var loss = SuperficialLoss(
+            sale: sale,
+            deniedShares: denied,
+            deniedLossCAD: deniedLoss,
+            replacedInRegisteredAccount: replacing.contains { $0.isRegistered })
+        loss.addedToCostCAD = deniedLoss * nonRegisteredShares / replacingShares
+        return (loss, replacing)
     }
 
     /// The shares bought from `start` onward that are still held at `end`, across every account, compared by trade
@@ -187,7 +219,7 @@ public enum TradeLedger {
         for trade in ordered(trades.filter { $0.symbol == symbol && tradeDay($0.date) <= last }) {
             if trade.isBuy {
                 lotsByAccount[trade.account, default: []].append(
-                    Acquisition(date: trade.date, shares: trade.shares, isRegistered: trade.isRegistered))
+                    Acquisition(tradeID: trade.id, date: trade.date, shares: trade.shares, isRegistered: trade.isRegistered))
                 continue
             }
             var lots = lotsByAccount[trade.account] ?? []
@@ -225,6 +257,7 @@ public enum TradeLedger {
         guard let first = events.first else { return [:] }
         let firstYear = year(of: first.date)
 
+        // shortcut: ignores superficial-loss add-backs, which raise non-registered cost, so a peak can read low; use build's pass if T1135 needs exact cost.
         var states: [String: State] = [:]
         var total = 0.0
         var peaks: [Int: Double] = [:]

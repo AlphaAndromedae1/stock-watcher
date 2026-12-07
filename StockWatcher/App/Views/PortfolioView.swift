@@ -211,8 +211,12 @@ struct PortfolioView: View {
                     infoRow("Superficial loss: \(item.sale.symbol)", Fmt.signedMoney(item.sale.gainCAD))
                     Text("Denied on \(item.deniedShares.formatted()) of \(item.sale.shares.formatted()) shares, \(Fmt.price(item.deniedLossCAD, currency: "CAD")) of the loss.")
                         .font(.caption2).foregroundStyle(.orange)
+                    if item.addedToCostCAD > 0 {
+                        Text("\(Fmt.price(item.addedToCostCAD, currency: "CAD")) is added to the cost of the non-registered replacement shares.")
+                            .font(.caption2).foregroundStyle(.orange)
+                    }
                     if item.replacedInRegisteredAccount {
-                        Text("Part of the replacement is in a registered account, so that part of the loss is lost for good.")
+                        Text("Replacement shares in a registered account can't take the loss back, so that part is lost for good.")
                             .font(.caption2).foregroundStyle(.orange)
                     }
                 }
