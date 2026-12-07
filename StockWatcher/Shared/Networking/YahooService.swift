@@ -208,6 +208,30 @@ public final class YahooService: @unchecked Sendable {
         return result
     }
 
+    /// The dividends Yahoo recorded over about two years, oldest first. A failed request gives an empty list.
+    /// Weekly bars keep two payouts in one month as separate events.
+    public func fetchDividendEvents(symbol: String) async -> [DividendEvent] {
+        let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
+        guard let url = URL(string:
+            "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=2y&interval=1wk&events=div")
+        else { return [] }
+        do {
+            let (data, response) = try await sendRequest(makeRequest(url))
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) { return [] }
+            let decoded = try JSONDecoder().decode(ChartResponse.self, from: data)
+            return Self.dividendEvents(from: decoded.chart.result?.first?.events)
+        } catch {
+            DebugLog.shared.record(.warning, category: "yahoo", "Dividend history for \(symbol) could not be read: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    static func dividendEvents(from events: ChartResponse.Events?) -> [DividendEvent] {
+        (events?.dividends ?? [:]).values
+            .map { DividendEvent(exDate: Date(timeIntervalSince1970: $0.date), amount: $0.amount) }
+            .sorted { $0.exDate < $1.exDate }
+    }
+
     public func fetchCandles(symbol: String, range: ChartRange) async throws -> (candles: [Candle], meta: ChartResponse.Meta) {
         let result = try await chartResult(symbol: symbol, range: range)
         return (Self.candles(from: result), result.meta)

@@ -12,10 +12,13 @@ public struct HoldingSnapshot: Sendable {
     public let maxDrawdown: Double?
     public let fundamentals: Fundamentals
     public let sector: String
+    /// Cash per share over the last year, from the recorded dividends. Nil when none were recorded.
+    public var trailingDividend: Double? = nil
 }
 
 /// Gathers the portfolio's market data and measures the decision record. Each holding costs one chart request,
-/// shared through `UniverseChart`, and one fundamentals request. Names are fetched four at a time, with a short
+/// shared through `UniverseChart`, and one fundamentals request. A dividend history request is added only when Yahoo
+/// has no forward rate. Names are fetched four at a time, with a short
 /// pause between batches, as the rankings are. Nothing here runs at launch.
 public enum PortfolioRunner {
 
@@ -32,7 +35,8 @@ public enum PortfolioRunner {
             guard let data = market[row.symbol] else { return nil }
             return HoldingSnapshot(holding: row, currency: data.currency, price: data.price,
                                    fxToCAD: data.fxToCAD, maxDrawdown: data.maxDrawdown,
-                                   fundamentals: data.fundamentals, sector: data.sector)
+                                   fundamentals: data.fundamentals, sector: data.sector,
+                                   trailingDividend: data.trailingDividend)
         }
         .sorted { a, b in
             a.holding.symbol != b.holding.symbol ? a.holding.symbol < b.holding.symbol : a.holding.id < b.holding.id
@@ -77,9 +81,11 @@ public enum PortfolioRunner {
 
         let closes = chart?.candles.map { $0.close } ?? []
         let sector = TSXCatalog.all.first { $0.symbol == symbol }?.sector ?? "Other"
+        // Yahoo's forward rate wins whenever it exists, so the history is fetched only without one.
+        let trailing = fundamentals.dividendRate == nil ? await trailingDividend(symbol) : nil
         return HoldingSnapshot(holding: holding, currency: currency, price: chart?.quote.price, fxToCAD: fx,
                                maxDrawdown: QuantMetrics.maxDrawdown(closes), fundamentals: fundamentals,
-                               sector: sector)
+                               sector: sector, trailingDividend: trailing)
     }
 
     /// Runs `fetch` for each symbol, four at a time with a pause between batches. Symbols that return nil are
@@ -97,6 +103,22 @@ public enum PortfolioRunner {
         let fresh = await YahooService.shared.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
         DataCache.shared.save(fresh, key: key)
         return fresh
+    }
+
+    /// Cash dividends over the last year, from Yahoo's recorded history. Kept a day, or an hour when the history came
+    /// back empty, as with the fund fields.
+    private static func trailingDividend(_ symbol: String) async -> Double? {
+        let key = "dividend-events-\(symbol)"
+        let events: [DividendEvent]
+        if let cached = DataCache.shared.load([DividendEvent].self, key: key),
+           let age = DataCache.shared.age(key: key),
+           age < (cached.isEmpty ? 3600 : 86_400) {
+            events = cached
+        } else {
+            events = await YahooService.shared.fetchDividendEvents(symbol: symbol)
+            DataCache.shared.save(events, key: key)
+        }
+        return DividendHistory.trailingYear(events, now: Date())
     }
 
     static func mapInBatches<T: Sendable>(_ symbols: [String],

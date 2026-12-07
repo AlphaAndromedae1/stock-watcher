@@ -100,7 +100,7 @@ final class PortfolioViewModel: ObservableObject {
             let fx = item.fxToCAD ?? 0
             return DividendPosition(symbol: item.holding.symbol, shares: item.holding.shares,
                                     marketValueCAD: item.holding.shares * price * fx,
-                                    dividendRate: item.fundamentals.dividendRate,
+                                    dividendRate: item.fundamentals.dividendRate ?? item.trailingDividend,
                                     dividendYield: item.fundamentals.dividendYield,
                                     exDividendDate: item.fundamentals.exDividendDate,
                                     currency: item.currency, fxToCAD: fx, account: item.holding.account)

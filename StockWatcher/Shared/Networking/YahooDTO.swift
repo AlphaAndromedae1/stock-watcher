@@ -19,6 +19,18 @@ public struct ChartResponse: Decodable {
         public let meta: Meta
         public let timestamp: [Double]?
         public let indicators: Indicators
+        public let events: Events?
+    }
+
+    /// Present only when a request asks for events, as the dividend history does.
+    public struct Events: Decodable {
+        public let dividends: [String: Dividend]?
+    }
+
+    public struct Dividend: Decodable {
+        public let amount: Double
+        /// The ex-date, as a time on that day.
+        public let date: Double
     }
 
     public struct Meta: Decodable {
