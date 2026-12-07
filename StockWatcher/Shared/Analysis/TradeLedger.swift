@@ -31,6 +31,17 @@ public enum TradeLedger {
         tradeCalendar.date(byAdding: .day, value: days, to: tradeDay(date)) ?? tradeDay(date)
     }
 
+    /// The date to store for a trade the user picked: Toronto noon on the calendar day picked in `zone`. The Toronto
+    /// trade day then matches the day picked, and the date still shows as that day from the Americas to Europe.
+    /// shortcut: east of about UTC+7 the stored date shows a day late, since Toronto noon falls the next local day.
+    public static func storedDate(picked: Date, in zone: TimeZone) -> Date {
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        let day = local.dateComponents([.year, .month, .day], from: picked)
+        let noon = DateComponents(year: day.year, month: day.month, day: day.day, hour: 12)
+        return tradeCalendar.date(from: noon) ?? picked
+    }
+
     /// A non-registered position: shares and the ACB they carry, in CAD.
     public struct Position: Equatable, Sendable {
         public let symbol: String

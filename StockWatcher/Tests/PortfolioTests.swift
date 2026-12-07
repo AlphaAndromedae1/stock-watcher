@@ -395,6 +395,24 @@ final class PortfolioTests: XCTestCase {
         return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)) ?? Date()
     }
 
+    /// Entered in Vancouver at 22:30 on 31 December, the trade still belongs to 31 December in Toronto. Without the
+    /// conversion it would be 1 January, 01:30 in Toronto, and fall in 2026.
+    func testVancouverEveningEntryKeepsItsPickedDay() {
+        let vancouver = TimeZone(identifier: "America/Vancouver") ?? .current
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = vancouver
+        let picked = calendar.date(from: DateComponents(year: 2025, month: 12, day: 31, hour: 22, minute: 30)) ?? Date()
+        let stored = TradeLedger.storedDate(picked: picked, in: vancouver)
+        XCTAssertEqual(TradeLedger.year(of: stored), 2025)
+        XCTAssertEqual(TradeLedger.tradeDay(stored), tsxDay(2025, 12, 31))
+    }
+
+    /// A 09:00 entry in Toronto keeps its day.
+    func testTorontoMorningEntryKeepsItsDay() {
+        let stored = TradeLedger.storedDate(picked: tsxDay(2026, 5, 15, hour: 9), in: SessionGuard.zone)
+        XCTAssertEqual(TradeLedger.tradeDay(stored), tsxDay(2026, 5, 15))
+    }
+
     // MARK: Decision record
 
     /// A: bought in January at 100, 110 at the end of March, so +10% over two months. XIC went 100 to 102, +2%.

@@ -151,7 +151,7 @@ struct AddTradeView: View {
             fx = rate
         }
 
-        return TradeRecord(symbol: cleanSymbol, date: date, isBuy: isBuy, shares: shares, price: price,
+        return TradeRecord(symbol: cleanSymbol, date: TradeLedger.storedDate(picked: date, in: .current), isBuy: isBuy, shares: shares, price: price,
                            currency: currency, fxToCAD: fx, feesCAD: fees, account: account,
                            setup: setupChoice == "None" ? nil : setupChoice)
     }
