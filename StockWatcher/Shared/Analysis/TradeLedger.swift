@@ -7,7 +7,7 @@ import Foundation
 /// don't create ACB, but they do count toward the superficial-loss rule. Everything here is a check to review,
 /// not tax advice.
 public enum TradeLedger {
-    /// The share of a net capital gain that's taxable. The CRA's inclusion rate for 2025 is one-half.
+    /// The share of a net capital gain that's taxable. The CRA's inclusion rate is one-half. The proposed rise to two-thirds was cancelled in March 2025.
     public static let inclusionRate = 0.5
     /// Foreign property above this total cost (CAD), held at any time in a year, must be reported on Form T1135.
     public static let t1135Threshold = 100_000.0

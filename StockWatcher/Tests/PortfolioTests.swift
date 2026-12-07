@@ -247,6 +247,25 @@ final class PortfolioTests: XCTestCase {
         XCTAssertEqual(DividendCalendar.summarize(positions, account: .nonRegistered).totalGrossCAD, 50, accuracy: 1e-9)
     }
 
+    /// Tuesday 5 May 2026 ex-date: the trading day before is Monday 4 May. Monday 4 May ex-date: Friday 1 May.
+    func testLastDayToBuyIsTheTradingDayBeforeExDate() {
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 5), now: tsxDay(2026, 5, 1)), tsxDay(2026, 5, 4))
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 4, 28)), tsxDay(2026, 5, 1))
+    }
+
+    /// Once the last day to buy has passed there's no date to show, and a past ex-date is labelled "Last".
+    func testPastExDateHasNoLastDayToBuyAndIsLabelledLast() {
+        XCTAssertNil(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 4)))
+        XCTAssertTrue(DividendCalendar.exDividendText(tsxDay(2026, 4, 1), now: tsxDay(2026, 5, 1)).hasPrefix("Last ex-dividend"))
+        XCTAssertTrue(DividendCalendar.exDividendText(tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 1)).hasPrefix("Next ex-dividend"))
+    }
+
+    private func tsxDay(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = SessionGuard.zone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 0)) ?? Date()
+    }
+
     // MARK: Decision record
 
     /// A: bought in January at 100, 110 at the end of March, so +10% over two months. XIC went 100 to 102, +2%.

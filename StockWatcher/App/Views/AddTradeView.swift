@@ -84,7 +84,7 @@ struct AddTradeView: View {
                 Text("For a U.S. listing, enter the exchange rate on the trade date. Find it from your broker's statement or the Bank of Canada.")
             }
 
-            Section("Fees and account") {
+            Section {
                 TextField("Fees in CAD", text: $feesText)
                     .keyboardType(.decimalPad)
                 Picker("Account", selection: $account) {
@@ -92,6 +92,10 @@ struct AddTradeView: View {
                         Text(option.title).tag(option)
                     }
                 }
+            } header: {
+                Text("Fees and account")
+            } footer: {
+                Text("Reinvested dividends: enter them as a buy at the reinvestment price, with fees of 0. The dividend is still taxable.")
             }
 
             Section {

@@ -139,13 +139,17 @@ struct PortfolioView: View {
                             Text(Fmt.price(line.annualNetCAD, currency: "CAD"))
                                 .font(.caption.monospacedDigit())
                         }
-                        Text(line.nextExDividend.map { "Next ex-dividend \(Fmt.date($0))" } ?? "No ex-dividend date listed")
+                        Text(line.nextExDividend.map { DividendCalendar.exDividendText($0, now: Date()) } ?? "No ex-dividend date listed")
                             .font(.caption2).foregroundStyle(.secondary)
+                        if let exDate = line.nextExDividend, let last = DividendCalendar.lastDayToBuy(exDate: exDate, now: Date()) {
+                            Text("Last day to buy \(Fmt.date(last))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
                         Text(line.withholdingNote)
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
                 }
-                Text("Withholding uses the account in Settings, since holdings don't record an account yet. Figures are estimates from the annual dividend rate.")
+                Text("Withholding uses each holding's account, or the account in Settings when a holding has none. Figures are estimates from the annual dividend rate.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         } header: {
@@ -226,7 +230,7 @@ struct PortfolioView: View {
         } header: {
             Text("Tax checks")
         } footer: {
-            Text("Built from the trade log only, in CAD at the rates you entered. Net gains use the 2025 one-half inclusion rate, and losses aren't carried between years. Check each item for review, not as tax advice.")
+            Text("Built from the trade log only, in CAD at the rates you entered. Net gains use the one-half inclusion rate. Losses aren't carried back or forward in these checks. Check each item for review, not as tax advice.")
         }
     }
 

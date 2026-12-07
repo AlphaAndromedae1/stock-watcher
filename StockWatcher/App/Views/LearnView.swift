@@ -90,10 +90,10 @@ enum LearnContent {
     ])
 
     /// General Canadian tax facts for stock investors. The 2026 brackets come from CRA's rate page
-    /// and the 50% inclusion rate from CRA's 2025 guide. Always point users to the CRA for current rules.
+    /// and the one-half inclusion rate. Always point users to the CRA for current rules.
     static let caTaxes = Topic(
         title: "Taxes & investing (Canada)", icon: "building.columns.fill", points: [
-        "**Capital gains:** you're taxed only when you **sell**, not while you hold. CRA's 2025 guide sets the inclusion rate at **one-half (50%)**, so half of a gain is taxable at your marginal rate. The proposed rise to 66.7% was dropped in 2025 (secondary sources; confirm the 2026 rate with CRA).",
+        "**Capital gains:** you're taxed only when you **sell**, not while you hold. The inclusion rate is **one-half (50%)**, so half of a gain is taxable at your marginal rate. The proposed rise to 66.7% was cancelled in March 2025.",
         "**2026 income-tax brackets (CRA):** federal 14% to $58,523, 20.5% to $117,045, 26% to $181,440, 29% to $258,482, and 33% above. Ontario adds 5.05% to $53,891, 9.15% to $107,785, 11.16% to $150,000, 12.16% to $220,000, and 13.16% above, plus the Ontario surtax.",
         "**Capital losses offset capital gains only** — not your salary or other income. Unused losses carry **back 3 years or forward indefinitely.**",
         "**Adjusted cost base (ACB):** your cost is the **average** across every purchase of the same security, in **Canadian dollars.** Broker T5008 slips often omit it, so tracking ACB is **your** responsibility.",

@@ -54,8 +54,8 @@ public struct DividendSummary: Equatable, Sendable {
 
 public enum DividendCalendar {
     /// Expected annual dividends. Gross comes from the annual rate per share, or from the yield when no rate
-    /// is available. Withholding uses the same rules as the stock screen's tax notes, for the account the
-    /// caller gives. Holdings have no account of their own yet, so the caller passes the Settings account.
+    /// is available. Withholding uses the same rules as the stock screen's tax notes, for the holding's own
+    /// account, or the caller's account when the holding has none. The app passes the Settings account.
     public static func summarize(_ positions: [DividendPosition], account: TaxAccount) -> DividendSummary {
         let lines = positions.map { position -> DividendLine in
             let gross: Double
@@ -86,5 +86,31 @@ public enum DividendCalendar {
             }
         }
         return DividendSummary(lines: lines)
+    }
+
+    /// Calendar in the TSX's time zone, so ex-dates land on the same day the user sees them.
+    private static var tsxCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = SessionGuard.zone
+        return calendar
+    }
+
+    /// "Next" while the ex-date is still ahead, "Last" once it has passed. Yahoo often lists the most recent past date.
+    public static func exDividendText(_ exDate: Date, now: Date) -> String {
+        let past = exDate < tsxCalendar.startOfDay(for: now)
+        return "\(past ? "Last" : "Next") ex-dividend \(Fmt.date(exDate))"
+    }
+
+    /// The last trading day to buy and still receive this ex-date's dividend. Under T+1 settlement the ex-date is
+    /// the record date, so the trading day before it counts. Nil once that day has passed.
+    /// shortcut: skips weekends but not TSX holidays, so the day is one too late when a holiday falls just before the ex-date.
+    public static func lastDayToBuy(exDate: Date, now: Date) -> Date? {
+        let calendar = tsxCalendar
+        guard var day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: exDate)) else { return nil }
+        while calendar.isDateInWeekend(day) {
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return nil }
+            day = previous
+        }
+        return day >= calendar.startOfDay(for: now) ? day : nil
     }
 }

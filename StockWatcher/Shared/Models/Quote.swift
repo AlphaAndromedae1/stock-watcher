@@ -58,6 +58,7 @@ public struct Fundamentals: Equatable, Codable, Sendable {
     public var nextEarningsDate: Date?
     public var shortPercentOfFloat: Double? // fraction of float sold short
     public var shortRatio: Double?          // days-to-cover
+    public var shortInterestDate: Date?     // as of when Yahoo reported the short figures
     public var insiderNetShares: Double?    // net insider shares bought(+)/sold(-), ~6mo
 
     public init() {}

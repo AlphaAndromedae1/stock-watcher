@@ -187,6 +187,7 @@ public struct QuoteSummaryResponse: Decodable {
         public let beta: YValue?
         public let shortPercentOfFloat: YValue?
         public let shortRatio: YValue?
+        public let dateShortInterest: YValue?
     }
 
     public struct FinancialData: Decodable {

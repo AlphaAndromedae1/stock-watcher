@@ -791,6 +791,7 @@ public final class YahooService: @unchecked Sendable {
         f.nextEarningsDate = date(r.calendarEvents?.earnings?.earningsDate?.first?.raw)
         f.shortPercentOfFloat = r.defaultKeyStatistics?.shortPercentOfFloat?.raw
         f.shortRatio = r.defaultKeyStatistics?.shortRatio?.raw
+        f.shortInterestDate = date(r.defaultKeyStatistics?.dateShortInterest?.raw)
         f.insiderNetShares = r.netSharePurchaseActivity?.netShares?.raw
         return f
     }

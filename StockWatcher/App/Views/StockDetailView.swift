@@ -1313,6 +1313,7 @@ struct StockDetailView: View {
             stat("52w low", Fmt.price(f.fiftyTwoWeekLow))
             stat("Short % float", Fmt.percentFromFraction(f.shortPercentOfFloat))
             stat("Short ratio", Fmt.number(f.shortRatio, decimals: 1))
+            if let asOf = f.shortInterestDate { stat("Short as of", Fmt.date(asOf)) }
         }
     }
 
