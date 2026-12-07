@@ -22,16 +22,33 @@ public enum StockWatcherURL {
     }
 }
 
-/// TSX regular trading hours: 9:30–16:00 America/Toronto, Mon–Fri.
-/// (Does not account for market holidays.)
+/// TSX regular trading hours: 9:30–16:00 America/Toronto, Mon–Fri, except the full-day closures below.
 public enum MarketHours {
-    public static func isTSXOpen(at date: Date = Date()) -> Bool {
+    /// TSX full-day closures, as Toronto dates. shortcut: the list runs only through 2027, so later closures aren't skipped; add each year's before it ends.
+    static let closures: Set<String> = [
+        "2026-01-01", "2026-02-16", "2026-04-03", "2026-05-18", "2026-07-01", "2026-08-03",
+        "2026-09-07", "2026-10-12", "2026-12-25", "2026-12-28", "2027-01-01"
+    ]
+
+    /// True on a weekday that isn't a closure, judged by the Toronto date.
+    public static func isTradingDay(_ date: Date) -> Bool {
         var cal = Calendar(identifier: .gregorian)
         guard let tz = TimeZone(identifier: "America/Toronto") else { return false }
         cal.timeZone = tz
-        let comps = cal.dateComponents([.weekday, .hour, .minute], from: date)
-        guard let wd = comps.weekday, let h = comps.hour, let m = comps.minute else { return false }
+        let wd = cal.component(.weekday, from: date)
         if wd == 1 || wd == 7 { return false }   // Sunday = 1, Saturday = 7
+        let parts = cal.dateComponents([.year, .month, .day], from: date)
+        let key = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        return !closures.contains(key)
+    }
+
+    public static func isTSXOpen(at date: Date = Date()) -> Bool {
+        guard isTradingDay(date) else { return false }
+        var cal = Calendar(identifier: .gregorian)
+        guard let tz = TimeZone(identifier: "America/Toronto") else { return false }
+        cal.timeZone = tz
+        let comps = cal.dateComponents([.hour, .minute], from: date)
+        guard let h = comps.hour, let m = comps.minute else { return false }
         let minutes = h * 60 + m
         return minutes >= (9 * 60 + 30) && minutes < (16 * 60)
     }
@@ -50,10 +67,6 @@ public enum MarketHours {
         let openMin = 9 * 60 + 30
         let closeMin = 16 * 60 + 30   // keep refreshing 30 min past the close
 
-        func isWeekday(_ d: Date) -> Bool {
-            let wd = cal.component(.weekday, from: d)
-            return wd != 1 && wd != 7
-        }
         func minutesOfDay(_ d: Date) -> Int {
             let c = cal.dateComponents([.hour, .minute], from: d)
             return (c.hour ?? 0) * 60 + (c.minute ?? 0)
@@ -65,7 +78,7 @@ public enum MarketHours {
         // A normal interval step from now.
         let candidate = date.addingTimeInterval(Double(intervalMinutes) * 60)
 
-        if isWeekday(candidate) {
+        if isTradingDay(candidate) {
             let m = minutesOfDay(candidate)
             if m >= openMin && m <= closeMin { return candidate }  // in session
             if m < openMin { return atOpen(candidate) }            // pre-market → open
@@ -75,7 +88,7 @@ public enum MarketHours {
         var day = candidate
         repeat {
             day = cal.date(byAdding: .day, value: 1, to: day) ?? day
-        } while !isWeekday(day)
+        } while !isTradingDay(day)
         return atOpen(day)
     }
 }

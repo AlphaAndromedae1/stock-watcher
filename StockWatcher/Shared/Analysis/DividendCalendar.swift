@@ -108,11 +108,10 @@ public enum DividendCalendar {
 
     /// The last trading day to buy and still receive this ex-date's dividend. Under T+1 settlement the ex-date is
     /// the record date, so the trading day before it counts. Nil once that day has passed.
-    /// shortcut: skips weekends but not TSX holidays, so the day is one too late when a holiday falls just before the ex-date.
     public static func lastDayToBuy(exDate: Date, now: Date) -> Date? {
         let calendar = tsxCalendar
         guard var day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: exDate)) else { return nil }
-        while calendar.isDateInWeekend(day) {
+        while !MarketHours.isTradingDay(day) {
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return nil }
             day = previous
         }
