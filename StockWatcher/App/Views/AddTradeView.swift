@@ -139,15 +139,15 @@ struct AddTradeView: View {
     private var parsedTrade: TradeRecord? {
         let cleanSymbol = symbol.trimmingCharacters(in: .whitespaces).uppercased()
         guard !cleanSymbol.isEmpty,
-              let shares = number(sharesText), shares > 0,
-              let price = number(priceText), price > 0,
-              let fees = number(feesText), fees >= 0 else { return nil }
+              let shares = number(sharesText), shares.isFinite, shares > 0,
+              let price = number(priceText), price.isFinite, price > 0,
+              let fees = number(feesText), fees.isFinite, fees >= 0 else { return nil }
 
         let fx: Double
         if currency == "CAD" {
             fx = 1
         } else {
-            guard let rate = number(fxText), rate > 0 else { return nil }
+            guard let rate = number(fxText), rate.isFinite, rate > 0 else { return nil }
             fx = rate
         }
 

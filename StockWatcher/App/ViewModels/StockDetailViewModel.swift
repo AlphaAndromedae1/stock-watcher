@@ -273,7 +273,7 @@ final class StockDetailViewModel: ObservableObject {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
-        // Shows the trend of full scores only. Older entries recorded without fundamentals are no longer read.
+        // New entries are recorded only with fundamentals. Entries saved earlier stay in the store and are read here too.
         scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
 
         await runSim()

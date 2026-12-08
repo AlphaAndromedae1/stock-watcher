@@ -24,6 +24,7 @@ public final class WatchlistStore: @unchecked Sendable {
             return Self.defaultWatchlist
         }
         guard let items = try? JSONDecoder().decode([WatchItem].self, from: data) else {
+            defaults.keepUnreadable(data, forKey: Self.key)
             return Self.defaultWatchlist
         }
         return items

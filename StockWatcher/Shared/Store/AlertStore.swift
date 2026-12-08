@@ -63,8 +63,11 @@ public final class AlertStore: @unchecked Sendable {
     }
 
     public func all() -> [PriceAlert] {
-        guard let data = defaults.data(forKey: Self.key),
-              let items = try? JSONDecoder().decode([PriceAlert].self, from: data) else { return [] }
+        guard let data = defaults.data(forKey: Self.key) else { return [] }
+        guard let items = try? JSONDecoder().decode([PriceAlert].self, from: data) else {
+            defaults.keepUnreadable(data, forKey: Self.key)
+            return []
+        }
         return items
     }
 

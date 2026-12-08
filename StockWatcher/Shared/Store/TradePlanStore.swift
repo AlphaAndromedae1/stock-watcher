@@ -33,8 +33,11 @@ public final class TradePlanStore: @unchecked Sendable {
     }
 
     private func all() -> [String: TradePlan] {
-        guard let data = defaults.data(forKey: Self.key),
-              let dict = try? JSONDecoder().decode([String: TradePlan].self, from: data) else { return [:] }
+        guard let data = defaults.data(forKey: Self.key) else { return [:] }
+        guard let dict = try? JSONDecoder().decode([String: TradePlan].self, from: data) else {
+            defaults.keepUnreadable(data, forKey: Self.key)
+            return [:]
+        }
         return dict
     }
 
