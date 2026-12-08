@@ -209,11 +209,11 @@ public final class YahooService: @unchecked Sendable {
     }
 
     /// The dividends Yahoo recorded over about two years, oldest first. A failed request gives an empty list.
-    /// Weekly bars keep two payouts in one month as separate events.
+    /// Daily bars: Yahoo keys each event by its bar's start, so a coarser bar can merge two payouts under one key.
     public func fetchDividendEvents(symbol: String) async -> [DividendEvent] {
         let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
         guard let url = URL(string:
-            "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=2y&interval=1wk&events=div")
+            "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=2y&interval=1d&events=div")
         else { return [] }
         do {
             let (data, response) = try await sendRequest(makeRequest(url))

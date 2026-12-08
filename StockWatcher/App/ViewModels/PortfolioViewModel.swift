@@ -101,7 +101,7 @@ final class PortfolioViewModel: ObservableObject {
             return DividendPosition(symbol: item.holding.symbol, shares: item.holding.shares,
                                     marketValueCAD: item.holding.shares * price * fx,
                                     dividendRate: item.fundamentals.dividendRate ?? item.trailingDividend,
-                                    dividendYield: item.fundamentals.dividendYield,
+                                    dividendYield: item.dividendYield,
                                     exDividendDate: item.fundamentals.exDividendDate,
                                     currency: item.currency, fxToCAD: fx, account: item.holding.account)
         }
@@ -113,7 +113,7 @@ final class PortfolioViewModel: ObservableObject {
     var placementHints: [PlacementHint] {
         priced.compactMap { item in
             PlacementHints.hint(symbol: item.holding.symbol, account: item.holding.account,
-                                dividendYield: item.fundamentals.dividendYield,
+                                dividendYield: item.dividendYield,
                                 marketValueCAD: item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0))
         }
     }
@@ -142,6 +142,6 @@ final class PortfolioViewModel: ObservableObject {
     }
 
     var currentYear: Int {
-        Int(RankingTracking.month(of: Date()).prefix(4)) ?? 0
+        TradeLedger.year(of: Date())
     }
 }

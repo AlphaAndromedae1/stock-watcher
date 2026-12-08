@@ -14,6 +14,13 @@ public struct HoldingSnapshot: Sendable {
     public let sector: String
     /// Cash per share over the last year, from the recorded dividends. Nil when none were recorded.
     public var trailingDividend: Double? = nil
+
+    /// Yahoo's yield, or else the recorded cash over the price, so holdings without a yield still get income and withholding.
+    public var dividendYield: Double? {
+        if let fromYahoo = fundamentals.dividendYield { return fromYahoo }
+        guard let trailing = trailingDividend, let price, price > 0 else { return nil }
+        return trailing / price
+    }
 }
 
 /// Gathers the portfolio's market data and measures the decision record. Each holding costs one chart request,
@@ -118,7 +125,7 @@ public enum PortfolioRunner {
             events = await YahooService.shared.fetchDividendEvents(symbol: symbol)
             DataCache.shared.save(events, key: key)
         }
-        return DividendHistory.trailingYear(events, now: Date())
+        return DividendHistory.annualRate(events, now: Date())
     }
 
     static func mapInBatches<T: Sendable>(_ symbols: [String],
