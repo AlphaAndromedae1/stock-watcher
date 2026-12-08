@@ -308,7 +308,7 @@ public final class YahooService: @unchecked Sendable {
         "annualTotalRevenue", "annualGrossProfit", "annualEBIT", "annualNetIncome",
         "annualOperatingCashFlow", "annualTotalAssets", "annualTotalLiabilitiesNetMinorityInterest",
         "annualCurrentAssets", "annualCurrentLiabilities", "annualRetainedEarnings",
-        "annualLongTermDebt", "annualStockholdersEquity", "annualDilutedAverageShares",
+        "annualLongTermDebt", "annualStockholdersEquity", "annualDilutedAverageShares", "annualOrdinarySharesNumber",
         "annualRepurchaseOfCapitalStock", "annualCashDividendsPaid",
         // Needed for Magic Formula (enterprise value and invested capital).
         "annualCashAndCashEquivalents", "annualCashCashEquivalentsAndShortTermInvestments",
@@ -445,8 +445,8 @@ public final class YahooService: @unchecked Sendable {
     /// Annual history for the Piotroski fields, keyed by Yahoo type name. Cached for
     /// 24 hours. Failures are not cached, so a transient error doesn't stick.
     public func fetchAnnualSeries(symbol: String) async -> [String: [AnnualPoint]]? {
-        // "v7" keeps entries cached before the interest-income field was added from being reused.
-        let key = "annualseries.v7.\(symbol)"
+        // "v8" keeps entries cached before the shares-outstanding field was added from being reused.
+        let key = "annualseries.v8.\(symbol)"
         let cache = DataCache.shared
         if let age = cache.age(key: key), age < Self.annualCacheTTL,
            let hit = cache.load(AnnualSeriesCache.self, key: key) {

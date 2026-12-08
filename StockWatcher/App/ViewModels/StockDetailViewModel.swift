@@ -296,7 +296,7 @@ final class StockDetailViewModel: ObservableObject {
 
         let yields = CashYieldCalculator.compute(
             price: price,
-            dilutedShares: year.values["annualDilutedAverageShares"],
+            dilutedShares: year.values["annualDilutedAverageShares"] ?? year.values["annualOrdinarySharesNumber"],
             freeCashFlow: year.values["annualFreeCashFlow"].map { $0 * factor },
             dividendsPaid: year.values["annualCashDividendsPaid"].map { $0 * factor },
             buybacks: year.values["annualRepurchaseOfCapitalStock"].map { $0 * factor },
@@ -334,7 +334,7 @@ final class StockDetailViewModel: ObservableObject {
 
         var marketCap: Double? = nil
         if let price = quote?.price, price > 0,
-           let shares = t.values["annualDilutedAverageShares"], shares > 0 {
+           let shares = t.values["annualDilutedAverageShares"] ?? t.values["annualOrdinarySharesNumber"], shares > 0 {
             marketCap = price * shares
         }
         var equity: Double? = nil

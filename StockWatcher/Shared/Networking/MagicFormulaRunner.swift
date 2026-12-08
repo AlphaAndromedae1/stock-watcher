@@ -82,6 +82,9 @@ public enum MagicFormulaRunner {
             if let newest = series?["annualDilutedAverageShares"]?.first {
                 fallbackShares = newest.value
                 sharesDiagnosis = "newest count is dated \(newest.asOfDate)"
+            } else if let outstanding = latest?["annualOrdinarySharesNumber"] ?? series?["annualOrdinarySharesNumber"]?.first?.value {
+                // Some names report only shares outstanding at year end, which is close enough for market value.
+                fallbackShares = outstanding
             } else {
                 // Yahoo reports no share count in the statements for some names. Its market cap, divided by the
                 // price, gives one, from the same quote summary the held-name checks already use.
