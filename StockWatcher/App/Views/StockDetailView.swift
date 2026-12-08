@@ -438,8 +438,7 @@ struct StockDetailView: View {
 
     @ViewBuilder
     private func scoreTrend(_ color: Color) -> some View {
-        // Funds are skipped: their older scores were built with company data they don't have.
-        if model.scoreHistory.count >= 2, !model.hasNoCompanyFundamentals {
+        if model.scoreHistory.count >= 2 {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Score trend").font(.caption2).foregroundStyle(.secondary)
                 Chart(model.scoreHistory) { sample in

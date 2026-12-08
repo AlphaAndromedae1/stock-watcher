@@ -27,6 +27,11 @@ public final class ScoreHistoryStore: @unchecked Sendable {
     // "v2": history recorded before full scores were separated held technical-only readings too, so it isn't read.
     private func key(_ symbol: String) -> String { "scoreHistory.v2.\(symbol.uppercased())" }
 
+    /// Drops a symbol's history, for a name whose old scores were built on data it doesn't have (funds).
+    public func clear(symbol: String) {
+        defaults.removeObject(forKey: key(symbol))
+    }
+
     public func history(symbol: String) -> [ScoreSample] {
         guard let data = defaults.data(forKey: key(symbol)),
               let samples = try? JSONDecoder().decode([ScoreSample].self, from: data) else { return [] }

@@ -7,6 +7,14 @@ public enum DecimalInput {
         let decimal = locale.decimalSeparator ?? "."
         let grouping = locale.groupingSeparator ?? ","
         var s = String(text.filter { !$0.isWhitespace })
+        // Thousands groups are three digits, so "1,5" is refused in an English locale rather than read as 15.
+        if grouping != decimal, !grouping.isEmpty {
+            let whole = s.components(separatedBy: decimal).first ?? s
+            let groups = whole.trimmingCharacters(in: CharacterSet(charactersIn: "+-")).components(separatedBy: grouping)
+            if groups.count > 1, groups[0].isEmpty || groups[0].count > 3 || groups.dropFirst().contains(where: { $0.count != 3 }) {
+                return nil
+            }
+        }
         s = s.replacingOccurrences(of: grouping, with: "")
         if decimal != "." { s = s.replacingOccurrences(of: decimal, with: ".") }
         return Double(s)

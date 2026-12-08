@@ -82,8 +82,7 @@ public enum MagicFormulaRunner {
             if let newest = series?["annualDilutedAverageShares"]?.first {
                 fallbackShares = newest.value
                 sharesDiagnosis = "newest count is dated \(newest.asOfDate)"
-            } else if let outstanding = latest?["annualOrdinarySharesNumber"] ?? series?["annualOrdinarySharesNumber"]?.first?.value {
-                // Some names report only shares outstanding at year end, which is close enough for market value.
+            } else if let outstanding = outstandingShares(latest: latest, series: series) {
                 fallbackShares = outstanding
             } else {
                 // Yahoo reports no share count in the statements for some names. Its market cap, divided by the
@@ -100,6 +99,12 @@ public enum MagicFormulaRunner {
                           statementCurrency: statementCurrency, price: quote?.price,
                           quoteCurrency: quote?.currency, usdToCad: usdToCad,
                           fallbackShares: fallbackShares, sharesDiagnosis: sharesDiagnosis)
+    }
+
+    /// Shares outstanding at the latest year, for names that report no diluted average. Some names report only this, and
+    /// it's close enough for market value. The latest year is preferred, so it matches the year's other figures.
+    static func outstandingShares(latest: [String: Double]?, series: [String: [AnnualPoint]]?) -> Double? {
+        latest?["annualOrdinarySharesNumber"] ?? series?["annualOrdinarySharesNumber"]?.first?.value
     }
 
     /// Builds one name's Magic Formula inputs from plain values, with no network access. Monetary

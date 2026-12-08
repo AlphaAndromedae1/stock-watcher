@@ -12,7 +12,6 @@ final class PortfolioViewModel: ObservableObject {
     @Published private(set) var holdings: [Holding] = []
     @Published private(set) var snapshots: [HoldingSnapshot] = []
     @Published private(set) var isLoading = false
-    @Published private(set) var lastLoaded: Date?
     @Published private(set) var decisionRows: [DecisionRow]?
     @Published private(set) var isMeasuring = false
 
@@ -28,7 +27,6 @@ final class PortfolioViewModel: ObservableObject {
         defer { isLoading = false }
         holdings = HoldingsStore.shared.all()
         snapshots = await PortfolioRunner.load(holdings, refresh: force)
-        lastLoaded = Date()
     }
 
     /// Sets one holding to the trade log's shares and average cost, or removes it when the log shows no shares. The

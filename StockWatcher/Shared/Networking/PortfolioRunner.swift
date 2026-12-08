@@ -70,9 +70,13 @@ public enum PortfolioRunner {
         let type = chart?.quote.instrumentType?.uppercased()
         let fundamentals: Fundamentals
         if type == nil || type == "EQUITY" {
-            fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
+            fundamentals = await cachedFundamentals("equity-fundamentals-\(symbol)", ttl: 6 * 3600) {
+                await YahooService.shared.fetchFundamentals(symbol: symbol)
+            }
         } else {
-            fundamentals = await fundFundamentals(symbol)
+            fundamentals = await cachedFundamentals("fund-fundamentals-\(symbol)", ttl: 12 * 3600) {
+                await YahooService.shared.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
+            }
         }
         let currency = chart?.quote.currency?.uppercased() ?? ""
 
@@ -97,17 +101,17 @@ public enum PortfolioRunner {
 
     /// Runs `fetch` for each symbol, four at a time with a pause between batches. Symbols that return nil are
     /// left out of the result.
-    /// A fund's dividend fields change slowly, so they're reused. A failed fetch comes back empty, so it's kept for an
-    /// hour only. That still caps the error log at about one request an hour per fund.
-    /// shortcut: pull-to-refresh reuses these too, so a fund's dividend can be up to 12 hours old; pass a refresh flag from refresh() to bypass.
-    private static func fundFundamentals(_ symbol: String) async -> Fundamentals {
-        let key = "fund-fundamentals-\(symbol)"
+    /// Dividend fields change slowly, so they're reused, and each portfolio open doesn't spend a request per name. A
+    /// failed fetch comes back empty, so it's kept for an hour only. Pull-to-refresh reuses these too, so a dividend can
+    /// be up to `ttl` old.
+    private static func cachedFundamentals(_ key: String, ttl: TimeInterval,
+                                           fetch: () async -> Fundamentals) async -> Fundamentals {
         if let cached = DataCache.shared.load(Fundamentals.self, key: key),
            let age = DataCache.shared.age(key: key),
-           age < (cached.isEmpty ? 3600 : 12 * 3600) {
+           age < (cached.isEmpty ? 3600 : ttl) {
             return cached
         }
-        let fresh = await YahooService.shared.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
+        let fresh = await fetch()
         DataCache.shared.save(fresh, key: key)
         return fresh
     }

@@ -71,7 +71,6 @@ final class StockDetailViewModel: ObservableObject {
         self.name = name
         self.range = SettingsStore.shared.defaultRange
         self.rows = HoldingsStore.shared.holdings(symbol: symbol)
-        self.scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
     }
 
     /// Saves one account's position. Moving a position to another account removes the original row, so the same
@@ -273,8 +272,14 @@ final class StockDetailViewModel: ObservableObject {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
-        // New entries are recorded only with fundamentals. Entries saved earlier stay in the store and are read here too.
-        scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
+        // Only full scores are recorded, so the trend is for names with fundamentals. A fund's older entries were built
+        // with company data it doesn't have, so they're dropped rather than shown.
+        if hasNoCompanyFundamentals {
+            ScoreHistoryStore.shared.clear(symbol: symbol)
+            scoreHistory = []
+        } else {
+            scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
+        }
 
         await runSim()
     }
