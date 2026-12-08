@@ -21,12 +21,13 @@ final class PortfolioViewModel: ObservableObject {
         holdings = HoldingsStore.shared.all()
     }
 
-    func refresh() async {
+    /// `force` skips the hour-old price cache, for a pull to refresh. Opening the screen uses the cache.
+    func refresh(force: Bool = false) async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         holdings = HoldingsStore.shared.all()
-        snapshots = await PortfolioRunner.load(holdings)
+        snapshots = await PortfolioRunner.load(holdings, refresh: force)
         lastLoaded = Date()
     }
 

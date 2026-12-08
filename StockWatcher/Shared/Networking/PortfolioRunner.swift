@@ -30,13 +30,13 @@ public struct HoldingSnapshot: Sendable {
 public enum PortfolioRunner {
 
     /// One snapshot per holding row. A stock held in two accounts gets its market data fetched once and used for both.
-    public static func load(_ holdings: [Holding]) async -> [HoldingSnapshot] {
+    public static func load(_ holdings: [Holding], refresh: Bool = false) async -> [HoldingSnapshot] {
         let usdToCad = await BankOfCanadaFX.latest()?.usdToCad
         let firstBySymbol = Dictionary(holdings.map { ($0.symbol, $0) }, uniquingKeysWith: { first, _ in first })
         let market: [String: HoldingSnapshot] = await mapInBatches(Array(firstBySymbol.keys).sorted()) {
             (symbol: String) async -> HoldingSnapshot? in
             guard let representative = firstBySymbol[symbol] else { return nil }
-            return await loadOne(representative, usdToCad: usdToCad)
+            return await loadOne(representative, usdToCad: usdToCad, refresh: refresh)
         }
         return holdings.compactMap { row -> HoldingSnapshot? in
             guard let data = market[row.symbol] else { return nil }
@@ -62,9 +62,9 @@ public enum PortfolioRunner {
                                         lastComplete: lastComplete)
     }
 
-    private static func loadOne(_ holding: Holding, usdToCad: Double?) async -> HoldingSnapshot {
+    private static func loadOne(_ holding: Holding, usdToCad: Double?, refresh: Bool) async -> HoldingSnapshot {
         let symbol = holding.symbol
-        let chart = await UniverseChart.load(symbol: symbol, refresh: false)
+        let chart = await UniverseChart.load(symbol: symbol, refresh: refresh)
         // ETFs and funds get only the dividend fields, since their yield is what the holding's income uses. An unknown
         // type (an older cached chart) still asks for the full set, as before.
         let type = chart?.quote.instrumentType?.uppercased()

@@ -70,7 +70,7 @@ struct PortfolioView: View {
             model.onAppear()
             await model.refresh()
         }
-        .refreshable { await model.refresh() }
+        .refreshable { await model.refresh(force: true) }
     }
 
     // MARK: Risk
@@ -109,7 +109,7 @@ struct PortfolioView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !model.unpriced.isEmpty {
-                Text("Left out of the totals: \(model.unpriced.joined(separator: ", ")).")
+                Text("Left out of the totals for lack of a price or currency rate: \(model.unpriced.joined(separator: ", ")).")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         } header: {
@@ -130,6 +130,8 @@ struct PortfolioView: View {
                 infoRow("Expected dividends a year", Fmt.price(summary.totalGrossCAD, currency: "CAD"))
                 infoRow("Withholding", Fmt.price(-summary.totalWithholdingCAD, currency: "CAD"))
                 infoRow("After withholding", Fmt.price(summary.totalNetCAD, currency: "CAD"))
+                Text("Yahoo's annual rate or yield, or else the last year's recorded dividends.")
+                    .font(.caption2).foregroundStyle(.secondary)
                 // Position-based IDs: the same stock held in two accounts gives two lines with one symbol.
                 ForEach(Array(summary.lines.enumerated()), id: \.offset) { _, line in
                     VStack(alignment: .leading, spacing: 2) {
