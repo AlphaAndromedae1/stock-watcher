@@ -98,7 +98,7 @@ struct PortfolioView: View {
                 }
                 if let fall = risk.approximateDrawdown {
                     infoRow("Worst 1-year fall (rough)", Fmt.percentFromFraction(fall, decimals: 1))
-                    Text("Each holding's worst fall over the last year, times its weight, added together. The holdings' falls didn't happen on the same dates, so this is a rough guide.")
+                    Text("Each holding's worst fall over the last year, times its weight, added together. A holding with no price history adds nothing, so the total can read low. The falls didn't happen on the same dates, so this is a rough guide.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             } else if model.holdings.isEmpty {

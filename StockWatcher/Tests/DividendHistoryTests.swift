@@ -47,12 +47,18 @@ final class DividendHistoryTests: XCTestCase {
         XCTAssertEqual(DividendHistory.annualRate(events, now: now) ?? .nan, 1.00, accuracy: 1e-9)
     }
 
-    /// Yahoo's yield when it has one; otherwise recorded cash over the price: 1.00 on 50.00 is 2%.
-    func testRecordedCashStandsInForAMissingYield() {
-        let snapshot = HoldingSnapshot(holding: Holding(symbol: "XYZ", shares: 10, costBasis: 40, account: .tfsa),
-                                       currency: "USD", price: 50, fxToCAD: 1.35, maxDrawdown: nil,
+    /// Without a yield, the annual cash over the price stands in: 1.00 on 50.00 is 2%. Yahoo's rate counts as that cash,
+    /// and the recorded dividends only when there's no rate.
+    func testCashOverPriceStandsInForAMissingYield() {
+        let holding = Holding(symbol: "XYZ", shares: 10, costBasis: 40, account: .tfsa)
+        let recorded = HoldingSnapshot(holding: holding, currency: "USD", price: 50, fxToCAD: 1.35, maxDrawdown: nil,
                                        fundamentals: Fundamentals(), sector: "Other", trailingDividend: 1.0)
-        XCTAssertEqual(snapshot.dividendYield ?? .nan, 0.02, accuracy: 1e-9)
+        var rated = Fundamentals()
+        rated.dividendRate = 1.0
+        let fromRate = HoldingSnapshot(holding: holding, currency: "USD", price: 50, fxToCAD: 1.35, maxDrawdown: nil,
+                                       fundamentals: rated, sector: "Other", trailingDividend: nil)
+        XCTAssertEqual(recorded.dividendYield ?? .nan, 0.02, accuracy: 1e-9)
+        XCTAssertEqual(fromRate.dividendYield ?? .nan, 0.02, accuracy: 1e-9)
     }
 
     /// A chart response with no events gives an empty history.

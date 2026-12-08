@@ -15,11 +15,11 @@ public struct HoldingSnapshot: Sendable {
     /// Cash per share over the last year, from the recorded dividends. Nil when none were recorded.
     public var trailingDividend: Double? = nil
 
-    /// Yahoo's yield, or else the recorded cash over the price, so holdings without a yield still get income and withholding.
+    /// Yahoo's yield, or else the annual cash (Yahoo's rate, else the recorded dividends) over the price.
     public var dividendYield: Double? {
         if let fromYahoo = fundamentals.dividendYield { return fromYahoo }
-        guard let trailing = trailingDividend, let price, price > 0 else { return nil }
-        return trailing / price
+        guard let cash = fundamentals.dividendRate ?? trailingDividend, let price, price > 0 else { return nil }
+        return cash / price
     }
 }
 
