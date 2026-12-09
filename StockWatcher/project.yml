@@ -6,6 +6,12 @@ options:
   createIntermediateGroups: true
   groupSortPosition: top
 
+# Probe only: pinned to the commit reviewed for the Liquid Glass decision.
+packages:
+  LiquidGlass:
+    url: https://github.com/metneo/LiquidGlass.git
+    revision: 9af459c104f684708cd32902698a5f9a71d0414e
+
 # ---------------------------------------------------------------------------
 # Change ONLY these two values if you fork/rename. The App Group id must match
 # in both targets' entitlements, and DEVELOPMENT_TEAM must be your 10-char
@@ -48,6 +54,7 @@ targets:
     dependencies:
       - target: StockWidgetExtension
         embed: true
+      - package: LiquidGlass
 
   # =========================================================================
   # WidgetKit extension (home-screen + lock-screen widgets)
