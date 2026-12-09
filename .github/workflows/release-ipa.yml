@@ -1,0 +1,39 @@
+name: Release unsigned IPA
+
+# Publishes the unsigned IPA from an earlier "iOS Build & Test" run as a
+# pre-release, tagged to that run's commit. Run it manually with the run's
+# database ID.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Database ID of the iOS Build & Test run to publish"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the IPA artifact from the run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: gh run download "$RUN_ID" -n StockWatcher-unsigned-ipa -D ipa
+
+      - name: Create the pre-release with the IPA attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          SHA=$(gh run view "$RUN_ID" --json headSha --jq .headSha)
+          gh release create "ipa-run-$RUN_ID" ipa/StockWatcher-unsigned.ipa \
+            --target "$SHA" --prerelease \
+            --title "Unsigned IPA from run $RUN_ID" \
+            --notes "Unsigned IPA for sideloading, built from commit ${SHA:0:7} (run $RUN_ID)."
