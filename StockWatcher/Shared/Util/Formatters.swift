@@ -9,7 +9,10 @@ public enum DecimalInput {
         var s = String(text.filter { !$0.isWhitespace })
         // Thousands groups are three digits, so "1,5" is refused in an English locale rather than read as 15.
         if grouping != decimal, !grouping.isEmpty {
-            let whole = s.components(separatedBy: decimal).first ?? s
+            let parts = s.components(separatedBy: decimal)
+            // A thousands separator can't follow the decimal point, so "1.500,25" in English is refused too.
+            if parts.dropFirst().contains(where: { $0.contains(grouping) }) { return nil }
+            let whole = parts.first ?? s
             let groups = whole.trimmingCharacters(in: CharacterSet(charactersIn: "+-")).components(separatedBy: grouping)
             if groups.count > 1, groups[0].isEmpty || groups[0].count > 3 || groups.dropFirst().contains(where: { $0.count != 3 }) {
                 return nil

@@ -22,6 +22,8 @@ final class DecimalInputTests: XCTestCase {
     func testMisplacedThousandsSeparatorIsNil() {
         XCTAssertNil(DecimalInput.parse("1,5", locale: english))
         XCTAssertNil(DecimalInput.parse("15,00", locale: english))
+        XCTAssertNil(DecimalInput.parse("1.500,25", locale: english))
+        XCTAssertEqual(DecimalInput.parse("1.5", locale: english), 1.5)
         XCTAssertEqual(DecimalInput.parse("1,500,000", locale: english), 1_500_000)
         XCTAssertEqual(DecimalInput.parse("-100,500", locale: english), -100_500)
     }
