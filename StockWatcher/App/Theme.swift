@@ -128,7 +128,7 @@ extension View {
         if #available(iOS 26.0, *) {
             self.glassEffect(in: shape)
         } else {
-            self.background(.ultraThinMaterial, in: shape)
+            self.background(Color(.secondarySystemGroupedBackground), in: shape) // solid fill: a live material blur per card stutters on scroll
                 .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.08), .white.opacity(0.3)],
                                                      startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
                 .shadow(color: .black.opacity(0.12), radius: 10, x: 0, y: 5)
