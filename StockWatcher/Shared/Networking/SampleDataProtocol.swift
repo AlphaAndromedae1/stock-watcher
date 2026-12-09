@@ -9,7 +9,9 @@ final class SampleDataProtocol: URLProtocol {
 
     private static let hosts: Set<String> = [
         "query1.finance.yahoo.com", "query2.finance.yahoo.com", "feeds.finance.yahoo.com",
-        "www.bankofcanada.ca", "cdn.cboe.com", "cdn-api.cboe.com"
+        "www.bankofcanada.ca", "cdn.cboe.com", "cdn-api.cboe.com",
+        // Answered with 404 in sample mode, so SEC figures never reach the screenshots. The app shows Yahoo's instead.
+        "data.sec.gov", "www.sec.gov"
     ]
     private static var enabled = false
 

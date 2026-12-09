@@ -452,7 +452,9 @@ public final class YahooService: @unchecked Sendable {
            let hit = cache.load(AnnualSeriesCache.self, key: key) {
             return hit.series
         }
-        guard let series = await requestAnnualSeries(symbol: symbol) else { return nil }
+        // For US filers, SEC EDGAR's figures are laid over Yahoo's. Other symbols keep Yahoo's series.
+        let yahoo = await requestAnnualSeries(symbol: symbol)
+        guard let series = await SECEdgar.overlay(yahoo, symbol: symbol) else { return nil }
         cache.save(AnnualSeriesCache(series: series), key: key)
         return series
     }

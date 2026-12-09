@@ -24,11 +24,52 @@ public enum StockWatcherURL {
 
 /// TSX regular trading hours: 9:30–16:00 America/Toronto, Mon–Fri, except the full-day closures below.
 public enum MarketHours {
-    /// TSX full-day closures, as Toronto dates. shortcut: the list runs only through 2027, so later closures aren't skipped; add each year's before it ends.
-    static let closures: Set<String> = [
-        "2026-01-01", "2026-02-16", "2026-04-03", "2026-05-18", "2026-07-01", "2026-08-03",
-        "2026-09-07", "2026-10-12", "2026-12-25", "2026-12-28", "2027-01-01"
-    ]
+    /// TSX full-day closures for a calendar year, as "yyyy-MM-dd", computed from the exchange's holiday rules so no
+    /// yearly list needs updating. A holiday on a weekend closes the next weekday not already closed, as the TSX does
+    /// (Dec 25 on a Saturday in 2027 closes Mon Dec 27, and Boxing Day then closes Tue Dec 28). MarketHoursTests checks
+    /// this against the published 2026 and 2027 schedules.
+    static func closures(year: Int) -> Set<String> {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current   // date arithmetic only, so no DST shifts
+        func day(_ month: Int, _ dayOfMonth: Int) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: dayOfMonth)) ?? Date()
+        }
+        func weekday(_ d: Date) -> Int { calendar.component(.weekday, from: d) }   // Sunday = 1, Saturday = 7
+        func plusDays(_ d: Date, _ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: d) ?? d }
+        func key(_ d: Date) -> String {
+            let p = calendar.dateComponents([.year, .month, .day], from: d)
+            return String(format: "%04d-%02d-%02d", p.year ?? 0, p.month ?? 0, p.day ?? 0)
+        }
+        // The nth Monday of a month, with n = 1 for the first.
+        func nthMonday(_ n: Int, month: Int) -> Date {
+            let first = day(month, 1)
+            return plusDays(first, (2 - weekday(first) + 7) % 7 + 7 * (n - 1))
+        }
+        // Easter Sunday by the anonymous Gregorian algorithm. Good Friday is two days before it.
+        let a = year % 19, b = year / 100, c = year % 100, d = b / 4, e = b % 4
+        let f = (b + 8) / 25, g = (b - f + 1) / 3, h = (19 * a + b - d - g + 15) % 30
+        let i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = (a + 11 * h + 22 * l) / 451
+        let easterMonth = (h + l - 7 * m + 114) / 31, easterDay = (h + l - 7 * m + 114) % 31 + 1
+        let goodFriday = plusDays(day(easterMonth, easterDay), -2)
+        var victoria = day(5, 24)   // the Monday before May 25
+        while weekday(victoria) != 2 { victoria = plusDays(victoria, -1) }
+
+        var closed = Set<String>()
+        // Holidays on a Monday, and Good Friday, never fall on a weekend.
+        for holiday in [goodFriday, victoria, nthMonday(3, month: 2), nthMonday(1, month: 8),
+                        nthMonday(1, month: 9), nthMonday(2, month: 10)] {
+            closed.insert(key(holiday))
+        }
+        // Fixed-date holidays move off a weekend to the next weekday that isn't already closed.
+        for (month, dayOfMonth) in [(1, 1), (7, 1), (12, 25), (12, 26)] {
+            var holiday = day(month, dayOfMonth)
+            while [1, 7].contains(weekday(holiday)) || closed.contains(key(holiday)) {
+                holiday = plusDays(holiday, 1)
+            }
+            closed.insert(key(holiday))
+        }
+        return closed
+    }
 
     /// True on a weekday that isn't a closure, judged by the Toronto date.
     public static func isTradingDay(_ date: Date) -> Bool {
@@ -39,7 +80,7 @@ public enum MarketHours {
         if wd == 1 || wd == 7 { return false }   // Sunday = 1, Saturday = 7
         let parts = cal.dateComponents([.year, .month, .day], from: date)
         let key = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-        return !closures.contains(key)
+        return !closures(year: parts.year ?? 0).contains(key)
     }
 
     public static func isTSXOpen(at date: Date = Date()) -> Bool {
