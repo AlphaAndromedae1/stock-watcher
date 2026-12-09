@@ -1456,7 +1456,7 @@ struct Card<Content: View>: View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            .cardSurface()
     }
 }
 
@@ -1483,7 +1483,7 @@ struct CollapsibleBubble<Content: View>: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                .cardSurface()
             }
             .buttonStyle(.plain)
             .accessibilityHint(isOpen ? "Closes this group" : "Opens this group")

@@ -68,8 +68,7 @@ struct IdeasView: View {
                     }
                     .frame(minWidth: 72, alignment: .leading)
                     .padding(10)
-                    .background(Color(.secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 12))
+                    .cardSurface(cornerRadius: 12)
                 }
             }
             .padding(.horizontal, 2)

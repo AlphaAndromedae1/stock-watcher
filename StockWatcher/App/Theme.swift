@@ -119,3 +119,19 @@ extension ChartSignal.Bias {
 extension Color {
     static func forChange(_ up: Bool) -> Color { up ? Pantone.emerald : Pantone.livingCoral }
 }
+
+extension View {
+    /// Card surface: Liquid Glass on iOS 26 and later. Earlier systems get the widget's frosted look, with a rim and a shadow.
+    @ViewBuilder
+    func cardSurface(cornerRadius: CGFloat = 16) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(iOS 26.0, *) {
+            self.glassEffect(in: shape)
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.08), .white.opacity(0.3)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                .shadow(color: .black.opacity(0.12), radius: 10, x: 0, y: 5)
+        }
+    }
+}
