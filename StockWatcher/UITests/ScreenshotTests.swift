@@ -54,12 +54,16 @@ final class ScreenshotTests: XCTestCase {
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
         // Small, slow swipes in either direction, until the title sits near the top of the screen. The chart and its
         // key are then below it in the screenshot. Large swipes overshot the card and never came back to it.
+        var lastTop: CGFloat?
         for _ in 0..<60 {
             guard element.exists else {
                 app.swipeUp(velocity: .slow)
                 continue
             }
             let top = element.frame.minY
+            // The screen is already at its end, so another swipe can't move the title. Stop rather than swipe 60 times.
+            if let lastTop, abs(top - lastTop) < 1 { return }
+            lastTop = top
             if top > 330 {
                 app.swipeUp(velocity: .slow)
             } else if top < 150 {
