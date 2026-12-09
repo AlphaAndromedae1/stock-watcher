@@ -57,3 +57,28 @@ struct MiniMACD: View {
         }
     }
 }
+
+/// Frosted background for the stock widgets: system material, a PANTONE tint, a sheen, and a rim that catches
+/// light at the top-left. Used as the container background, so the rim follows the widget's corner shape.
+struct WidgetGlassBackground: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            LinearGradient(colors: [Pantone.classicBlue.opacity(0.20), Color.clear, Pantone.emerald.opacity(0.12)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.16)],
+                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [.init(color: .white.opacity(0.24), location: 0),
+                                   .init(color: .clear, location: 0.42)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            // Only the inner half of the stroke shows, because the container clips the outer half.
+            ContainerRelativeShape()
+                .stroke(LinearGradient(stops: [.init(color: .white.opacity(0.85), location: 0),
+                                               .init(color: .white.opacity(0.08), location: 0.4),
+                                               .init(color: .white.opacity(0.05), location: 0.6),
+                                               .init(color: .white.opacity(0.4), location: 1)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 2)
+        }
+    }
+}
