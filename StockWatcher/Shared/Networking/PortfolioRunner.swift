@@ -70,11 +70,11 @@ public enum PortfolioRunner {
         let type = chart?.quote.instrumentType?.uppercased()
         let fundamentals: Fundamentals
         if type == nil || type == "EQUITY" {
-            fundamentals = await cachedFundamentals("equity-fundamentals-\(symbol)", ttl: 6 * 3600) {
+            fundamentals = await cachedFundamentals("equity-fundamentals-\(symbol)", ttl: 6 * 3600, refresh: refresh) {
                 await YahooService.shared.fetchFundamentals(symbol: symbol)
             }
         } else {
-            fundamentals = await cachedFundamentals("fund-fundamentals-\(symbol)", ttl: 12 * 3600) {
+            fundamentals = await cachedFundamentals("fund-fundamentals-\(symbol)", ttl: 12 * 3600, refresh: refresh) {
                 await YahooService.shared.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
             }
         }
@@ -101,17 +101,20 @@ public enum PortfolioRunner {
 
     /// Runs `fetch` for each symbol, four at a time with a pause between batches. Symbols that return nil are
     /// left out of the result.
-    /// Dividend fields change slowly, so they're reused, and each portfolio open doesn't spend a request per name. A
-    /// failed fetch comes back empty, so it's kept for an hour only. Pull-to-refresh reuses these too, so a dividend can
-    /// be up to `ttl` old.
-    private static func cachedFundamentals(_ key: String, ttl: TimeInterval,
+    /// Dividend fields change slowly, so opens reuse them and don't spend a request per name. Pull-to-refresh fetches
+    /// again. A failed fetch keeps the last good data and restarts its clock, so a failing name isn't retried on every
+    /// open. With no good data, the empty result is kept for an hour only.
+    private static func cachedFundamentals(_ key: String, ttl: TimeInterval, refresh: Bool,
                                            fetch: () async -> Fundamentals) async -> Fundamentals {
-        if let cached = DataCache.shared.load(Fundamentals.self, key: key),
-           let age = DataCache.shared.age(key: key),
-           age < (cached.isEmpty ? 3600 : ttl) {
+        let cached = DataCache.shared.load(Fundamentals.self, key: key)
+        if !refresh, let cached, let age = DataCache.shared.age(key: key), age < (cached.isEmpty ? 3600 : ttl) {
             return cached
         }
         let fresh = await fetch()
+        if fresh.isEmpty, let cached, !cached.isEmpty {
+            DataCache.shared.save(cached, key: key)
+            return cached
+        }
         DataCache.shared.save(fresh, key: key)
         return fresh
     }
