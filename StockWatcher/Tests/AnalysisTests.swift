@@ -16,6 +16,17 @@ final class AnalysisTests: XCTestCase {
         }
     }
 
+    // MARK: 50/200-day cross (index gauges)
+
+    func testMACrossDeathCrossThenTrendState() {
+        let up = (0..<200).map { 100.0 + Double($0) }
+        // 60 falling bars put the 50-day below the 200-day about 10 bars ago.
+        let fall = (1...60).map { 299.0 - 3.0 * Double($0) }
+        XCTAssertEqual(ChartSignalScanner.maCross(up + fall)?.title, "Death cross")
+        XCTAssertEqual(ChartSignalScanner.maCross(up)?.title, "Above the 200-day average")
+        XCTAssertNil(ChartSignalScanner.maCross(Array(up.prefix(199))))
+    }
+
     // MARK: indicator math
 
     func testSMA() {

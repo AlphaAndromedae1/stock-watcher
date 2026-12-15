@@ -65,6 +65,12 @@ struct IdeasView: View {
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(Color.forChange(item.quote.isUp))
                         }
+                        if let trend = item.trend {
+                            Label(trend.title, systemImage: trend.systemImage)
+                                .font(.caption2)
+                                .foregroundStyle(trend.bias.color)
+                                .accessibilityLabel(trend.detail)
+                        }
                     }
                     .frame(minWidth: 72, alignment: .leading)
                     .padding(10)
