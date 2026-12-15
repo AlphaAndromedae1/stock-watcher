@@ -46,7 +46,8 @@ public enum ChartSignalScanner {
 
     // MARK: 50/200-day moving-average cross
 
-    private static func maCross(_ closes: [Double]) -> ChartSignal? {
+    /// Also used for the index gauges on the Ideas tab.
+    public static func maCross(_ closes: [Double]) -> ChartSignal? {
         guard closes.count >= 200 else { return nil }
         let s50 = Indicators.sma(closes, 50)
         let s200 = Indicators.sma(closes, 200)

@@ -19,8 +19,13 @@ final class IdeasViewModel: ObservableObject {
     struct OverviewItem: Identifiable, Sendable {
         let name: String
         let quote: Quote
+        /// 50/200-day cross for the stock indexes. Informational only: it never feeds a rating.
+        var trend: ChartSignal? = nil
         var id: String { quote.symbol }
     }
+
+    /// Indexes that get a 50/200-day trend line under their gauge.
+    private static let trendSymbols: Set<String> = ["^GSPTSE", "^GSPC"]
 
     @Published var mood: MarketMood?
     @Published var overview: [OverviewItem] = []
@@ -67,7 +72,12 @@ final class IdeasViewModel: ObservableObject {
             for pair in overviewSymbols {
                 group.addTask {
                     guard let q = try? await YahooService.shared.fetchQuote(symbol: pair.symbol) else { return nil }
-                    return OverviewItem(name: pair.name, quote: q)
+                    var item = OverviewItem(name: pair.name, quote: q)
+                    if trendSymbols.contains(pair.symbol),
+                       let c = try? await YahooService.shared.fetchCandles(symbol: pair.symbol, range: .oneYear) {
+                        item.trend = ChartSignalScanner.maCross(c.candles.map(\.close))
+                    }
+                    return item
                 }
             }
             var out: [OverviewItem] = []
