@@ -25,14 +25,15 @@ public enum SignalLogRunner {
     public static func run(store: SignalLogStore = .shared) async -> Summary {
         var summary = Summary()
         var rateLimitsInARow = 0
-        var priceRows: [PriceRow] = []
-        for entry in TSXCatalog.all {
+        for entry in stalestFirst(TSXCatalog.all, lastLogged: store.lastLoggedDates()) {
             if Task.isCancelled {
                 summary.cancelled = true
                 break
             }
             let (outcome, prices) = await rateOne(entry, store: store)
-            priceRows += prices
+            // Saved name by name, so a run iOS cuts off keeps what it fetched. One name's year comes from one fetch,
+            // so its rows share one adjustment.
+            store.upsertPrices(prices)
             switch outcome {
             case .logged:
                 summary.logged += 1
@@ -50,8 +51,6 @@ public enum SignalLogRunner {
             try? await Task.sleep(nanoseconds: pauseNanoseconds)
         }
 
-        // One write for the whole run, so every price row shares this run's adjustment.
-        store.upsertPrices(priceRows)
         store.save(status: SignalLogStatus(finishedAt: Date(), logged: summary.logged, skipped: summary.skipped,
                                            stoppedOnRateLimit: summary.stoppedOnRateLimit, cancelled: summary.cancelled))
         var line = "Logged \(summary.logged), skipped \(summary.skipped)"
@@ -59,6 +58,14 @@ public enum SignalLogRunner {
         if summary.cancelled { line += ", cancelled" }
         DebugLog.shared.record(.info, category: "signal log", line)
         return summary
+    }
+
+    /// Names never logged come first, then the longest ago, so a run picks up where a cut-off run stopped. Catalog order
+    /// breaks ties.
+    static func stalestFirst(_ entries: [TSXCatalog.Entry], lastLogged: [String: String]) -> [TSXCatalog.Entry] {
+        entries.enumerated().sorted {
+            (lastLogged[$0.element.symbol] ?? "", $0.offset) < (lastLogged[$1.element.symbol] ?? "", $1.offset)
+        }.map(\.element)
     }
 
     /// Rates one name and returns its outcome, plus the year of prices it fetched, adjusted for dividends and splits.

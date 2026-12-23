@@ -29,6 +29,18 @@ final class SignalLogStoreTests: XCTestCase {
         return text.split(separator: "\n").map(String.init)
     }
 
+    func testLastLoggedDateIsTheNewestAcrossMonths() {
+        store.append([row("2026-12-01", "RY.TO"), row("2026-11-30", "RY.TO"), row("2026-11-30", "TD.TO")])
+        XCTAssertEqual(store.lastLoggedDates(), ["RY.TO": "2026-12-01", "TD.TO": "2026-11-30"])
+    }
+
+    func testARunStartsWithTheStalestNames() {
+        let entries = Array(TSXCatalog.all.prefix(4))
+        let last = [entries[0].symbol: "2026-12-02", entries[1].symbol: "2026-12-01", entries[3].symbol: "2026-12-02"]
+        XCTAssertEqual(SignalLogRunner.stalestFirst(entries, lastLogged: last).map(\.symbol),
+                       [2, 1, 0, 3].map { entries[$0].symbol })
+    }
+
     func testWritesTheHeaderAndTheRow() {
         XCTAssertEqual(store.append([row("2026-12-01", "RY.TO")]), 1)
         let file = lines(of: dir.appendingPathComponent("signals-2026-12.csv"))
