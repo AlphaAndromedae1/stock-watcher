@@ -8,7 +8,7 @@ final class ReconciliationTests: XCTestCase {
 
     private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        calendar.timeZone = SessionGuard.zone
         return calendar.date(from: DateComponents(year: year, month: month, day: day))
             ?? Date(timeIntervalSince1970: 0)
     }
@@ -163,6 +163,14 @@ final class ReconciliationTests: XCTestCase {
         ]
         XCTAssertEqual(Reconciliation.averageCost(symbol: "RY.TO", account: .nonRegistered, trades: trades) ?? .nan,
                        25, accuracy: 1e-9)
+    }
+
+    /// A 10 CAD buy fee on 10 shares at 20 raises the average to 21, the same as the ACB per share.
+    func testAverageCostIncludesBuyFees() {
+        let buy = TradeRecord(symbol: "RY.TO", date: date(2026, 1, 5), isBuy: true, shares: 10, price: 20,
+                              currency: "CAD", fxToCAD: 1, feesCAD: 10, account: .nonRegistered, setup: nil)
+        XCTAssertEqual(Reconciliation.averageCost(symbol: "RY.TO", account: .nonRegistered, trades: [buy]) ?? .nan,
+                       21, accuracy: 1e-9)
     }
 
     func testAverageCostIsNilWhenNothingIsHeld() {

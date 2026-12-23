@@ -90,10 +90,10 @@ enum LearnContent {
     ])
 
     /// General Canadian tax facts for stock investors. The 2026 brackets come from CRA's rate page
-    /// and the 50% inclusion rate from CRA's 2025 guide. Always point users to the CRA for current rules.
+    /// and the one-half inclusion rate. Always point users to the CRA for current rules.
     static let caTaxes = Topic(
         title: "Taxes & investing (Canada)", icon: "building.columns.fill", points: [
-        "**Capital gains:** you're taxed only when you **sell**, not while you hold. CRA's 2025 guide sets the inclusion rate at **one-half (50%)**, so half of a gain is taxable at your marginal rate. The proposed rise to 66.7% was dropped in 2025 (secondary sources; confirm the 2026 rate with CRA).",
+        "**Capital gains:** you're taxed only when you **sell**, not while you hold. The inclusion rate is **one-half (50%)**, so half of a gain is taxable at your marginal rate. The proposed rise to 66.7% was cancelled in March 2025.",
         "**2026 income-tax brackets (CRA):** federal 14% to $58,523, 20.5% to $117,045, 26% to $181,440, 29% to $258,482, and 33% above. Ontario adds 5.05% to $53,891, 9.15% to $107,785, 11.16% to $150,000, 12.16% to $220,000, and 13.16% above, plus the Ontario surtax.",
         "**Capital losses offset capital gains only** — not your salary or other income. Unused losses carry **back 3 years or forward indefinitely.**",
         "**Adjusted cost base (ACB):** your cost is the **average** across every purchase of the same security, in **Canadian dollars.** Broker T5008 slips often omit it, so tracking ACB is **your** responsibility.",
@@ -103,7 +103,7 @@ enum LearnContent {
         "**Non-registered:** capital gains and the dividend tax credit apply, and foreign withholding **can** be recovered via the **foreign tax credit.**",
         "**Superficial-loss rule:** rebuy the **same or identical** security within **30 days before or after** a loss sale and the loss is **denied.** In a taxable account it shifts into the new shares' cost (deferred); rebuy it **inside your TFSA/RRSP and the loss is gone for good.**",
         "**Foreign-property reporting (T1135):** if the **total cost** of your foreign property — e.g. U.S. stocks in a **non-registered** account — tops **CAD $100,000** at any point in the year, you must file **Form T1135.** Registered accounts don't count.",
-        "**Return of capital (ROC):** some REIT/ETF distributions aren't taxed now but **reduce your ACB** — meaning a **larger taxable gain later.**",
+        "**Return of capital (ROC):** ETFs and REITs that are trusts report ROC on the **T3 slip, box 42**. It isn't taxed when paid, but it **reduces your ACB**. If ACB goes below zero, the negative amount is a **capital gain** that year and your ACB resets to zero. Reinvested distributions are still taxable and must be reported.",
         "**Not tax advice.** Rates and rules change yearly and depend on your situation — confirm with the **CRA** and a **CPA** before filing."
     ])
 
@@ -117,7 +117,9 @@ enum LearnContent {
             "**P/E ratio:** price relative to earnings. Compare it to the company's own history *and* to peers — a '20' means little without context.",
             "**PEG ratio:** P/E adjusted for growth. Around 1 or below can signal growth isn't fully priced in.",
             "**Price/Book & Price/Sales:** useful for banks, insurers and unprofitable growth names where P/E breaks down.",
-            "**A great company at a bad price is a bad investment.** Valuation is how you avoid overpaying."
+            "**A great company at a bad price is a bad investment.** Valuation is how you avoid overpaying.",
+            "**ETF prices can drift from NAV.** NAV is the fund's value per unit, struck once a day after the close. The price can trade at a premium or a discount to it. Designated brokers can create or redeem large blocks of units, which pulls the price back. That link is weaker in illiquid funds and in volatile markets.",
+            "**Check the spread and volume before buying a thinly traded ETF.** A wide gap between the bid and ask makes a market order cost more than the quoted price."
         ]),
         Topic(title: "Financial health", icon: "heart.text.square.fill", points: [
             "**Debt:** check debt-to-equity and whether earnings comfortably cover interest. High debt is dangerous when rates rise.",
@@ -137,7 +139,8 @@ enum LearnContent {
         Topic(title: "Dividends & shareholder returns", icon: "dollarsign.circle.fill", points: [
             "**Yield** is attractive (many TSX blue chips pay well), but check the **payout ratio** — a yield funded by debt isn't safe.",
             "**Track record:** a long history of maintaining/raising the dividend signals discipline.",
-            "**Buybacks** can boost per-share value when done at sensible prices."
+            "**Buybacks** can boost per-share value when done at sensible prices.",
+            "**Fund yields can include return of capital.** That part isn't income now. It lowers your cost base, so check the T3 slip before counting a fund's whole payout as yield."
         ]),
         Topic(title: "Risk & position sizing", icon: "shield.lefthalf.filled", points: [
             "**Diversify:** don't let one stock or one sector dominate your portfolio.",
@@ -223,7 +226,7 @@ enum LearnContent {
 
     /// How the app's buy/sell gauge works, shown as a topic.
     static let ratingTopic = Topic(title: "How this app's rating works", icon: "gauge.with.needle", points: [
-        "The **buy/sell gauge** aggregates 11 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Buy, Sell or Neutral; the votes are averaged and bucketed into **Strong Sell → Strong Buy**.",
+        "The **buy/sell gauge** aggregates 13 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Buy, Sell or Neutral; the votes are averaged and bucketed into **Strong Sell → Strong Buy**.",
         "It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting."
     ])
 

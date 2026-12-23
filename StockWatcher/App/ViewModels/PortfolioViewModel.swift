@@ -5,12 +5,13 @@ import Combine
 /// The decision record is measured only when the user asks, since that costs a request per traded name.
 @MainActor
 final class PortfolioViewModel: ObservableObject {
-    @Published private(set) var trades: [TradeRecord] = []
+    @Published private(set) var trades: [TradeRecord] = [] {
+        didSet { recomputeTax() }
+    }
     /// Read from the store, not from market data, so the holdings check works before the network load and offline.
     @Published private(set) var holdings: [Holding] = []
     @Published private(set) var snapshots: [HoldingSnapshot] = []
     @Published private(set) var isLoading = false
-    @Published private(set) var lastLoaded: Date?
     @Published private(set) var decisionRows: [DecisionRow]?
     @Published private(set) var isMeasuring = false
 
@@ -19,13 +20,13 @@ final class PortfolioViewModel: ObservableObject {
         holdings = HoldingsStore.shared.all()
     }
 
-    func refresh() async {
+    /// `force` skips the hour-old price cache, for a pull to refresh. Opening the screen uses the cache.
+    func refresh(force: Bool = false) async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         holdings = HoldingsStore.shared.all()
-        snapshots = await PortfolioRunner.load(holdings)
-        lastLoaded = Date()
+        snapshots = await PortfolioRunner.load(holdings, refresh: force)
     }
 
     /// Sets one holding to the trade log's shares and average cost, or removes it when the log shows no shares. The
@@ -98,8 +99,8 @@ final class PortfolioViewModel: ObservableObject {
             let fx = item.fxToCAD ?? 0
             return DividendPosition(symbol: item.holding.symbol, shares: item.holding.shares,
                                     marketValueCAD: item.holding.shares * price * fx,
-                                    dividendRate: item.fundamentals.dividendRate,
-                                    dividendYield: item.fundamentals.dividendYield,
+                                    dividendRate: item.fundamentals.dividendRate ?? item.trailingDividend,
+                                    dividendYield: item.dividendYield,
                                     exDividendDate: item.fundamentals.exDividendDate,
                                     currency: item.currency, fxToCAD: fx, account: item.holding.account)
         }
@@ -111,21 +112,20 @@ final class PortfolioViewModel: ObservableObject {
     var placementHints: [PlacementHint] {
         priced.compactMap { item in
             PlacementHints.hint(symbol: item.holding.symbol, account: item.holding.account,
-                                dividendYield: item.fundamentals.dividendYield,
+                                dividendYield: item.dividendYield,
                                 marketValueCAD: item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0))
         }
     }
 
-    var ledger: (positions: [String: TradeLedger.Position], sales: [TradeLedger.Sale]) {
-        TradeLedger.build(trades)
-    }
+    /// The ledger and the tax figures from it. They're recomputed when the trades change, not on every redraw.
+    private(set) var ledger: (positions: [String: TradeLedger.Position], sales: [TradeLedger.Sale]) = TradeLedger.build([])
+    private(set) var superficial: [TradeLedger.SuperficialLoss] = []
+    private(set) var realized: [TradeLedger.YearGains] = []
 
-    var superficial: [TradeLedger.SuperficialLoss] {
-        TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
-    }
-
-    var realized: [TradeLedger.YearGains] {
-        TradeLedger.yearGains(sales: ledger.sales, denied: superficial)
+    private func recomputeTax() {
+        ledger = TradeLedger.build(trades)
+        superficial = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+        realized = TradeLedger.yearGains(sales: ledger.sales, denied: superficial)
     }
 
     var foreignPeaks: [Int: Double] {
@@ -141,6 +141,6 @@ final class PortfolioViewModel: ObservableObject {
     }
 
     var currentYear: Int {
-        Int(RankingTracking.month(of: Date()).prefix(4)) ?? 0
+        TradeLedger.year(of: Date())
     }
 }

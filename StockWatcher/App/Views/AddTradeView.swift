@@ -84,7 +84,7 @@ struct AddTradeView: View {
                 Text("For a U.S. listing, enter the exchange rate on the trade date. Find it from your broker's statement or the Bank of Canada.")
             }
 
-            Section("Fees and account") {
+            Section {
                 TextField("Fees in CAD", text: $feesText)
                     .keyboardType(.decimalPad)
                 Picker("Account", selection: $account) {
@@ -92,6 +92,10 @@ struct AddTradeView: View {
                         Text(option.title).tag(option)
                     }
                 }
+            } header: {
+                Text("Fees and account")
+            } footer: {
+                Text("Reinvested dividends: enter them as a buy at the reinvestment price, with fees of 0. The dividend is still taxable.")
             }
 
             Section {
@@ -135,19 +139,19 @@ struct AddTradeView: View {
     private var parsedTrade: TradeRecord? {
         let cleanSymbol = symbol.trimmingCharacters(in: .whitespaces).uppercased()
         guard !cleanSymbol.isEmpty,
-              let shares = number(sharesText), shares > 0,
-              let price = number(priceText), price > 0,
-              let fees = number(feesText), fees >= 0 else { return nil }
+              let shares = number(sharesText), shares.isFinite, shares > 0,
+              let price = number(priceText), price.isFinite, price > 0,
+              let fees = number(feesText), fees.isFinite, fees >= 0 else { return nil }
 
         let fx: Double
         if currency == "CAD" {
             fx = 1
         } else {
-            guard let rate = number(fxText), rate > 0 else { return nil }
+            guard let rate = number(fxText), rate.isFinite, rate > 0 else { return nil }
             fx = rate
         }
 
-        return TradeRecord(symbol: cleanSymbol, date: date, isBuy: isBuy, shares: shares, price: price,
+        return TradeRecord(symbol: cleanSymbol, date: TradeLedger.storedDate(picked: date, in: .current), isBuy: isBuy, shares: shares, price: price,
                            currency: currency, fxToCAD: fx, feesCAD: fees, account: account,
                            setup: setupChoice == "None" ? nil : setupChoice)
     }

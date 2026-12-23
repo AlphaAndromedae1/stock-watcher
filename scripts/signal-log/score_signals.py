@@ -5,7 +5,8 @@ on the same day. Signals whose 20 days haven't elapsed yet are counted as pendin
 Usage: python3 scripts/signal-log/score_signals.py --log signals.csv [--raw-dir DIR | --prices DIR]
   --raw-dir reads saved chart files (name.json, ^ written as IDX_) instead of fetching, for checking against the replay.
   --prices reads the phone's price files (prices-YYYY-MM.csv: date,symbol,open,close) and makes no network requests.
-  Phone prices are not dividend-adjusted, so a dividend inside a 20-day window lowers that trade's return slightly."""
+  Phone prices are adjusted for dividends and splits as of the phone's last run, so an ex-dividend date after that run
+  is not yet in the older rows of its file."""
 import argparse, csv, json, os, sys, time, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib
@@ -28,11 +29,16 @@ def series_for(sym, raw_dir, phone_prices=None):
         days = phone_prices.get(sym, {})
         order = sorted(days)
         return days, order
+    saved_at = None   # a live fetch is judged as of now
     if raw_dir:
-        doc = json.load(open(os.path.join(raw_dir, sym.replace("^", "IDX_") + ".json")))
+        path = os.path.join(raw_dir, sym.replace("^", "IDX_") + ".json")
+        doc = json.load(open(path))
+        saved_at = os.path.getmtime(path)   # a saved file is judged as of when it was saved
     else:
         doc = lib.fetch_chart(sym, "5y")
     bars = lib.parse_bars(doc)
+    # Today's bar is still trading until the session closes, so it can't be an exit.
+    bars, _ = lib.drop_unfinished_bar(doc, bars, now_ts=saved_at)
     return {b["date"].isoformat(): (b["o"] * b["f"], b["c"] * b["f"]) for b in bars}, [b["date"].isoformat() for b in bars]
 
 def main():
@@ -67,7 +73,7 @@ def main():
         pos = {d: i for i, d in enumerate(order)}
         for r in srows:
             i = pos.get(r["date"])
-            if i is None or i + H + 1 >= len(order):
+            if i is None or i + H >= len(order):
                 pending += 1
                 continue
             entry = prices[order[i + 1]][0]

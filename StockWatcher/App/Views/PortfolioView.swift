@@ -70,7 +70,7 @@ struct PortfolioView: View {
             model.onAppear()
             await model.refresh()
         }
-        .refreshable { await model.refresh() }
+        .refreshable { await model.refresh(force: true) }
     }
 
     // MARK: Risk
@@ -98,7 +98,7 @@ struct PortfolioView: View {
                 }
                 if let fall = risk.approximateDrawdown {
                     infoRow("Worst 1-year fall (rough)", Fmt.percentFromFraction(fall, decimals: 1))
-                    Text("Each holding's worst fall over the last year, times its weight, added together. The holdings' falls didn't happen on the same dates, so this is a rough guide.")
+                    Text("Each holding's worst fall over the last year, times its weight, added together. A holding with no price history adds nothing, so the total can read low. The falls didn't happen on the same dates, so this is a rough guide.")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             } else if model.holdings.isEmpty {
@@ -109,7 +109,7 @@ struct PortfolioView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !model.unpriced.isEmpty {
-                Text("Left out of the totals: \(model.unpriced.joined(separator: ", ")).")
+                Text("Left out of the totals for lack of a price or currency rate: \(model.unpriced.joined(separator: ", ")).")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         } header: {
@@ -130,6 +130,8 @@ struct PortfolioView: View {
                 infoRow("Expected dividends a year", Fmt.price(summary.totalGrossCAD, currency: "CAD"))
                 infoRow("Withholding", Fmt.price(-summary.totalWithholdingCAD, currency: "CAD"))
                 infoRow("After withholding", Fmt.price(summary.totalNetCAD, currency: "CAD"))
+                Text("Yahoo's annual rate or yield, or else the last year's recorded dividends.")
+                    .font(.caption2).foregroundStyle(.secondary)
                 // Position-based IDs: the same stock held in two accounts gives two lines with one symbol.
                 ForEach(Array(summary.lines.enumerated()), id: \.offset) { _, line in
                     VStack(alignment: .leading, spacing: 2) {
@@ -139,13 +141,17 @@ struct PortfolioView: View {
                             Text(Fmt.price(line.annualNetCAD, currency: "CAD"))
                                 .font(.caption.monospacedDigit())
                         }
-                        Text(line.nextExDividend.map { "Next ex-dividend \(Fmt.date($0))" } ?? "No ex-dividend date listed")
+                        Text(line.nextExDividend.map { DividendCalendar.exDividendText($0, now: Date()) } ?? "No ex-dividend date listed")
                             .font(.caption2).foregroundStyle(.secondary)
+                        if let exDate = line.nextExDividend, let last = DividendCalendar.lastDayToBuy(exDate: exDate, now: Date()) {
+                            Text("Last day to buy \(Fmt.date(last))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
                         Text(line.withholdingNote)
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
                 }
-                Text("Withholding uses the account in Settings, since holdings don't record an account yet. Figures are estimates from the annual dividend rate.")
+                Text("Withholding uses each holding's account, or the account in Settings when a holding has none. Figures are estimates from the annual dividend rate.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         } header: {
@@ -207,8 +213,12 @@ struct PortfolioView: View {
                     infoRow("Superficial loss: \(item.sale.symbol)", Fmt.signedMoney(item.sale.gainCAD))
                     Text("Denied on \(item.deniedShares.formatted()) of \(item.sale.shares.formatted()) shares, \(Fmt.price(item.deniedLossCAD, currency: "CAD")) of the loss.")
                         .font(.caption2).foregroundStyle(.orange)
+                    if item.addedToCostCAD > 0 {
+                        Text("\(Fmt.price(item.addedToCostCAD, currency: "CAD")) is added to the cost of the non-registered replacement shares.")
+                            .font(.caption2).foregroundStyle(.orange)
+                    }
                     if item.replacedInRegisteredAccount {
-                        Text("Part of the replacement is in a registered account, so that part of the loss is lost for good.")
+                        Text("Replacement shares in a registered account can't take the loss back, so that part is lost for good.")
                             .font(.caption2).foregroundStyle(.orange)
                     }
                 }
@@ -226,7 +236,7 @@ struct PortfolioView: View {
         } header: {
             Text("Tax checks")
         } footer: {
-            Text("Built from the trade log only, in CAD at the rates you entered. Net gains use the 2025 one-half inclusion rate, and losses aren't carried between years. Check each item for review, not as tax advice.")
+            Text("Built from the trade log only, in CAD at the rates you entered. Net gains use the one-half inclusion rate. Losses aren't carried back or forward in these checks. Check each item for review, not as tax advice.")
         }
     }
 

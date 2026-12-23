@@ -1252,6 +1252,11 @@ struct StockDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
+                    if model.hasNoCompanyFundamentals {
+                        Text("ETFs and funds don’t have company fundamentals. The technical rating above is the only input here.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     keyStats
                     keyDates
                     if !model.fundamentalChecks.isEmpty {
@@ -1313,6 +1318,7 @@ struct StockDetailView: View {
             stat("52w low", Fmt.price(f.fiftyTwoWeekLow))
             stat("Short % float", Fmt.percentFromFraction(f.shortPercentOfFloat))
             stat("Short ratio", Fmt.number(f.shortRatio, decimals: 1))
+            if let asOf = f.shortInterestDate { stat("Short as of", Fmt.date(asOf)) }
         }
     }
 
@@ -1450,7 +1456,7 @@ struct Card<Content: View>: View {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            .cardSurface()
     }
 }
 
@@ -1477,7 +1483,7 @@ struct CollapsibleBubble<Content: View>: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                .cardSurface()
             }
             .buttonStyle(.plain)
             .accessibilityHint(isOpen ? "Closes this group" : "Opens this group")

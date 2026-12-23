@@ -8,7 +8,7 @@ final class PortfolioTests: XCTestCase {
 
     private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        calendar.timeZone = SessionGuard.zone
         return calendar.date(from: DateComponents(year: year, month: month, day: day))
             ?? Date(timeIntervalSince1970: 0)
     }
@@ -132,6 +132,69 @@ final class PortfolioTests: XCTestCase {
         XCTAssertEqual(TradeLedger.yearGains(sales: sales, denied: denied).first?.netCAD ?? .nan, -300, accuracy: 1e-9)
     }
 
+    /// Bought 10 at 10 in January, sold at 7 in February: a loss of 30. Rebought 10 at 7 on 20 February, inside the
+    /// window, so the 30 is denied and added to their cost: 70 + 30 = 100. Selling them at 7 on 1 May realizes 30,
+    /// so 2026 nets to −30, not 0.
+    func testDeniedLossIsAddedBackToNonRegisteredReplacementCost() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 10),
+            trade(date(2026, 2, 5), buy: false, shares: 10, price: 7),
+            trade(date(2026, 2, 20), shares: 10, price: 7),
+            trade(date(2026, 5, 1), buy: false, shares: 10, price: 7)
+        ]
+        let ledger = TradeLedger.build(trades)
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+
+        XCTAssertEqual(denied.first?.addedToCostCAD ?? .nan, 30, accuracy: 1e-9)
+        XCTAssertEqual(TradeLedger.yearGains(sales: ledger.sales, denied: denied).first?.netCAD ?? .nan, -30, accuracy: 1e-9)
+        XCTAssertEqual(TradeLedger.build(Array(trades.prefix(3))).positions["AAA.TO"]?.acbCAD ?? .nan, 100, accuracy: 1e-9)
+    }
+
+    /// Bought 10 at 20 and sold all at 15 on 10 March: a loss of 50. In the window, 5 shares are bought in a TFSA and
+    /// 5 in a non-registered account at 15. Half the denied loss goes to the non-registered shares: 75 + 25 = 100.
+    /// The TFSA half is lost for good.
+    func testMixedReplacementAddsBackOnlyTheNonRegisteredShare() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 20),
+            trade(date(2026, 3, 10), buy: false, shares: 10, price: 15),
+            trade(date(2026, 3, 15), shares: 5, price: 15, account: .tfsa),
+            trade(date(2026, 3, 20), shares: 5, price: 15)
+        ]
+        let ledger = TradeLedger.build(trades)
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+
+        XCTAssertEqual(denied.first?.replacedInRegisteredAccount, true)
+        XCTAssertEqual(denied.first?.addedToCostCAD ?? .nan, 25, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.shares ?? .nan, 5, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.acbCAD ?? .nan, 100, accuracy: 1e-9)
+    }
+
+    /// Bought 10 at 20 in January and 10 at 14 on 25 February. Selling 10 at 15 on 10 March takes 170 of the 340
+    /// pooled cost, a loss of 20. The 25 February shares are in the window and held, so the 20 is added to the pool
+    /// after the sale: 170 + 20 = 190 is left for the 10 shares. The sale's own cost stays at 170.
+    func testAddBackToAnEarlierReplacementIsNotChargedToTheSale() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 20),
+            trade(date(2026, 2, 25), shares: 10, price: 14),
+            trade(date(2026, 3, 10), buy: false, shares: 10, price: 15)
+        ]
+        let ledger = TradeLedger.build(trades)
+
+        XCTAssertEqual(ledger.sales.first?.costCAD ?? .nan, 170, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.shares ?? .nan, 10, accuracy: 1e-9)
+        XCTAssertEqual(ledger.positions["AAA.TO"]?.acbCAD ?? .nan, 190, accuracy: 1e-9)
+    }
+
+    /// Only 10 shares are held, so selling 20 sells 10. The 4 CAD fee is on the whole trade, so only its half counts:
+    /// proceeds are 100 − 2 = 98.
+    func testSellFeeIsProratedToSharesActuallySold() {
+        let trades = [
+            trade(date(2026, 1, 5), shares: 10, price: 10),
+            trade(date(2026, 2, 5), buy: false, shares: 20, price: 10, fees: 4)
+        ]
+        XCTAssertEqual(TradeLedger.build(trades).sales.first?.proceedsCAD ?? .nan, 98, accuracy: 1e-9)
+    }
+
     // MARK: T1135 peaks
 
     /// 50 shares at 100 USD on 1 June 2025 at 1.4 is 7,000 CAD. In February 2026, 100 more at 150 USD at 1.35 adds
@@ -232,7 +295,7 @@ final class PortfolioTests: XCTestCase {
             DividendPosition(symbol: "XYZ", shares: 10, marketValueCAD: 540, dividendRate: 1.0,
                              dividendYield: 0.025, exDividendDate: date(2026, 3, 1), currency: "USD", fxToCAD: 1.35)
         ]
-        let summary = DividendCalendar.summarize(positions, account: .tfsa)
+        let summary = DividendCalendar.summarize(positions, account: .tfsa, now: tsxDay(2026, 2, 1))
 
         XCTAssertEqual(summary.lines.map { $0.symbol }, ["XYZ", "AAA.TO"])
         XCTAssertEqual(summary.totalGrossCAD, 213.5, accuracy: 1e-9)
@@ -245,6 +308,109 @@ final class PortfolioTests: XCTestCase {
         let positions = [DividendPosition(symbol: "AAA.TO", shares: 10, marketValueCAD: 1000, dividendRate: nil,
                                           dividendYield: 0.05, exDividendDate: nil, currency: "CAD", fxToCAD: 1)]
         XCTAssertEqual(DividendCalendar.summarize(positions, account: .nonRegistered).totalGrossCAD, 50, accuracy: 1e-9)
+    }
+
+    /// Tuesday 5 May 2026 ex-date: the trading day before is Monday 4 May. Monday 4 May ex-date: Friday 1 May.
+    func testLastDayToBuyIsTheTradingDayBeforeExDate() {
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 5), now: tsxDay(2026, 5, 1)), tsxDay(2026, 5, 4))
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 4, 28)), tsxDay(2026, 5, 1))
+    }
+
+    /// Once the last day to buy has passed there's no date to show, and a past ex-date is labelled "Last".
+    func testPastExDateHasNoLastDayToBuyAndIsLabelledLast() {
+        XCTAssertNil(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 4)))
+        XCTAssertTrue(DividendCalendar.exDividendText(tsxDay(2026, 4, 1), now: tsxDay(2026, 5, 1)).hasPrefix("Last ex-dividend"))
+        XCTAssertTrue(DividendCalendar.exDividendText(tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 1)).hasPrefix("Next ex-dividend"))
+    }
+
+    /// Upcoming ex-dates come first, then past ones, then holdings with no date.
+    func testUpcomingExDatesSortBeforePastOnes() {
+        let positions = [
+            DividendPosition(symbol: "OLD.TO", shares: 1, marketValueCAD: 100, dividendRate: 1, dividendYield: nil,
+                             exDividendDate: tsxDay(2026, 4, 1), currency: "CAD", fxToCAD: 1),
+            DividendPosition(symbol: "NONE.TO", shares: 1, marketValueCAD: 100, dividendRate: 1, dividendYield: nil,
+                             exDividendDate: nil, currency: "CAD", fxToCAD: 1),
+            DividendPosition(symbol: "NEXT.TO", shares: 1, marketValueCAD: 100, dividendRate: 1, dividendYield: nil,
+                             exDividendDate: tsxDay(2026, 5, 20), currency: "CAD", fxToCAD: 1)
+        ]
+        let summary = DividendCalendar.summarize(positions, account: .nonRegistered, now: tsxDay(2026, 5, 1))
+        XCTAssertEqual(summary.lines.map { $0.symbol }, ["NEXT.TO", "OLD.TO", "NONE.TO"])
+    }
+
+    /// A sale at 21:00 Toronto time on 31 December belongs to that year, not the next one.
+    func testEveningTradeCountsInItsTorontoYear() {
+        let buy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2025, 6, 2), isBuy: true, shares: 10, price: 10,
+                              currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let sell = TradeRecord(symbol: "AAA.TO", date: tsxDay(2025, 12, 31, hour: 21), isBuy: false, shares: 10,
+                               price: 7, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let ledger = TradeLedger.build([buy, sell])
+        let gains = TradeLedger.yearGains(sales: ledger.sales, denied: [])
+        XCTAssertEqual(gains.map { $0.year }, [2025])
+        XCTAssertEqual(gains.first?.netCAD ?? .nan, -30, accuracy: 1e-9)
+    }
+
+    /// A sale logged earlier on the same day than its buy still counts, because buys go first within a day.
+    func testSameDaySaleAfterBuyIsRealized() {
+        let buy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 3, 10, hour: 15), isBuy: true, shares: 10,
+                              price: 10, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let sell = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 3, 10, hour: 9), isBuy: false, shares: 10,
+                               price: 12, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let ledger = TradeLedger.build([buy, sell])
+        XCTAssertEqual(ledger.sales.count, 1)
+        XCTAssertEqual(ledger.sales.first?.gainCAD ?? .nan, 20, accuracy: 1e-9)
+    }
+
+    /// A rebuy on the 30th day after a loss is inside the window, whatever time of day it was entered.
+    func testEveningRebuyOnDay30IsSuperficial() {
+        let buy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 1, 5), isBuy: true, shares: 10, price: 10,
+                              currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let sell = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 2, 4, hour: 10), isBuy: false, shares: 10,
+                               price: 7, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let rebuy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 3, 6, hour: 21), isBuy: true, shares: 10,
+                                price: 7, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .tfsa, setup: nil)
+        let trades = [buy, sell, rebuy]
+        let ledger = TradeLedger.build(trades)
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+        XCTAssertEqual(denied.first?.deniedShares ?? -1, 10, accuracy: 1e-9)
+    }
+
+    /// A non-registered sale uses up only non-registered shares, so an older TFSA lot still counts as held.
+    func testNonRegisteredSaleDoesNotUseUpTFSAShares() {
+        let tfsaBuy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 1, 2), isBuy: true, shares: 10, price: 10,
+                                  currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .tfsa, setup: nil)
+        let nonRegBuy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 1, 20), isBuy: true, shares: 10, price: 10,
+                                    currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let sell = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 2, 1), isBuy: false, shares: 10, price: 7,
+                               currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
+        let trades = [tfsaBuy, nonRegBuy, sell]
+        let ledger = TradeLedger.build(trades)
+        let denied = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+        XCTAssertEqual(denied.first?.deniedShares ?? -1, 10, accuracy: 1e-9)
+        XCTAssertEqual(denied.first?.replacedInRegisteredAccount, true)
+    }
+
+    private func tsxDay(_ year: Int, _ month: Int, _ day: Int, hour: Int = 0) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = SessionGuard.zone
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)) ?? Date()
+    }
+
+    /// Entered in Vancouver at 22:30 on 31 December, the trade still belongs to 31 December in Toronto. Without the
+    /// conversion it would be 1 January, 01:30 in Toronto, and fall in 2026.
+    func testVancouverEveningEntryKeepsItsPickedDay() {
+        let vancouver = TimeZone(identifier: "America/Vancouver") ?? .current
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = vancouver
+        let picked = calendar.date(from: DateComponents(year: 2025, month: 12, day: 31, hour: 22, minute: 30)) ?? Date()
+        let stored = TradeLedger.storedDate(picked: picked, in: vancouver)
+        XCTAssertEqual(TradeLedger.year(of: stored), 2025)
+        XCTAssertEqual(TradeLedger.tradeDay(stored), tsxDay(2025, 12, 31))
+    }
+
+    /// A 09:00 entry in Toronto keeps its day.
+    func testTorontoMorningEntryKeepsItsDay() {
+        let stored = TradeLedger.storedDate(picked: tsxDay(2026, 5, 15, hour: 9), in: SessionGuard.zone)
+        XCTAssertEqual(TradeLedger.tradeDay(stored), tsxDay(2026, 5, 15))
     }
 
     // MARK: Decision record

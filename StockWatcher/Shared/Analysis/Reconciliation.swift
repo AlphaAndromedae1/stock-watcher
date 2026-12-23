@@ -180,14 +180,16 @@ public enum Reconciliation {
     }
 
     /// The average cost per share in the listing currency, for one stock in one account. Sales leave the average
-    /// unchanged, as average-cost accounting does. Fees are left out, since they're in CAD. Nil when nothing is held.
+    /// unchanged, as average-cost accounting does. Buy fees are added, converted from CAD, so the average matches the
+    /// ACB per share. Nil when nothing is held.
     public static func averageCost(symbol: String, account: TaxAccount, trades: [TradeRecord]) -> Double? {
         var shares = 0.0
         var cost = 0.0
         for trade in TradeLedger.ordered(trades) where trade.symbol == symbol && trade.account == account {
             if trade.isBuy {
                 shares += trade.shares
-                cost += trade.shares * trade.price
+                let fee = trade.fxToCAD > 0 ? trade.feesCAD / trade.fxToCAD : 0
+                cost += trade.shares * trade.price + fee
             } else {
                 let sold = min(trade.shares, shares)
                 if shares > 0 { cost -= cost * (sold / shares) }

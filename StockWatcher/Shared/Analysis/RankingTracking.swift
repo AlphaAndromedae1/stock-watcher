@@ -19,9 +19,10 @@ public enum RankingTracking {
 
     // MARK: Months ("yyyy-MM")
 
-    private static let utc: Calendar = {
+    /// Toronto, like the trade days, so a snapshot taken on the evening of 31 December lands in December.
+    private static let torontoCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        calendar.timeZone = SessionGuard.zone
         return calendar
     }()
 
@@ -39,9 +40,9 @@ public enum RankingTracking {
         return "\(year)-" + (number < 10 ? "0\(number)" : "\(number)")
     }
 
-    /// The UTC calendar month a date falls in.
+    /// The Toronto calendar month a date falls in.
     public static func month(of date: Date) -> String {
-        let parts = utc.dateComponents([.year, .month], from: date)
+        let parts = torontoCalendar.dateComponents([.year, .month], from: date)
         let year = parts.year ?? 1970
         let number = parts.month ?? 1
         return "\(year)-" + (number < 10 ? "0\(number)" : "\(number)")
@@ -49,7 +50,7 @@ public enum RankingTracking {
 
     /// The newest month whose month-end price is final at `now`: the month before the current one.
     public static func lastCompleteMonth(now: Date) -> String {
-        let parts = utc.dateComponents([.year, .month], from: now)
+        let parts = torontoCalendar.dateComponents([.year, .month], from: now)
         let index = (parts.year ?? 1970) * 12 + ((parts.month ?? 1) - 1) - 1
         return month(fromIndex: index)
     }

@@ -208,6 +208,30 @@ public final class YahooService: @unchecked Sendable {
         return result
     }
 
+    /// The dividends Yahoo recorded over about two years, oldest first. A failed request gives an empty list.
+    /// Daily bars: Yahoo keys each event by its bar's start, so a coarser bar can merge two payouts under one key.
+    public func fetchDividendEvents(symbol: String) async -> [DividendEvent] {
+        let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
+        guard let url = URL(string:
+            "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=2y&interval=1d&events=div")
+        else { return [] }
+        do {
+            let (data, response) = try await sendRequest(makeRequest(url))
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) { return [] }
+            let decoded = try JSONDecoder().decode(ChartResponse.self, from: data)
+            return Self.dividendEvents(from: decoded.chart.result?.first?.events)
+        } catch {
+            DebugLog.shared.record(.warning, category: "yahoo", "Dividend history for \(symbol) could not be read: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    static func dividendEvents(from events: ChartResponse.Events?) -> [DividendEvent] {
+        (events?.dividends ?? [:]).values
+            .map { DividendEvent(exDate: Date(timeIntervalSince1970: $0.date), amount: $0.amount) }
+            .sorted { $0.exDate < $1.exDate }
+    }
+
     public func fetchCandles(symbol: String, range: ChartRange) async throws -> (candles: [Candle], meta: ChartResponse.Meta) {
         let result = try await chartResult(symbol: symbol, range: range)
         return (Self.candles(from: result), result.meta)
@@ -284,7 +308,7 @@ public final class YahooService: @unchecked Sendable {
         "annualTotalRevenue", "annualGrossProfit", "annualEBIT", "annualNetIncome",
         "annualOperatingCashFlow", "annualTotalAssets", "annualTotalLiabilitiesNetMinorityInterest",
         "annualCurrentAssets", "annualCurrentLiabilities", "annualRetainedEarnings",
-        "annualLongTermDebt", "annualStockholdersEquity", "annualDilutedAverageShares",
+        "annualLongTermDebt", "annualStockholdersEquity", "annualDilutedAverageShares", "annualOrdinarySharesNumber",
         "annualRepurchaseOfCapitalStock", "annualCashDividendsPaid",
         // Needed for Magic Formula (enterprise value and invested capital).
         "annualCashAndCashEquivalents", "annualCashCashEquivalentsAndShortTermInvestments",
@@ -421,14 +445,16 @@ public final class YahooService: @unchecked Sendable {
     /// Annual history for the Piotroski fields, keyed by Yahoo type name. Cached for
     /// 24 hours. Failures are not cached, so a transient error doesn't stick.
     public func fetchAnnualSeries(symbol: String) async -> [String: [AnnualPoint]]? {
-        // "v7" keeps entries cached before the interest-income field was added from being reused.
-        let key = "annualseries.v7.\(symbol)"
+        // "v8" keeps entries cached before the shares-outstanding field was added from being reused.
+        let key = "annualseries.v8.\(symbol)"
         let cache = DataCache.shared
         if let age = cache.age(key: key), age < Self.annualCacheTTL,
            let hit = cache.load(AnnualSeriesCache.self, key: key) {
             return hit.series
         }
-        guard let series = await requestAnnualSeries(symbol: symbol) else { return nil }
+        // For US filers, SEC EDGAR's figures are laid over Yahoo's. Other symbols keep Yahoo's series.
+        let yahoo = await requestAnnualSeries(symbol: symbol)
+        guard let series = await SECEdgar.overlay(yahoo, symbol: symbol) else { return nil }
         cache.save(AnnualSeriesCache(series: series), key: key)
         return series
     }
@@ -525,17 +551,21 @@ public final class YahooService: @unchecked Sendable {
 
     // MARK: - Fundamentals (best effort)
 
-    public func fetchFundamentals(symbol: String) async -> Fundamentals {
+    /// Equities get the full module set. Funds get the dividend fields only.
+    /// shortcut: the fund module list is unverified against Yahoo; check an ETF's yield on the phone before relying on it.
+    public static let equityModules = "summaryDetail,defaultKeyStatistics,financialData,calendarEvents,netSharePurchaseActivity"
+    public static let fundModules = "summaryDetail,calendarEvents"
+
+    public func fetchFundamentals(symbol: String, modules: String = YahooService.equityModules) async -> Fundamentals {
         do {
-            return try await requestFundamentals(symbol: symbol, retryOnAuth: true)
+            return try await requestFundamentals(symbol: symbol, modules: modules, retryOnAuth: true)
         } catch {
             return Fundamentals()  // graceful: UI hides the section
         }
     }
 
-    private func requestFundamentals(symbol: String, retryOnAuth: Bool) async throws -> Fundamentals {
+    private func requestFundamentals(symbol: String, modules: String, retryOnAuth: Bool) async throws -> Fundamentals {
         let crumb = try await crumbs.crumb(session: session, userAgent: Self.userAgent)
-        let modules = "summaryDetail,defaultKeyStatistics,financialData,calendarEvents,netSharePurchaseActivity"
         let encodedSymbol = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
         let encodedCrumb = crumb.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? crumb
         guard let url = URL(string:
@@ -546,7 +576,7 @@ public final class YahooService: @unchecked Sendable {
         if let http = response as? HTTPURLResponse {
             if http.statusCode == 401 && retryOnAuth {
                 await crumbs.invalidate()
-                return try await requestFundamentals(symbol: symbol, retryOnAuth: false)
+                return try await requestFundamentals(symbol: symbol, modules: modules, retryOnAuth: false)
             }
             if !(200...299).contains(http.statusCode) { throw YahooError.http(http.statusCode) }
         }
@@ -762,6 +792,20 @@ public final class YahooService: @unchecked Sendable {
                      instrumentType: meta.instrumentType)
     }
 
+    /// A date-only value that Yahoo sends as UTC midnight keeps its calendar day, moved to Toronto midnight. Read in
+    /// Toronto it would otherwise fall on the day before. Other epochs are instants and pass through unchanged.
+    /// shortcut: assumes Yahoo's date-only values sit exactly on a UTC day boundary; a Toronto-midnight value passes through.
+    static func dayAnchored(_ epoch: Double) -> Date {
+        let instant = Date(timeIntervalSince1970: epoch)
+        guard epoch.truncatingRemainder(dividingBy: 86_400) == 0 else { return instant }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        var toronto = Calendar(identifier: .gregorian)
+        toronto.timeZone = SessionGuard.zone
+        let parts = utc.dateComponents([.year, .month, .day], from: instant)
+        return toronto.date(from: parts) ?? instant
+    }
+
     static func fundamentals(from r: QuoteSummaryResponse.Result) -> Fundamentals {
         var f = Fundamentals()
         f.marketCap = r.summaryDetail?.marketCap?.raw
@@ -787,10 +831,15 @@ public final class YahooService: @unchecked Sendable {
             guard let epoch, epoch > 0 else { return nil }
             return Date(timeIntervalSince1970: epoch)
         }
-        f.exDividendDate = date(r.summaryDetail?.exDividendDate?.raw ?? r.calendarEvents?.exDividendDate?.raw)
+        // Date-only fields, so they keep their calendar day. Earnings stay instants, since their time can matter.
+        func dayDate(_ epoch: Double?) -> Date? {
+            date(epoch).map { Self.dayAnchored($0.timeIntervalSince1970) }
+        }
+        f.exDividendDate = dayDate(r.summaryDetail?.exDividendDate?.raw ?? r.calendarEvents?.exDividendDate?.raw)
         f.nextEarningsDate = date(r.calendarEvents?.earnings?.earningsDate?.first?.raw)
         f.shortPercentOfFloat = r.defaultKeyStatistics?.shortPercentOfFloat?.raw
         f.shortRatio = r.defaultKeyStatistics?.shortRatio?.raw
+        f.shortInterestDate = dayDate(r.defaultKeyStatistics?.dateShortInterest?.raw)
         f.insiderNetShares = r.netSharePurchaseActivity?.netShares?.raw
         return f
     }

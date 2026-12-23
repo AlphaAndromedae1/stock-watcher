@@ -5,9 +5,15 @@ on:
     branches: [ main, feat/stockwatcher-ios ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_run_id:
+        description: "Earlier run ID to publish the IPA from as a pre-release (leave empty to build)"
+        required: false
+        default: ""
 
 jobs:
   build-test:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.release_run_id == '' }}
     runs-on: macos-latest
     timeout-minutes: 40
     # Needed so the last step can push the screenshots to the ci-screenshots branch.
@@ -146,6 +152,31 @@ jobs:
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push --force -q origin ci-screenshots
           echo "Published screenshots to the ci-screenshots branch"
+
+  # Publishes the unsigned IPA from an earlier run as a pre-release tagged to that run's commit.
+  # Dispatch this workflow with release_run_id set to the run's database ID.
+  publish-ipa:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_run_id != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.release_run_id }}
+    steps:
+      - name: Download the IPA artifact from the run
+        run: gh run download "$RUN_ID" -n StockWatcher-unsigned-ipa -D ipa
+
+      - name: Create the pre-release with the IPA attached
+        run: |
+          set -euo pipefail
+          SHA=$(gh run view "$RUN_ID" --json headSha --jq .headSha)
+          gh release create "ipa-run-$RUN_ID" ipa/StockWatcher-unsigned.ipa \
+            --target "$SHA" --prerelease \
+            --title "Unsigned IPA from run $RUN_ID" \
+            --notes "Unsigned IPA for sideloading, built from commit ${SHA:0:7} (run $RUN_ID)."
 
   # ---------------------------------------------------------------------------
   # Optional: a signed .ipa for TestFlight / ad-hoc install. Requires an Apple

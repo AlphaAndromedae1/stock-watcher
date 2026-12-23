@@ -9,7 +9,9 @@ final class SampleDataProtocol: URLProtocol {
 
     private static let hosts: Set<String> = [
         "query1.finance.yahoo.com", "query2.finance.yahoo.com", "feeds.finance.yahoo.com",
-        "www.bankofcanada.ca", "cdn.cboe.com", "cdn-api.cboe.com"
+        "www.bankofcanada.ca", "cdn.cboe.com", "cdn-api.cboe.com",
+        // Answered with 404 in sample mode, so SEC figures never reach the screenshots. The app shows Yahoo's instead.
+        "data.sec.gov", "www.sec.gov"
     ]
     private static var enabled = false
 
@@ -115,7 +117,9 @@ final class SampleDataProtocol: URLProtocol {
         }
         let end = Int(sampleDate.timeIntervalSince1970)
         let times = (0..<count).map { end - (count - 1 - $0) * step }
-        let closes = pricePath(symbol: symbol, count: count)
+        // One 260-bar path per symbol, sliced for each range, so every range ends on the same close.
+        let path = pricePath(symbol: symbol, count: 260)
+        let closes = Array(path.suffix(count))
         let volumes = Array(repeating: 1_000_000.0, count: count)
         let currency = symbol.hasSuffix(".TO") ? "CAD" : "USD"
 
@@ -124,8 +128,8 @@ final class SampleDataProtocol: URLProtocol {
             "currency": currency,
             "exchangeName": symbol.hasSuffix(".TO") ? "TOR" : "NMS",
             "shortName": symbol,
-            "regularMarketPrice": closes.last ?? 0,
-            "chartPreviousClose": closes.first ?? 0,
+            "regularMarketPrice": path.last ?? 0,
+            "chartPreviousClose": path.count > count ? path[path.count - count - 1] : (path.first ?? 0),
             "regularMarketTime": times.last ?? end
         ]
         let quote: [String: Any] = [

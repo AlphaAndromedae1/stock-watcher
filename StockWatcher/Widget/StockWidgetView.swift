@@ -49,16 +49,8 @@ struct StockWidgetEntryView: View {
         if family == .accessoryRectangular {
             Color.clear
         } else {
-            // Frosted "liquid glass" background: material + a PANTONE tint wash
-            // + a diagonal sheen for a little depth.
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                LinearGradient(colors: [Pantone.classicBlue.opacity(0.20), Color.clear,
-                                        Pantone.emerald.opacity(0.12)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                LinearGradient(colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.16)],
-                               startPoint: .top, endPoint: .bottom)
-            }
+            // Frosted "liquid glass" background: material, PANTONE tint, sheen and rim.
+            WidgetGlassBackground()
         }
     }
 

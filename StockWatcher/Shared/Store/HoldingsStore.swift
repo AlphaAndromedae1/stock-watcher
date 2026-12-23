@@ -43,8 +43,11 @@ public final class HoldingsStore: @unchecked Sendable {
     }
 
     public func all() -> [Holding] {
-        guard let data = defaults.data(forKey: Self.key),
-              let items = try? JSONDecoder().decode([Holding].self, from: data) else { return [] }
+        guard let data = defaults.data(forKey: Self.key) else { return [] }
+        guard let items = try? JSONDecoder().decode([Holding].self, from: data) else {
+            defaults.keepUnreadable(data, forKey: Self.key)
+            return []
+        }
         return items
     }
 

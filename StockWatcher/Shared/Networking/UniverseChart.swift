@@ -22,7 +22,8 @@ public enum UniverseChart {
     }
 
     /// The cached snapshot when it's fresh and `refresh` is false. Otherwise one chart request fills the
-    /// cache. Failed requests aren't cached, so a transient error doesn't stick.
+    /// cache. Failed requests aren't cached, so a transient error doesn't stick. A forced refresh that fails falls
+    /// back to the last snapshot, so a throttled name stays in the totals.
     public static func load(symbol: String, refresh: Bool) async -> Snapshot? {
         let cache = DataCache.shared
         let key = cacheKey(symbol)
@@ -31,7 +32,7 @@ public enum UniverseChart {
             return hit
         }
         guard let chart = try? await YahooService.shared.fetchCandles(symbol: symbol, range: .oneYear) else {
-            return nil
+            return refresh ? cache.load(Snapshot.self, key: key) : nil
         }
         let snapshot = Snapshot(candles: chart.candles,
                                 quote: YahooService.quote(from: chart.meta, fallbackSymbol: symbol, candles: chart.candles))

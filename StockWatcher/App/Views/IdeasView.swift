@@ -74,8 +74,7 @@ struct IdeasView: View {
                     }
                     .frame(minWidth: 72, alignment: .leading)
                     .padding(10)
-                    .background(Color(.secondarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 12))
+                    .cardSurface(cornerRadius: 12)
                 }
             }
             .padding(.horizontal, 2)
@@ -210,7 +209,7 @@ struct MarketMoodCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     if let v = mood.headline {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(["VIX · Fear gauge", mood.vixCloseLabel.map { "close \($0)" }]
+                            Text(["Cboe VIX (S&P 500) · Fear gauge", mood.vixCloseLabel.map { "close \($0)" }]
                                 .compactMap { $0 }
                                 .joined(separator: " · "))
                                 .font(.caption2).foregroundStyle(.secondary)
@@ -229,10 +228,10 @@ struct MarketMoodCard: View {
 
                 scale
 
-                // The TSX VIX has no free feed in the app, so the card links to the index's own page instead.
+                // The number is CBOE's S&P 500 VIX (CboeVIX). The TSX has no free feed, so this link goes to its Canadian counterpart.
                 if let url = URL(string: "https://www.spglobal.com/spdji/en/indices/indicators/sp-tsx-60-vix-index/#overview") {
                     Link(destination: url) {
-                        Label("S&P/TSX 60 VIX · S&P Dow Jones Indices", systemImage: "arrow.up.right.square")
+                        Label("Canadian counterpart: S&P/TSX 60 VIX · S&P DJI", systemImage: "arrow.up.right.square")
                             .font(.caption2)
                     }
                 }

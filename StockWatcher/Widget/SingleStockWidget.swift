@@ -113,16 +113,7 @@ struct SingleStockWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: TopPickProvider()) { entry in
             SingleStockWidgetView(entry: entry)
-                .containerBackground(for: .widget) {
-                    ZStack {
-                        Rectangle().fill(.ultraThinMaterial)
-                        LinearGradient(colors: [Pantone.classicBlue.opacity(0.20), Color.clear,
-                                                Pantone.emerald.opacity(0.12)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                        LinearGradient(colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.16)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
-                }
+                .containerBackground(for: .widget) { WidgetGlassBackground() }
         }
         .configurationDisplayName("Featured Stock")
         .description("Shows the stock you choose in the app, or the highest Stock Watcher Score.")

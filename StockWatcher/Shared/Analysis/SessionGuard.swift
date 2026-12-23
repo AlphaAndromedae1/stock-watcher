@@ -27,6 +27,26 @@ public enum SessionGuard {
         return (time.hour ?? 0) * 60 + (time.minute ?? 0) >= finalMinute
     }
 
+    /// The newest session that has finished by `now`: today's once its margin has passed, otherwise the last weekday before it.
+    public static func lastFinalSession(now: Date) -> Date {
+        let cal = calendar
+        var day = cal.startOfDay(for: now)
+        if !isFinal(barDate: day, now: now) {
+            day = cal.date(byAdding: .day, value: -1, to: day) ?? day
+        }
+        while cal.isDateInWeekend(day) {
+            day = cal.date(byAdding: .day, value: -1, to: day) ?? day
+        }
+        return day
+    }
+
+    /// The candles without the newest bar while that bar's session is still trading. Ratings and alerts use this;
+    /// the chart keeps the live bar.
+    public static func finished(_ candles: [Candle], now: Date) -> [Candle] {
+        guard let last = candles.last, !isFinal(barDate: last.date, now: now) else { return candles }
+        return Array(candles.dropLast())
+    }
+
     /// The next background run: 17:00 Toronto time on a weekday, after the close and the final-bar margin.
     public static func nextRunStart(after now: Date) -> Date {
         let cal = calendar

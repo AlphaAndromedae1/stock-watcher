@@ -26,12 +26,14 @@ public struct MagicInputs: Equatable, Sendable {
     public let otherIncome: Double?
     /// True when EBIT is estimated from net interest income, because interest expense wasn't reported.
     public let ebitEstimated: Bool
+    /// Why no share count is in the latest year, when that happens. Shown in the exclusion reason.
+    public let sharesDiagnosis: String?
 
     public init(symbol: String, name: String, statementsAvailable: Bool, price: Double?,
                 dilutedShares: Double?, ebit: Double?, totalDebt: Double?, cash: Double?,
                 currentAssets: Double?, currentLiabilities: Double?, currentDebt: Double?,
                 netPPE: Double?, statementCurrency: String? = nil, quoteCurrency: String? = nil,
-                otherIncome: Double? = nil, ebitEstimated: Bool = false) {
+                otherIncome: Double? = nil, ebitEstimated: Bool = false, sharesDiagnosis: String? = nil) {
         self.symbol = symbol
         self.name = name
         self.statementsAvailable = statementsAvailable
@@ -48,6 +50,7 @@ public struct MagicInputs: Equatable, Sendable {
         self.quoteCurrency = quoteCurrency
         self.otherIncome = otherIncome
         self.ebitEstimated = ebitEstimated
+        self.sharesDiagnosis = sharesDiagnosis
     }
 }
 
@@ -134,6 +137,12 @@ public enum MagicFormula {
         "GIB-A.TO": "Client funds distort working capital, so return on capital isn't reliable"
     ]
 
+    /// Whether a run ranked enough names to use. Below three there's no top third to show or track, and a run that
+    /// ranks almost nothing usually means the statements or prices didn't load.
+    public static func isUsable(_ ranking: MagicRanking) -> Bool {
+        ranking.rows.count >= 3
+    }
+
     public static func rank(_ inputs: [MagicInputs], savedAt: Date = Date()) -> MagicRanking {
         var scored: [Scored] = []
         var excluded: [MagicExclusion] = []
@@ -153,12 +162,13 @@ public enum MagicFormula {
                 continue
             }
             guard let shares = item.dilutedShares, shares > 0 else {
-                excluded.append(MagicExclusion(symbol: item.symbol, reason: "Share count missing"))
+                let reason = item.sharesDiagnosis.map { "Share count missing (\($0))" } ?? "Share count missing"
+                excluded.append(MagicExclusion(symbol: item.symbol, reason: reason))
                 continue
             }
             guard let ebit = item.ebit else {
                 excluded.append(MagicExclusion(symbol: item.symbol,
-                                               reason: "EBIT unavailable (no interest expense reported)"))
+                                               reason: "EBIT unavailable (pre-tax income or interest not reported)"))
                 continue
             }
             guard ebit > 0 else {

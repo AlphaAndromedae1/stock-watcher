@@ -107,7 +107,7 @@ public enum FactorUniverseRunner {
         }
 
         var marketCap: Double? = nil
-        if let price, price > 0, let shares = latest["annualDilutedAverageShares"], shares > 0 {
+        if let price, price > 0, let shares = latest["annualDilutedAverageShares"] ?? latest["annualOrdinarySharesNumber"], shares > 0 {
             marketCap = price * shares
         }
 

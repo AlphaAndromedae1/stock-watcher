@@ -14,8 +14,11 @@ public final class TradeLogStore: @unchecked Sendable {
 
     /// Every trade, oldest first.
     public func all() -> [TradeRecord] {
-        guard let data = defaults.data(forKey: Self.key),
-              let items = try? JSONDecoder().decode([TradeRecord].self, from: data) else { return [] }
+        guard let data = defaults.data(forKey: Self.key) else { return [] }
+        guard let items = try? JSONDecoder().decode([TradeRecord].self, from: data) else {
+            defaults.keepUnreadable(data, forKey: Self.key)
+            return []
+        }
         return items.sorted { $0.date < $1.date }
     }
 

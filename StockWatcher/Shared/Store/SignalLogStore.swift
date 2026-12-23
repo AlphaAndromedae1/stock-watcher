@@ -26,7 +26,7 @@ public struct SignalRow: Equatable, Sendable {
     }
 }
 
-/// One name's daily prices for one completed session, as the price log records them. Not dividend-adjusted.
+/// One name's daily prices for one completed session, as the price log records them, adjusted for dividends and splits.
 public struct PriceRow: Equatable, Sendable {
     public let date: String   // yyyy-MM-dd
     public let symbol: String

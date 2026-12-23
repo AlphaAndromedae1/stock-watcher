@@ -9,13 +9,16 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
     public var threshold: Double     // used by price alerts; 0 for rating alerts
     public var enabled: Bool
     public var lastTriggered: Date?
+    /// The rating seen at the last check, for rating alerts. Nil until the first check.
+    public var lastRecommendation: Recommendation?
 
     public enum Kind: String, Codable, Sendable, CaseIterable {
         case priceAbove, priceBelow, ratingBuy, ratingSell, drawdownBelow
     }
 
     public init(id: UUID = UUID(), symbol: String, name: String, kind: Kind,
-                threshold: Double = 0, enabled: Bool = true, lastTriggered: Date? = nil) {
+                threshold: Double = 0, enabled: Bool = true, lastTriggered: Date? = nil,
+                lastRecommendation: Recommendation? = nil) {
         self.id = id
         self.symbol = symbol.uppercased()
         self.name = name
@@ -23,6 +26,7 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
         self.threshold = threshold
         self.enabled = enabled
         self.lastTriggered = lastTriggered
+        self.lastRecommendation = lastRecommendation
     }
 
     public var symbolDisplay: String {
@@ -59,8 +63,11 @@ public final class AlertStore: @unchecked Sendable {
     }
 
     public func all() -> [PriceAlert] {
-        guard let data = defaults.data(forKey: Self.key),
-              let items = try? JSONDecoder().decode([PriceAlert].self, from: data) else { return [] }
+        guard let data = defaults.data(forKey: Self.key) else { return [] }
+        guard let items = try? JSONDecoder().decode([PriceAlert].self, from: data) else {
+            defaults.keepUnreadable(data, forKey: Self.key)
+            return []
+        }
         return items
     }
 

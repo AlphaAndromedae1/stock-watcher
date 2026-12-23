@@ -18,9 +18,9 @@ public enum PositionSizer {
                             stop: Double,
                             target: Double? = nil,
                             maxPositionPct: Double = 0.75) -> PositionSizeResult {
-        guard account > 0, entry > 0 else {
+        guard account > 0, account.isFinite, entry > 0, entry.isFinite, maxRiskUSD > 0, maxRiskUSD.isFinite else {
             return PositionSizeResult(shares: 0, dollarRisk: 0, positionValue: 0,
-                                      rewardRisk: nil, note: "Enter account size and an entry price.")
+                                      rewardRisk: nil, note: "Enter an account size, an entry price and a max risk above zero.")
         }
         let riskPerShare = entry - stop
         guard stop > 0, riskPerShare > 0 else {
@@ -30,7 +30,8 @@ public enum PositionSizer {
         let byRisk = maxRiskUSD / riskPerShare
         let byCap = account * maxPositionPct / entry
         let byCash = account / entry
-        let shares = Int(Swift.min(byRisk, byCap, byCash).rounded(.down))
+        // shortcut: capped at a trillion shares so an absurd account size can't overflow Int, which would trap.
+        let shares = Int(Swift.min(byRisk, byCap, byCash, 1e12).rounded(.down))
         let dollarRisk = Double(shares) * riskPerShare
         let positionValue = Double(shares) * entry
         let rr: Double? = target.map { ($0 - entry) / riskPerShare }

@@ -71,7 +71,6 @@ final class StockDetailViewModel: ObservableObject {
         self.name = name
         self.range = SettingsStore.shared.defaultRange
         self.rows = HoldingsStore.shared.holdings(symbol: symbol)
-        self.scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
     }
 
     /// Saves one account's position. Moving a position to another account removes the original row, so the same
@@ -147,9 +146,12 @@ final class StockDetailViewModel: ObservableObject {
         do {
             // Ratings always use ~1 year of daily bars so long MAs are defined.
             let (candles, meta) = try await service.fetchCandles(symbol: symbol, range: .oneYear)
-            rating = candles.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(candles) : nil
+            // Only the rating and the chart signals use finished sessions. The outcomes, quant metrics, relative strength
+            // and the indicator panels keep the live bar, so they agree with the live price shown in the header.
+            let finished = SessionGuard.finished(candles, now: Date())
+            rating = finished.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(finished) : nil
             ratingCandles = candles
-            chartSignals = ChartSignalScanner.scan(candles)
+            chartSignals = ChartSignalScanner.scan(finished)
             if quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
         } catch {
             if errorMessage == nil {
@@ -168,7 +170,7 @@ final class StockDetailViewModel: ObservableObject {
 
         let f: Fundamentals
         if hasNoCompanyFundamentals {
-            f = Fundamentals()
+            f = await service.fetchFundamentals(symbol: symbol, modules: YahooService.fundModules)
         } else {
             f = await service.fetchFundamentals(symbol: symbol)
         }
@@ -208,9 +210,10 @@ final class StockDetailViewModel: ObservableObject {
             account: SettingsStore.shared.taxAccount)
 
         // The fundamentals checks compare the P/E with the sector median, so they wait for the peer lookup.
+        // Company checks and the health score don't apply to a fund. Its dividend fields are shown, not scored.
         let peerMedianPE = quant?.sector?.peerMedianPE
-        fundamentalChecks = FundamentalAnalyzer.evaluate(f, peerMedianPE: peerMedianPE)
-        healthScore = FundamentalAnalyzer.healthScore(f, peerMedianPE: peerMedianPE)
+        fundamentalChecks = hasNoCompanyFundamentals ? [] : FundamentalAnalyzer.evaluate(f, peerMedianPE: peerMedianPE)
+        healthScore = hasNoCompanyFundamentals ? nil : FundamentalAnalyzer.healthScore(f, peerMedianPE: peerMedianPE)
 
         // Balance-sheet scores (informational). Piotroski and Altman apply only to a
         // confirmed operating company outside financials.
@@ -250,7 +253,8 @@ final class StockDetailViewModel: ObservableObject {
         }
 
         // Custom Stock Watcher Score blends everything we have (user-tunable weights).
-        composite = CompositeEvaluator.evaluate(technical: rating, fundamentals: f, quote: quote,
+        composite = CompositeEvaluator.evaluate(technical: rating, fundamentals: hasNoCompanyFundamentals ? Fundamentals() : f,
+                                                quote: quote,
                                                 weights: SettingsStore.shared.weights,
                                                 peerMedianPE: peerMedianPE)
 
@@ -268,8 +272,14 @@ final class StockDetailViewModel: ObservableObject {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
-        // Shows the trend of full scores only. Older entries recorded without fundamentals are no longer read.
-        scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
+        // Only full scores are recorded, so the trend is for names with fundamentals. A fund's older entries were built
+        // with company data it doesn't have, so they're dropped rather than shown.
+        if hasNoCompanyFundamentals {
+            ScoreHistoryStore.shared.clear(symbol: symbol)
+            scoreHistory = []
+        } else {
+            scoreHistory = ScoreHistoryStore.shared.history(symbol: symbol)
+        }
 
         await runSim()
     }
@@ -291,7 +301,7 @@ final class StockDetailViewModel: ObservableObject {
 
         let yields = CashYieldCalculator.compute(
             price: price,
-            dilutedShares: year.values["annualDilutedAverageShares"],
+            dilutedShares: year.values["annualDilutedAverageShares"] ?? year.values["annualOrdinarySharesNumber"],
             freeCashFlow: year.values["annualFreeCashFlow"].map { $0 * factor },
             dividendsPaid: year.values["annualCashDividendsPaid"].map { $0 * factor },
             buybacks: year.values["annualRepurchaseOfCapitalStock"].map { $0 * factor },
@@ -329,7 +339,7 @@ final class StockDetailViewModel: ObservableObject {
 
         var marketCap: Double? = nil
         if let price = quote?.price, price > 0,
-           let shares = t.values["annualDilutedAverageShares"], shares > 0 {
+           let shares = t.values["annualDilutedAverageShares"] ?? t.values["annualOrdinarySharesNumber"], shares > 0 {
             marketCap = price * shares
         }
         var equity: Double? = nil

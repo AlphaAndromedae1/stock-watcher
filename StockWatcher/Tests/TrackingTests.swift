@@ -21,8 +21,10 @@ final class TrackingTests: XCTestCase {
         XCTAssertEqual(RankingTracking.month(fromIndex: december - 11), "2026-01")
     }
 
-    func testMonthOfDateUsesUTC() {
-        XCTAssertEqual(RankingTracking.month(of: date(2026, 2, 1)), "2026-02")
+    /// Months follow Toronto. Midnight UTC on 1 February is still 31 January in Toronto.
+    func testMonthOfDateUsesTorontoCalendar() {
+        XCTAssertEqual(RankingTracking.month(of: date(2026, 2, 1)), "2026-01")
+        XCTAssertEqual(RankingTracking.month(of: date(2026, 2, 2)), "2026-02")
         XCTAssertEqual(RankingTracking.month(of: date(2026, 2, 28)), "2026-02")
     }
 
@@ -106,9 +108,10 @@ final class TrackingTests: XCTestCase {
     // MARK: Price parser
 
     /// Adjusted closes are used when present, and the Jan and Mar bars are read. The Feb bar has no adjusted close.
+    /// Bars are stamped at midnight Toronto (05:00Z in winter). At 00:00Z they would land in the previous month.
     func testParserUsesAdjustedClosesAndSkipsEmptyBars() {
         let json = """
-        {"chart":{"result":[{"timestamp":[1767225600,1769904000,1772323200],
+        {"chart":{"result":[{"timestamp":[1767243600,1769922000,1772341200],
         "indicators":{"quote":[{"close":[100.0,101.0,103.0]}],
         "adjclose":[{"adjclose":[99.0,null,102.0]}]}}],"error":null}}
         """
@@ -120,7 +123,7 @@ final class TrackingTests: XCTestCase {
 
     func testParserFallsBackToRawClosesWithoutAdjustedOnes() {
         let json = """
-        {"chart":{"result":[{"timestamp":[1767225600],
+        {"chart":{"result":[{"timestamp":[1767243600],
         "indicators":{"quote":[{"close":[100.0]}]}}],"error":null}}
         """
         XCTAssertEqual(MonthlyPrices.parse(Data(json.utf8))?["2026-01"] ?? .nan, 100.0, accuracy: 1e-9)

@@ -168,10 +168,58 @@ final class MagicFormulaTests: XCTestCase {
         let reasons = Dictionary(uniqueKeysWithValues: ranking.excluded.map { ($0.symbol, $0.reason) })
         XCTAssertEqual(reasons["NP"], "No current price")
         XCTAssertEqual(reasons["NS"], "Share count missing")
-        XCTAssertEqual(reasons["NE"], "EBIT unavailable (no interest expense reported)")
+        XCTAssertEqual(reasons["NE"], "EBIT unavailable (pre-tax income or interest not reported)")
         XCTAssertEqual(reasons["NB"], "Balance sheet incomplete")
         XCTAssertEqual(reasons["EV"], "Enterprise value not positive")
         XCTAssertEqual(reasons["IC"], "Invested capital not positive")
+    }
+
+    /// When the statements don't load, every name is excluded, and that run must not count as usable, so it isn't saved.
+    func testRunWithNoStatementsIsNotUsable() {
+        let items = ["A", "B", "C"].map { symbol in
+            MagicInputs(symbol: symbol, name: symbol, statementsAvailable: false, price: 10,
+                        dilutedShares: 10, ebit: nil, totalDebt: nil, cash: nil,
+                        currentAssets: nil, currentLiabilities: nil, currentDebt: nil, netPPE: nil)
+        }
+        let ranking = MagicFormula.rank(items)
+
+        XCTAssertTrue(ranking.rows.isEmpty)
+        XCTAssertEqual(ranking.excluded.count, 3)
+        XCTAssertFalse(MagicFormula.isUsable(ranking))
+    }
+
+    /// When the latest year has no share count, the share count's own newest value is used.
+    func testShareCountFallsBackToItsNewestValue() {
+        let inputs = MagicFormulaRunner.makeInputs(
+            symbol: "X.TO", name: "X", latest: ["annualPretaxIncome": 100], statementCurrency: "CAD",
+            price: 10, quoteCurrency: "CAD", usdToCad: nil, fallbackShares: 500,
+            sharesDiagnosis: "newest count is dated 2025-12-31")
+
+        XCTAssertEqual(inputs.dilutedShares, 500)
+        XCTAssertEqual(inputs.sharesDiagnosis, "newest count is dated 2025-12-31")
+    }
+
+    /// A name with no share count at all says why in its exclusion reason.
+    func testMissingShareCountReasonSaysWhy() {
+        let item = MagicInputs(symbol: "S", name: "S", statementsAvailable: true, price: 10,
+                               dilutedShares: nil, ebit: 20, totalDebt: 0, cash: 0,
+                               currentAssets: 50, currentLiabilities: 30, currentDebt: 0, netPPE: 30,
+                               sharesDiagnosis: "Yahoo reports no diluted share count for this name")
+        let ranking = MagicFormula.rank([item])
+
+        XCTAssertEqual(ranking.excluded.first?.reason,
+                       "Share count missing (Yahoo reports no diluted share count for this name)")
+    }
+
+    /// Three ranked names is the smallest usable ranking, so a run with three rows counts.
+    func testThreeRankedNamesAreUsable() {
+        let items = [
+            make("A", ebit: 20), make("B", ebit: 30), make("C", ebit: 40)
+        ]
+        let ranking = MagicFormula.rank(items)
+
+        XCTAssertEqual(ranking.rows.count, 3)
+        XCTAssertTrue(MagicFormula.isUsable(ranking))
     }
 
     /// Other income of exactly 20% of EBIT is excluded, because the rule is 20% or more. Just below it stays.
