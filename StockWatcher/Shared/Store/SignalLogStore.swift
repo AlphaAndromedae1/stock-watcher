@@ -114,6 +114,22 @@ public final class SignalLogStore: @unchecked Sendable {
         return added
     }
 
+    /// The newest logged session (yyyy-MM-dd) for each symbol.
+    public func lastLoggedDates() -> [String: String] {
+        lock.lock()
+        defer { lock.unlock() }
+        var out: [String: String] = [:]
+        for url in monthFiles() {
+            for line in readLines(url).dropFirst() {
+                let parts = line.split(separator: ",", maxSplits: 2)
+                guard parts.count >= 2 else { continue }
+                let symbol = String(parts[1])
+                out[symbol] = max(out[symbol] ?? "", String(parts[0]))
+            }
+        }
+        return out
+    }
+
     /// Days, rows and bytes on this phone.
     public struct Summary: Equatable, Sendable {
         public let days: Int
