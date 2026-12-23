@@ -1,5 +1,13 @@
 import Foundation
 
+/// Whether "Log now" or "Upload now" is running. Shared, so leaving the screen and coming back can't start a second run
+/// or upload half of one.
+@MainActor
+final class SignalLogActivity: ObservableObject {
+    static let shared = SignalLogActivity()
+    @Published var busy = false
+}
+
 /// One signal-log run followed by the upload. Used by the background task and by "Log now".
 ///
 /// The upload runs after the logging and never affects it. If no token is saved, the run just logs.

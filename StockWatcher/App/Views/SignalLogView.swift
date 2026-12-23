@@ -9,7 +9,7 @@ struct SignalLogView: View {
     @State private var exportFile: URL?
     @State private var hasToken = SignalUploadToken.load() != nil
     @State private var tokenText = ""
-    @State private var busy = false
+    @ObservedObject private var activity = SignalLogActivity.shared
     @State private var nextRun = SessionGuard.nextRunStart(after: Date())
     @State private var queued: Bool?
 
@@ -45,8 +45,8 @@ struct SignalLogView: View {
                 } else {
                     Text("No run yet").foregroundStyle(.secondary)
                 }
-                Button(busy ? "Working…" : "Log now") { logNow() }
-                    .disabled(busy)
+                Button(activity.busy ? "Working…" : "Log now") { logNow() }
+                    .disabled(activity.busy)
                 if let exportFile {
                     ShareLink("Export CSV", item: exportFile)
                 }
@@ -54,15 +54,15 @@ struct SignalLogView: View {
                 Text("Last run")
             } footer: {
                 Text("Each name's rating is saved once per completed session. Background runs are scheduled by iOS, most likely "
-                     + "overnight while the phone charges, so some days can be missed. Log now runs the same check here, and takes "
-                     + "a couple of minutes.")
+                     + "overnight while the phone charges, so some days can be missed. Log now runs the same check here. Keep the "
+                     + "app open for about 3 minutes; it uploads on its own when it finishes.")
             }
 
             Section {
                 if hasToken {
                     LabeledContent("Token", value: "Saved")
                     Button("Upload now") { uploadNow() }
-                        .disabled(busy)
+                        .disabled(activity.busy)
                     Button("Remove token", role: .destructive) {
                         SignalUploadToken.remove()
                         hasToken = false
@@ -93,6 +93,7 @@ struct SignalLogView: View {
         .navigationTitle("Signal log")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: reload)
+        .onChange(of: activity.busy) { _, _ in reload() }
     }
 
     @ViewBuilder
@@ -137,20 +138,21 @@ struct SignalLogView: View {
     }
 
     private func logNow() {
-        busy = true
+        activity.busy = true
+        // A locked screen suspends the app partway through the run.
+        UIApplication.shared.isIdleTimerDisabled = true
         Task {
             _ = await SignalLogJob.run()
-            busy = false
-            reload()
+            UIApplication.shared.isIdleTimerDisabled = false
+            activity.busy = false
         }
     }
 
     private func uploadNow() {
-        busy = true
+        activity.busy = true
         Task {
             _ = await SignalLogJob.uploadNow()
-            busy = false
-            reload()
+            activity.busy = false
         }
     }
 
