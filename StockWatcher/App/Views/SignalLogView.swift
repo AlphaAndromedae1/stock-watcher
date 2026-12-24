@@ -13,6 +13,9 @@ struct SignalLogView: View {
     /// The earliest time iOS may start the queued run. Nil when none is queued.
     @State private var nextRun: Date?
     @State private var queued: Bool?
+    @State private var lastAutomaticStart: Date?
+    @State private var lastAutomaticResult: String?
+    @State private var refreshAllowed = true
 
     var body: some View {
         List {
@@ -26,6 +29,15 @@ struct SignalLogView: View {
             Section {
                 LabeledContent("Next run", value: nextRunText)
                 LabeledContent("Queued with iOS", value: queuedText)
+                LabeledContent("Last automatic run",
+                               value: lastAutomaticStart?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
+                if let lastAutomaticResult {
+                    Text(lastAutomaticResult).font(.caption).foregroundStyle(.secondary)
+                }
+                if !refreshAllowed {
+                    Text("Background App Refresh is off for this app, so automatic runs can't start. Turn it on in the iPhone's Settings.")
+                        .font(.caption).foregroundStyle(.red)
+                }
             } footer: {
                 Text("iOS picks the exact time, usually overnight while the phone charges. Swiping the app away in the app switcher or "
                      + "Low Power Mode can stop it. If this says No, open the app once to queue the run.")
@@ -204,6 +216,9 @@ struct SignalLogView: View {
 
     private func reload() {
         checkQueued()
+        lastAutomaticStart = UserDefaults.standard.object(forKey: SignalLogBackground.lastStartKey) as? Date
+        lastAutomaticResult = UserDefaults.standard.string(forKey: SignalLogBackground.lastResultKey)
+        refreshAllowed = UIApplication.shared.backgroundRefreshStatus == .available
         summary = SignalLogStore.shared.summary()
         lastRun = SignalLogStore.shared.status()
         lastUpload = SignalUploader.lastStatus(directory: SignalLogStore.shared.directory)

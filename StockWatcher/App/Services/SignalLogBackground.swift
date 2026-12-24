@@ -6,6 +6,10 @@ import BackgroundTasks
 enum SignalLogBackground {
     static let identifier = "com.stockwatcher.signallog"
 
+    // The last run iOS started by itself, for the Signal log screen. "Log now" never writes these.
+    static let lastStartKey = "signalLog.automaticRun.start"
+    static let lastResultKey = "signalLog.automaticRun.result"
+
     /// Call once, from the app's init. Registering the same identifier twice is an error.
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
@@ -31,10 +35,17 @@ enum SignalLogBackground {
         request.requiresNetworkConnectivity = true
         request.requiresExternalPower = false
         request.earliestBeginDate = SessionGuard.nextRunStart(after: Date())
-        try? BGTaskScheduler.shared.submit(request)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            DebugLog.shared.record(.warning, category: "signal log", "The automatic run could not be queued: \(error.localizedDescription)")
+        }
     }
 
     private static func run(_ task: BGProcessingTask) {
+        // Written first, so a run iOS kills still leaves a mark.
+        UserDefaults.standard.set(Date(), forKey: lastStartKey)
+        record("Started, didn't finish")
         // Queue the next run before this one starts, so a crash or an expiry can't leave none queued.
         schedule()
         let work = Task(priority: .utility) { @MainActor in
@@ -43,14 +54,22 @@ enum SignalLogBackground {
                 do {
                     try await Task.sleep(nanoseconds: 5_000_000_000)
                 } catch {
+                    record("Ran out of time waiting for Log now")
                     task.setTaskCompleted(success: false)
                     return
                 }
             }
             let summary = await SignalLogJob.run()
             SignalLogActivity.shared.release()
+            record((Task.isCancelled ? "Cut off by iOS: " : "")
+                   + "\(summary.logged) logged, \(summary.upToDate) up to date, \(summary.failed) failed")
             task.setTaskCompleted(success: !summary.stoppedOnRateLimit && !summary.stoppedOffline && !Task.isCancelled)
         }
         task.expirationHandler = { work.cancel() }
+    }
+
+    private static func record(_ result: String) {
+        UserDefaults.standard.set(result, forKey: lastResultKey)
+        DebugLog.shared.record(.info, category: "signal log", "Automatic run: \(result)")
     }
 }
