@@ -201,7 +201,7 @@ final class SignalUploadTests: XCTestCase {
         writeLogFile("uploads.json", "{}")
         writeLogFile("notes.csv", "c\n")
         let names = SignalUploader.localFiles(in: dir).map(\.lastPathComponent)
-        XCTAssertEqual(names, ["prices-2026-12.csv", "signals-2026-12.csv"])
+        XCTAssertEqual(names, ["signals-2026-12.csv", "prices-2026-12.csv"])
     }
 
     func testTheLastStatusIsSaved() async {

@@ -246,14 +246,19 @@ public enum SignalUploader {
         return try? JSONDecoder().decode(UploadStatus.self, from: data)
     }
 
-    /// The signal and price files in the log folder, oldest month first.
+    /// The signal and price files in the log folder, oldest month first. Signals go first: prices can be fetched again,
+    /// so signals are what an upload that is cut off must not miss.
     static func localFiles(in directory: URL) -> [URL] {
         let all = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return all.filter { url in
             let name = url.lastPathComponent
             return url.pathExtension == "csv" && (name.hasPrefix("signals-") || name.hasPrefix("prices-"))
         }
-        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        .sorted {
+            let (a, b) = ($0.lastPathComponent, $1.lastPathComponent)
+            let (aIsSignals, bIsSignals) = (a.hasPrefix("signals-"), b.hasPrefix("signals-"))
+            return aIsSignals == bIsSignals ? a < b : aIsSignals
+        }
     }
 
     static func sha256Hex(_ data: Data) -> String {

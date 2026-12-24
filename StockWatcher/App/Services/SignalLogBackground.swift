@@ -17,8 +17,16 @@ enum SignalLogBackground {
         }
     }
 
-    /// Queues the next run. Called at launch, when the app goes to the background, and after each run, so one is always queued.
-    static func schedule() {
+    /// Queues a run if none is waiting. Called at launch and when the app goes to the background. Submitting again would
+    /// replace the waiting run, so opening the app in the evening would push that night's run to the next day.
+    static func scheduleIfNeeded() {
+        BGTaskScheduler.shared.getPendingTaskRequests { requests in
+            guard !requests.contains(where: { $0.identifier == identifier }) else { return }
+            schedule()
+        }
+    }
+
+    private static func schedule() {
         let request = BGProcessingTaskRequest(identifier: identifier)
         request.requiresNetworkConnectivity = true
         request.requiresExternalPower = false

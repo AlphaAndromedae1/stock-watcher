@@ -10,7 +10,8 @@ struct SignalLogView: View {
     @State private var hasToken = SignalUploadToken.load() != nil
     @State private var tokenText = ""
     @ObservedObject private var activity = SignalLogActivity.shared
-    @State private var nextRun = SessionGuard.nextRunStart(after: Date())
+    /// The earliest time iOS may start the queued run. Nil when none is queued.
+    @State private var nextRun: Date?
     @State private var queued: Bool?
 
     var body: some View {
@@ -23,10 +24,11 @@ struct SignalLogView: View {
             }
 
             Section {
-                LabeledContent("Next run", value: nextRun.formatted(date: .abbreviated, time: .shortened))
+                LabeledContent("Next run", value: nextRunText)
                 LabeledContent("Queued with iOS", value: queuedText)
             } footer: {
-                Text("iOS picks the exact time, usually overnight while the phone charges. If this says No, open the app once to queue the run.")
+                Text("iOS picks the exact time, usually overnight while the phone charges. Swiping the app away in the app switcher or "
+                     + "Low Power Mode can stop it. If this says No, open the app once to queue the run.")
             }
 
             Section {
@@ -54,6 +56,9 @@ struct SignalLogView: View {
                     }
                 } else {
                     Text("No run yet").foregroundStyle(.secondary)
+                }
+                if let lastRun, hasToken, !activity.busy {
+                    LabeledContent("Uploaded", value: uploadedText(since: lastRun.finishedAt))
                 }
                 Button(activity.busy ? activity.status ?? "Working…" : "Log now") { logNow() }
                     .disabled(activity.busy)
@@ -115,8 +120,12 @@ struct SignalLogView: View {
                     .font(.caption).foregroundStyle(.red)
             } else {
                 LabeledContent("Last upload", value: lastUpload.finishedAt.formatted(date: .abbreviated, time: .shortened))
-                LabeledContent("Sent", value: "\(lastUpload.uploaded.count) file(s)")
-                LabeledContent("Unchanged", value: "\(lastUpload.unchangedCount)")
+                if lastUpload.uploaded.isEmpty && lastUpload.failed.isEmpty {
+                    LabeledContent("Result", value: "Everything already uploaded")
+                } else {
+                    LabeledContent("Sent", value: "\(lastUpload.uploaded.count) file(s)")
+                    LabeledContent("Unchanged", value: "\(lastUpload.unchangedCount)")
+                }
                 if !lastUpload.failed.isEmpty {
                     Text("Not sent this time: \(lastUpload.failed.joined(separator: ", ")). The next run tries again.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -135,10 +144,23 @@ struct SignalLogView: View {
         }
     }
 
+    private func uploadedText(since runEnd: Date) -> String {
+        guard let lastUpload, lastUpload.finishedAt >= runEnd else { return "Not yet" }
+        return lastUpload.tokenRejected || !lastUpload.failed.isEmpty ? "Not all sent" : "Yes"
+    }
+
+    private var nextRunText: String {
+        guard let nextRun else { return "—" }
+        return nextRun > Date() ? "After \(nextRun.formatted(date: .abbreviated, time: .shortened))" : "When iOS allows"
+    }
+
     private func checkQueued() {
         BGTaskScheduler.shared.getPendingTaskRequests { requests in
-            let found = requests.contains { $0.identifier == SignalLogBackground.identifier }
-            DispatchQueue.main.async { queued = found }
+            let request = requests.first { $0.identifier == SignalLogBackground.identifier }
+            DispatchQueue.main.async {
+                queued = request != nil
+                nextRun = request?.earliestBeginDate
+            }
         }
     }
 
@@ -181,7 +203,6 @@ struct SignalLogView: View {
     }
 
     private func reload() {
-        nextRun = SessionGuard.nextRunStart(after: Date())
         checkQueued()
         summary = SignalLogStore.shared.summary()
         lastRun = SignalLogStore.shared.status()

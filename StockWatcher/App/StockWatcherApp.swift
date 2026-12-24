@@ -22,11 +22,11 @@ struct StockWatcherApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
                         AppBackground.schedule()
-                        SignalLogBackground.schedule()
+                        SignalLogBackground.scheduleIfNeeded()
                     }
                 }
                 .task {
-                    SignalLogBackground.schedule()
+                    SignalLogBackground.scheduleIfNeeded()
                     // Keep the on-device cache from growing: drop anything untouched for a week.
                     await Task.detached(priority: .utility) {
                         _ = DataCache.shared.purge(olderThan: 7 * 24 * 60 * 60)
