@@ -45,7 +45,7 @@ struct SignalLogView: View {
                 } else {
                     Text("No run yet").foregroundStyle(.secondary)
                 }
-                Button(activity.busy ? "Working…" : "Log now") { logNow() }
+                Button(logButtonTitle) { logNow() }
                     .disabled(activity.busy)
                 if let exportFile {
                     ShareLink("Export CSV", item: exportFile)
@@ -54,8 +54,8 @@ struct SignalLogView: View {
                 Text("Last run")
             } footer: {
                 Text("Each name's rating is saved once per completed session. Background runs are scheduled by iOS, most likely "
-                     + "overnight while the phone charges, so some days can be missed. Log now runs the same check here. Keep the "
-                     + "app open for about 3 minutes; it uploads on its own when it finishes.")
+                     + "overnight while the phone charges, so some days can be missed. Log now runs the same check here, but only "
+                     + "while the app is open: leaving it pauses the run. Stay for about 2 minutes; it uploads when it finishes.")
             }
 
             Section {
@@ -137,14 +137,33 @@ struct SignalLogView: View {
         hasToken = SignalUploadToken.save(token)
     }
 
+    private var logButtonTitle: String {
+        guard activity.busy else { return "Log now" }
+        guard let done = activity.progress else { return "Working…" }
+        return "Working… \(done) of \(TSXCatalog.all.count)"
+    }
+
     private func logNow() {
         activity.busy = true
         // A locked screen suspends the app partway through the run.
         UIApplication.shared.isIdleTimerDisabled = true
+        activity.progress = 0
+        // A little more time if the app is left. iOS ends the app if this isn't ended when it expires.
+        var extra = UIBackgroundTaskIdentifier.invalid
+        let endExtra = {
+            guard extra != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(extra)
+            extra = .invalid
+        }
+        extra = UIApplication.shared.beginBackgroundTask(expirationHandler: endExtra)
         Task {
-            _ = await SignalLogJob.run()
+            _ = await SignalLogJob.run { done in
+                Task { @MainActor in SignalLogActivity.shared.progress = done }
+            }
             UIApplication.shared.isIdleTimerDisabled = false
+            activity.progress = nil
             activity.busy = false
+            endExtra()
         }
     }
 

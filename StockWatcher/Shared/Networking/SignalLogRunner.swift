@@ -22,8 +22,11 @@ public enum SignalLogRunner {
     static let stopAfterRateLimits = 4
 
     /// Runs the whole catalog. Honours cancellation: the rows already logged stay, and the run reports that it was cancelled.
-    public static func run(store: SignalLogStore = .shared) async -> Summary {
+    /// `onProgress` gets the number of names handled so far.
+    public static func run(store: SignalLogStore = .shared,
+                           onProgress: (@Sendable (Int) -> Void)? = nil) async -> Summary {
         var summary = Summary()
+        var handled = 0
         var rateLimitsInARow = 0
         for entry in stalestFirst(TSXCatalog.all, lastLogged: store.lastLoggedDates()) {
             if Task.isCancelled {
@@ -34,6 +37,8 @@ public enum SignalLogRunner {
             // Saved name by name, so a run iOS cuts off keeps what it fetched. One name's year comes from one fetch,
             // so its rows share one adjustment.
             store.upsertPrices(prices)
+            handled += 1
+            onProgress?(handled)
             switch outcome {
             case .logged:
                 summary.logged += 1
