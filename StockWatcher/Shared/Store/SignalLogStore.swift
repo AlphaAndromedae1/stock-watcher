@@ -48,13 +48,21 @@ public struct SignalLogStatus: Codable, Equatable, Sendable {
     public let skipped: Int
     public let stoppedOnRateLimit: Bool
     public let cancelled: Bool
+    // Optional so a status saved by an earlier build still reads.
+    public let failed: Int?
+    public let upToDate: Int?
+    public let stoppedOffline: Bool?
 
-    public init(finishedAt: Date, logged: Int, skipped: Int, stoppedOnRateLimit: Bool, cancelled: Bool) {
+    public init(finishedAt: Date, logged: Int, skipped: Int, stoppedOnRateLimit: Bool, cancelled: Bool,
+                failed: Int? = nil, upToDate: Int? = nil, stoppedOffline: Bool? = nil) {
         self.finishedAt = finishedAt
         self.logged = logged
         self.skipped = skipped
         self.stoppedOnRateLimit = stoppedOnRateLimit
         self.cancelled = cancelled
+        self.failed = failed
+        self.upToDate = upToDate
+        self.stoppedOffline = stoppedOffline
     }
 }
 
@@ -116,10 +124,19 @@ public final class SignalLogStore: @unchecked Sendable {
 
     /// The newest logged session (yyyy-MM-dd) for each symbol.
     public func lastLoggedDates() -> [String: String] {
+        newestDates(prefix: "signals-")
+    }
+
+    /// The newest saved price session for each symbol.
+    public func lastPriceDates() -> [String: String] {
+        newestDates(prefix: "prices-")
+    }
+
+    private func newestDates(prefix: String) -> [String: String] {
         lock.lock()
         defer { lock.unlock() }
         var out: [String: String] = [:]
-        for url in monthFiles() {
+        for url in monthFiles(prefix) {
             for line in readLines(url).dropFirst() {
                 let parts = line.split(separator: ",", maxSplits: 2)
                 guard parts.count >= 2 else { continue }
@@ -216,9 +233,9 @@ public final class SignalLogStore: @unchecked Sendable {
         directory.appendingPathComponent("signals-\(month).csv")
     }
 
-    private func monthFiles() -> [URL] {
+    private func monthFiles(_ prefix: String = "signals-") -> [URL] {
         let all = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        return all.filter { $0.lastPathComponent.hasPrefix("signals-") && $0.pathExtension == "csv" }
+        return all.filter { $0.lastPathComponent.hasPrefix(prefix) && $0.pathExtension == "csv" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 

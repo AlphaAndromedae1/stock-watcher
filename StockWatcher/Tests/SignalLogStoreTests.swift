@@ -37,8 +37,27 @@ final class SignalLogStoreTests: XCTestCase {
     func testARunStartsWithTheStalestNames() {
         let entries = Array(TSXCatalog.all.prefix(4))
         let last = [entries[0].symbol: "2026-12-02", entries[1].symbol: "2026-12-01", entries[3].symbol: "2026-12-02"]
-        XCTAssertEqual(SignalLogRunner.stalestFirst(entries, lastLogged: last).map(\.symbol),
-                       [2, 1, 0, 3].map { entries[$0].symbol })
+        XCTAssertEqual(SignalLogRunner.pending(entries, lastLogged: last, lastPriced: last, target: "2026-12-03")
+                        .map(\.symbol), [2, 1, 0, 3].map { entries[$0].symbol })
+    }
+
+    func testANameIsDoneOnlyWithBothItsRatingAndItsPrice() {
+        let entries = Array(TSXCatalog.all.prefix(2))
+        let logged = [entries[0].symbol: "2026-12-02", entries[1].symbol: "2026-12-02"]
+        let priced = [entries[0].symbol: "2026-12-02", entries[1].symbol: "2026-12-01"]
+        XCTAssertEqual(SignalLogRunner.pending(entries, lastLogged: logged, lastPriced: priced, target: "2026-12-02")
+                        .map(\.symbol), [entries[1].symbol])
+    }
+
+    func testPriceDatesComeFromThePriceFiles() {
+        store.upsertPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 1)])
+        XCTAssertEqual(store.lastPriceDates(), ["RY.TO": "2026-12-01"])
+        XCTAssertEqual(store.lastLoggedDates(), [:])
+    }
+
+    func testAStatusFromAnEarlierBuildStillReads() throws {
+        let old = Data(#"{"finishedAt":0,"logged":3,"skipped":1,"stoppedOnRateLimit":false,"cancelled":false}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(SignalLogStatus.self, from: old).failed)
     }
 
     func testWritesTheHeaderAndTheRow() {

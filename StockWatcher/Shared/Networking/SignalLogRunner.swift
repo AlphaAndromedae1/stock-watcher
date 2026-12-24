@@ -3,7 +3,7 @@ import Foundation
 /// Rates every catalog name from its finished sessions and appends the results to the signal log.
 ///
 /// It uses the app's rating code and calls the chart endpoint directly, so it doesn't read or fill the daily-bar cache.
-/// It stops after four rate-limited names in a row and keeps what it has. Each rate-limited request still writes its usual
+/// It stops after four rate-limited names, or three network failures, in a row and keeps what it has. Each rate-limited request still writes its usual
 /// warning to the error log, but the run adds one summary line of its own.
 public enum SignalLogRunner {
     public struct Summary: Equatable, Sendable {
@@ -11,24 +11,34 @@ public enum SignalLogRunner {
         public var skipped = 0
         public var stoppedOnRateLimit = false
         public var cancelled = false
+        public var failed = 0
+        public var upToDate = 0
+        public var stoppedOffline = false
     }
 
     private enum Outcome {
-        case logged, skipped, rateLimited
+        case logged, unchanged, skipped, rateLimited, offline, failed
     }
 
     /// Pause between names, so Yahoo doesn't rate-limit the run.
     static let pauseNanoseconds: UInt64 = 1_500_000_000
     static let stopAfterRateLimits = 4
+    static let stopAfterNetworkFailures = 3
 
-    /// Runs the whole catalog. Honours cancellation: the rows already logged stay, and the run reports that it was cancelled.
-    /// `onProgress` gets the number of names handled so far.
+    /// Runs the names that don't have the last finished session yet. Honours cancellation: the rows already logged stay,
+    /// and the run reports that it was cancelled. `onProgress` gets the names done so far and the catalog's size.
     public static func run(store: SignalLogStore = .shared,
-                           onProgress: (@Sendable (Int) -> Void)? = nil) async -> Summary {
+                           onProgress: (@Sendable (Int, Int) async -> Void)? = nil) async -> Summary {
         var summary = Summary()
-        var handled = 0
+        let todo = pending(TSXCatalog.all, lastLogged: store.lastLoggedDates(), lastPriced: store.lastPriceDates(),
+                           target: dayString(SessionGuard.lastFinalSession(now: Date())))
+        let total = TSXCatalog.all.count
+        summary.upToDate = total - todo.count
+        var handled = summary.upToDate
         var rateLimitsInARow = 0
-        for entry in stalestFirst(TSXCatalog.all, lastLogged: store.lastLoggedDates()) {
+        var networkFailuresInARow = 0
+        await onProgress?(handled, total)
+        for entry in todo {
             if Task.isCancelled {
                 summary.cancelled = true
                 break
@@ -37,40 +47,54 @@ public enum SignalLogRunner {
             // Saved name by name, so a run iOS cuts off keeps what it fetched. One name's year comes from one fetch,
             // so its rows share one adjustment.
             store.upsertPrices(prices)
-            handled += 1
-            onProgress?(handled)
-            switch outcome {
-            case .logged:
-                summary.logged += 1
-                rateLimitsInARow = 0
-            case .skipped:
-                summary.skipped += 1
-                rateLimitsInARow = 0
-            case .rateLimited:
-                rateLimitsInARow += 1
+            // A fetch cut off by cancellation isn't a failure.
+            if Task.isCancelled && prices.isEmpty {
+                summary.cancelled = true
+                break
             }
+            handled += 1
+            await onProgress?(handled, total)
+            switch outcome {
+            case .logged: summary.logged += 1
+            case .unchanged: summary.upToDate += 1
+            case .skipped: summary.skipped += 1
+            case .offline, .failed: summary.failed += 1
+            case .rateLimited: break
+            }
+            rateLimitsInARow = outcome == .rateLimited ? rateLimitsInARow + 1 : 0
+            networkFailuresInARow = outcome == .offline ? networkFailuresInARow + 1 : 0
             if rateLimitsInARow >= stopAfterRateLimits {
                 summary.stoppedOnRateLimit = true
+                break
+            }
+            if networkFailuresInARow >= stopAfterNetworkFailures {
+                summary.stoppedOffline = true
                 break
             }
             try? await Task.sleep(nanoseconds: pauseNanoseconds)
         }
 
         store.save(status: SignalLogStatus(finishedAt: Date(), logged: summary.logged, skipped: summary.skipped,
-                                           stoppedOnRateLimit: summary.stoppedOnRateLimit, cancelled: summary.cancelled))
-        var line = "Logged \(summary.logged), skipped \(summary.skipped)"
+                                           stoppedOnRateLimit: summary.stoppedOnRateLimit, cancelled: summary.cancelled,
+                                           failed: summary.failed, upToDate: summary.upToDate,
+                                           stoppedOffline: summary.stoppedOffline))
+        var line = "Logged \(summary.logged), up to date \(summary.upToDate), skipped \(summary.skipped), failed \(summary.failed)"
         if summary.stoppedOnRateLimit { line += ", stopped on rate limits" }
+        if summary.stoppedOffline { line += ", stopped on network failures" }
         if summary.cancelled { line += ", cancelled" }
         DebugLog.shared.record(.info, category: "signal log", line)
         return summary
     }
 
-    /// Names never logged come first, then the longest ago, so a run picks up where a cut-off run stopped. Catalog order
-    /// breaks ties.
-    static func stalestFirst(_ entries: [TSXCatalog.Entry], lastLogged: [String: String]) -> [TSXCatalog.Entry] {
-        entries.enumerated().sorted {
-            (lastLogged[$0.element.symbol] ?? "", $0.offset) < (lastLogged[$1.element.symbol] ?? "", $1.offset)
-        }.map(\.element)
+    /// The names whose rating or price is older than `target`. A name is only as current as the older of the two.
+    /// Never logged comes first, then the longest ago; catalog order breaks ties.
+    static func pending(_ entries: [TSXCatalog.Entry], lastLogged: [String: String], lastPriced: [String: String],
+                        target: String) -> [TSXCatalog.Entry] {
+        entries.enumerated()
+            .map { (date: min(lastLogged[$1.symbol] ?? "", lastPriced[$1.symbol] ?? ""), offset: $0, entry: $1) }
+            .filter { $0.date < target }
+            .sorted { ($0.date, $0.offset) < ($1.date, $1.offset) }
+            .map(\.entry)
     }
 
     /// Rates one name and returns its outcome, plus the year of prices it fetched, adjusted for dividends and splits.
@@ -96,12 +120,14 @@ public enum SignalLogRunner {
                                 avg: rating.summaryAverage, rec: rating.summary.label, flow: rating.flow.label,
                                 setups: setups, close: last.close,
                                 fetchedAt: ISO8601DateFormatter().string(from: fetched))
-            store.append([row])
-            return (.logged, prices)
+            return (store.append([row]) > 0 ? .logged : .unchanged, prices)
         } catch YahooError.http(429) {
             return (.rateLimited, [])
+        } catch is URLError {
+            return (.offline, [])
         } catch {
-            return (.skipped, [])
+            // Yahoo answered, but not with usable data for this name.
+            return (.failed, [])
         }
     }
 

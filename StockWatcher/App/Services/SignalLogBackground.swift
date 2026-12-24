@@ -29,9 +29,19 @@ enum SignalLogBackground {
     private static func run(_ task: BGProcessingTask) {
         // Queue the next run before this one starts, so a crash or an expiry can't leave none queued.
         schedule()
-        let work = Task.detached(priority: .utility) {
+        let work = Task(priority: .utility) { @MainActor in
+            // A "Log now" run that iOS suspended resumes in this same time, so wait for it rather than exit.
+            while !SignalLogActivity.shared.claim() {
+                do {
+                    try await Task.sleep(nanoseconds: 5_000_000_000)
+                } catch {
+                    task.setTaskCompleted(success: false)
+                    return
+                }
+            }
             let summary = await SignalLogJob.run()
-            task.setTaskCompleted(success: !summary.stoppedOnRateLimit)
+            SignalLogActivity.shared.release()
+            task.setTaskCompleted(success: !summary.stoppedOnRateLimit && !summary.stoppedOffline && !Task.isCancelled)
         }
         task.expirationHandler = { work.cancel() }
     }

@@ -64,7 +64,7 @@ public struct GitHubContents: Sendable {
         self.repo = repo
     }
 
-    enum Lookup: Equatable { case found(sha: String), missing, rejected, failed(Int?) }
+    enum Lookup: Equatable { case found(sha: String, content: Data?), missing, rejected, failed(Int?) }
     enum Put: Equatable { case ok, conflict, rejected, failed(Int?) }
 
     func url(for path: String) -> URL? {
@@ -74,6 +74,9 @@ public struct GitHubContents: Sendable {
     func request(_ method: String, _ url: URL, body: Data? = nil) -> URLRequest {
         var req = URLRequest(url: url)
         req.httpMethod = method
+        // GitHub lets a reply be cached for a minute, and a cached sha or file would be out of date.
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 20
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
@@ -92,8 +95,11 @@ public struct GitHubContents: Sendable {
             let (data, http) = try await transport.send(request("GET", url))
             switch http.statusCode {
             case 200:
-                guard let sha = Self.sha(from: data) else { return .failed(200) }
-                return .found(sha: sha)
+                guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let sha = object["sha"] as? String else { return .failed(200) }
+                let content = (object["content"] as? String)
+                    .flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
+                return .found(sha: sha, content: content)
             case 404: return .missing
             case 401, 403: return .rejected
             default: return .failed(http.statusCode)
@@ -113,7 +119,8 @@ public struct GitHubContents: Sendable {
             switch http.statusCode {
             case 200, 201: return .ok
             case 409, 422: return .conflict
-            case 401, 403: return .rejected
+            // GitHub answers 404 to a write when the token can't see the repository.
+            case 401, 403, 404: return .rejected
             default: return .failed(http.statusCode)
             }
         } catch {
@@ -121,8 +128,20 @@ public struct GitHubContents: Sendable {
         }
     }
 
-    static func sha(from data: Data) -> String? {
-        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["sha"] as? String
+    /// GitHub's rows, then the phone's rows for names and days GitHub doesn't have, so a reinstalled or restored app
+    /// can't remove history. The row uploaded first wins. Nil when GitHub's copy can't be read as the same kind of file.
+    static func merged(remote: Data, local: Data) -> Data? {
+        func lines(_ data: Data) -> [Substring] {
+            String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
+        }
+        func key(_ line: Substring) -> String {
+            line.split(separator: ",", maxSplits: 2).prefix(2).joined(separator: ",")
+        }
+        let old = lines(remote), new = lines(local)
+        guard let header = new.first, old.first == header else { return nil }
+        let kept = Set(old.dropFirst().map(key))
+        let added = new.dropFirst().filter { !kept.contains(key($0)) }
+        return Data(((old + added).joined(separator: "\n") + "\n").utf8)
     }
 
     static func body(content: Data, sha: String?, message: String) -> Data? {
@@ -138,32 +157,32 @@ extension GitHubContents {
     func upload(file: String, content: Data) async -> UploadOutcome {
         let path = "\(UploadTarget.folder)/\(file)"
         let message = "Phone upload: \(file)"
-        var sha: String?
-        switch await lookup(path) {
-        case .found(let found): sha = found
-        case .missing: sha = nil
-        case .rejected: return .tokenRejected
-        case .failed(let code): return .failed(file: file, status: code)
-        }
-        for attempt in 1...2 {
-            switch await put(path, content: content, sha: sha, message: message) {
-            case .ok:
-                return .uploaded(file: file)
-            case .rejected:
-                return .tokenRejected
-            case .failed(let code):
-                return .failed(file: file, status: code)
-            case .conflict:
-                if attempt == 2 { return .failed(file: file, status: 409) }
-                switch await lookup(path) {
-                case .found(let found): sha = found
-                case .missing: sha = nil
-                case .rejected: return .tokenRejected
-                case .failed(let code): return .failed(file: file, status: code)
+        // A second attempt only after a conflict, with the file looked up again.
+        for _ in 1...2 {
+            var sha: String?
+            var body = content
+            switch await lookup(path) {
+            case .found(let found, let remote):
+                sha = found
+                // Price files are replaced whole: mixing two runs' rows would mix their dividend adjustments.
+                if file.hasPrefix("signals-") {
+                    guard let remote, let merged = Self.merged(remote: remote, local: content) else {
+                        return .failed(file: file, status: 200)
+                    }
+                    body = merged
                 }
+            case .missing: sha = nil
+            case .rejected: return .tokenRejected
+            case .failed(let code): return .failed(file: file, status: code)
+            }
+            switch await put(path, content: body, sha: sha, message: message) {
+            case .ok: return .uploaded(file: file)
+            case .rejected: return .tokenRejected
+            case .failed(let code): return .failed(file: file, status: code)
+            case .conflict: continue
             }
         }
-        return .failed(file: file, status: nil)
+        return .failed(file: file, status: 409)
     }
 }
 
@@ -181,6 +200,7 @@ public enum SignalUploader {
         var failed: [String] = []
         var unchanged = 0
         var rejected = false
+        var offline = false
 
         for file in localFiles(in: directory) {
             guard let data = try? Data(contentsOf: file), !data.isEmpty else { continue }
@@ -190,6 +210,12 @@ public enum SignalUploader {
                 unchanged += 1
                 continue
             }
+            // With no connection every other file would only wait for its own timeout.
+            if offline {
+                failed.append(name)
+                continue
+            }
+            if Task.isCancelled { break }
             switch await client.upload(file: name, content: data) {
             case .uploaded:
                 uploaded.append(name)
@@ -197,14 +223,17 @@ public enum SignalUploader {
                 saveState(state, directory)
             case .tokenRejected:
                 rejected = true
-            case .failed:
+            case .failed(_, let code):
                 failed.append(name)
+                offline = code == nil
             }
             if rejected { break }
         }
 
         let status = UploadStatus(finishedAt: now, uploaded: uploaded, failed: failed,
                                   unchangedCount: unchanged, tokenRejected: rejected)
+        // A run iOS cancelled says nothing about GitHub, so the last real result stays.
+        if Task.isCancelled { return status }
         saveStatus(status, directory)
         var line = "Uploaded \(uploaded.count), unchanged \(unchanged), failed \(failed.count)"
         if rejected { line += ", token rejected" }

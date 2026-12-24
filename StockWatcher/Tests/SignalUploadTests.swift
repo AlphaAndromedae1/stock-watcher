@@ -53,6 +53,16 @@ final class SignalUploadTests: XCTestCase {
         return (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
     }
 
+    /// GitHub's reply to a lookup of an existing file.
+    private func existing(_ sha: String, _ text: String = "date,symbol\n") -> Data {
+        reply(["sha": sha, "content": Data(text.utf8).base64EncodedString(options: .lineLength64Characters)])
+    }
+
+    private func sentText(_ sent: FakeTransport.Sent) -> String {
+        let base64 = bodyObject(sent)["content"] as? String ?? ""
+        return String(decoding: Data(base64Encoded: base64) ?? Data(), as: UTF8.self)
+    }
+
     private let file = "signals-2026-12.csv"
     private let fileContent = Data("date,symbol\n2026-12-01,RY.TO\n".utf8)
 
@@ -74,15 +84,15 @@ final class SignalUploadTests: XCTestCase {
     }
 
     func testExistingFileIsReplacedUsingItsSha() async {
-        let transport = FakeTransport([(200, reply(["sha": "abc"])), (200, reply([:]))])
+        let transport = FakeTransport([(200, existing("abc")), (200, reply([:]))])
         let outcome = await client(transport).upload(file: file, content: fileContent)
         XCTAssertEqual(outcome, .uploaded(file: file))
         XCTAssertEqual(bodyObject(transport.sent[1])["sha"] as? String, "abc")
     }
 
     func testAConflictFetchesTheShaOnceMoreAndRetriesOnce() async {
-        let transport = FakeTransport([(200, reply(["sha": "sha1"])), (409, reply([:])),
-                                       (200, reply(["sha": "sha2"])), (200, reply([:]))])
+        let transport = FakeTransport([(200, existing("sha1")), (409, reply([:])),
+                                       (200, existing("sha2")), (200, reply([:]))])
         let outcome = await client(transport).upload(file: file, content: fileContent)
         XCTAssertEqual(outcome, .uploaded(file: file))
         XCTAssertEqual(transport.sent.count, 4)
@@ -90,8 +100,8 @@ final class SignalUploadTests: XCTestCase {
     }
 
     func testTwoConflictsInARowFailTheFile() async {
-        let transport = FakeTransport([(200, reply(["sha": "sha1"])), (409, reply([:])),
-                                       (200, reply(["sha": "sha2"])), (409, reply([:]))])
+        let transport = FakeTransport([(200, existing("sha1")), (409, reply([:])),
+                                       (200, existing("sha2")), (409, reply([:]))])
         let outcome = await client(transport).upload(file: file, content: fileContent)
         XCTAssertEqual(outcome, .failed(file: file, status: 409))
     }
@@ -113,6 +123,27 @@ final class SignalUploadTests: XCTestCase {
         let transport = FakeTransport([(404, reply([:])), (500, reply([:]))])
         let outcome = await client(transport).upload(file: file, content: fileContent)
         XCTAssertEqual(outcome, .failed(file: file, status: 500))
+    }
+
+    func testRowsOnlyOnGitHubSurviveAndItsRowWinsAClash() async {
+        let remote = "date,symbol,rec\n2026-12-01,RY.TO,Buy\n2026-12-01,TD.TO,Sell\n"
+        let local = Data("date,symbol,rec\n2026-12-01,RY.TO,Neutral\n2026-12-02,RY.TO,Buy\n".utf8)
+        let transport = FakeTransport([(200, existing("a", remote)), (200, reply([:]))])
+        _ = await client(transport).upload(file: file, content: local)
+        XCTAssertEqual(sentText(transport.sent[1]), remote + "2026-12-02,RY.TO,Buy\n")
+    }
+
+    func testASignalFileThatCannotBeReadIsNotOverwritten() async {
+        let transport = FakeTransport([(200, reply(["sha": "a", "content": ""]))])
+        let outcome = await client(transport).upload(file: file, content: fileContent)
+        XCTAssertEqual(outcome, .failed(file: file, status: 200))
+        XCTAssertEqual(transport.sent.count, 1)
+    }
+
+    func testAWriteThatAnswersNotFoundIsATokenProblem() async {
+        let transport = FakeTransport([(404, reply([:])), (404, reply([:]))])
+        let outcome = await client(transport).upload(file: file, content: fileContent)
+        XCTAssertEqual(outcome, .tokenRejected)
     }
 
     // MARK: - A whole run
@@ -139,7 +170,7 @@ final class SignalUploadTests: XCTestCase {
         _ = await SignalUploader.run(directory: dir, token: "t",
                                      transport: FakeTransport([(404, reply([:])), (201, reply([:]))]))
         writeLogFile(file, "date,symbol\n2026-12-01,RY.TO\n2026-12-02,RY.TO\n")
-        let transport = FakeTransport([(200, reply(["sha": "old"])), (200, reply([:]))])
+        let transport = FakeTransport([(200, existing("old")), (200, reply([:]))])
         let status = await SignalUploader.run(directory: dir, token: "t", transport: transport)
         XCTAssertEqual(status.uploaded, [file])
         XCTAssertEqual(bodyObject(transport.sent[1])["sha"] as? String, "old")
@@ -153,6 +184,15 @@ final class SignalUploadTests: XCTestCase {
         XCTAssertTrue(status.tokenRejected)
         XCTAssertEqual(transport.sent.count, 1, "the second file must not be tried with a rejected token")
         XCTAssertEqual(status.uploaded, [])
+    }
+
+    func testWithNoConnectionOnlyOneFileIsTried() async {
+        writeLogFile("signals-2026-11.csv", "a\n")
+        writeLogFile("signals-2026-12.csv", "b\n")
+        let transport = FakeTransport([])
+        let status = await SignalUploader.run(directory: dir, token: "t", transport: transport)
+        XCTAssertEqual(transport.sent.count, 1)
+        XCTAssertEqual(status.failed, ["signals-2026-11.csv", "signals-2026-12.csv"])
     }
 
     func testOnlySignalAndPriceFilesAreUploaded() async {

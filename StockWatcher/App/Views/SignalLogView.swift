@@ -33,7 +33,17 @@ struct SignalLogView: View {
                 if let lastRun {
                     LabeledContent("Finished", value: lastRun.finishedAt.formatted(date: .abbreviated, time: .shortened))
                     LabeledContent("Logged", value: "\(lastRun.logged)")
+                    if let upToDate = lastRun.upToDate {
+                        LabeledContent("Already up to date", value: "\(upToDate)")
+                    }
                     LabeledContent("Skipped", value: "\(lastRun.skipped)")
+                    if let failed = lastRun.failed, failed > 0 {
+                        LabeledContent("Failed to fetch", value: "\(failed)")
+                    }
+                    if lastRun.stoppedOffline == true {
+                        Text("The connection kept failing, so this run stopped early. Try again when you're online.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if lastRun.stoppedOnRateLimit {
                         Text("Yahoo rate-limited this run, so it stopped early. The next run continues.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -45,7 +55,7 @@ struct SignalLogView: View {
                 } else {
                     Text("No run yet").foregroundStyle(.secondary)
                 }
-                Button(logButtonTitle) { logNow() }
+                Button(activity.busy ? activity.status ?? "Working…" : "Log now") { logNow() }
                     .disabled(activity.busy)
                 if let exportFile {
                     ShareLink("Export CSV", item: exportFile)
@@ -67,7 +77,8 @@ struct SignalLogView: View {
                         SignalUploadToken.remove()
                         hasToken = false
                     }
-                } else {
+                }
+                if !hasToken || lastUpload?.tokenRejected == true {
                     SecureField("GitHub token", text: $tokenText)
                         .textContentType(.password)
                         .autocorrectionDisabled()
@@ -100,7 +111,7 @@ struct SignalLogView: View {
     private var uploadSummary: some View {
         if let lastUpload {
             if lastUpload.tokenRejected {
-                Text("The token was rejected. Create a new token and save it again.")
+                Text("The token was rejected, or can't write to the data repository. Paste a new one and save it.")
                     .font(.caption).foregroundStyle(.red)
             } else {
                 LabeledContent("Last upload", value: lastUpload.finishedAt.formatted(date: .abbreviated, time: .shortened))
@@ -137,17 +148,22 @@ struct SignalLogView: View {
         hasToken = SignalUploadToken.save(token)
     }
 
-    private var logButtonTitle: String {
-        guard activity.busy else { return "Log now" }
-        guard let done = activity.progress else { return "Working…" }
-        return "Working… \(done) of \(TSXCatalog.all.count)"
+    private func logNow() {
+        runKeptAwake {
+            _ = await SignalLogJob.run { SignalLogActivity.shared.status = $0 }
+        }
     }
 
-    private func logNow() {
-        activity.busy = true
+    private func uploadNow() {
+        runKeptAwake {
+            _ = await SignalLogJob.uploadNow()
+        }
+    }
+
+    private func runKeptAwake(_ work: @escaping () async -> Void) {
+        guard activity.claim() else { return }
         // A locked screen suspends the app partway through the run.
         UIApplication.shared.isIdleTimerDisabled = true
-        activity.progress = 0
         // A little more time if the app is left. iOS ends the app if this isn't ended when it expires.
         var extra = UIBackgroundTaskIdentifier.invalid
         let endExtra = {
@@ -157,21 +173,10 @@ struct SignalLogView: View {
         }
         extra = UIApplication.shared.beginBackgroundTask(expirationHandler: endExtra)
         Task {
-            _ = await SignalLogJob.run { done in
-                Task { @MainActor in SignalLogActivity.shared.progress = done }
-            }
+            await work()
             UIApplication.shared.isIdleTimerDisabled = false
-            activity.progress = nil
-            activity.busy = false
+            activity.release()
             endExtra()
-        }
-    }
-
-    private func uploadNow() {
-        activity.busy = true
-        Task {
-            _ = await SignalLogJob.uploadNow()
-            activity.busy = false
         }
     }
 
