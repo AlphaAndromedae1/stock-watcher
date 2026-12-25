@@ -50,6 +50,20 @@ final class ScreenshotTests: XCTestCase {
         attach(app, name: "04-ideas")
     }
 
+    /// The Ideas tab in dark mode with the cards iOS 17 to 25 gets. The tab bar still looks like the simulator's iOS.
+    func testIdeasWithClassicCards() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestSampleData", "-UITestClassicCards"]
+        app.launch()
+        app.tabBars.buttons["Ideas"].tap()
+        XCTAssertTrue(app.staticTexts["Recommended Buys"].waitForExistence(timeout: 60), "Recommended Buys did not load")
+        attach(app, name: "05-ideas-classic-dark")
+        app.swipeUp()
+        attach(app, name: "06-ideas-classic-dark-scrolled")
+    }
+
     /// Scrolls up until the element can be tapped or read, with a limit so a missing element fails rather than hangs.
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
         // Small, slow swipes in either direction, until the title sits near the top of the screen. The chart and its

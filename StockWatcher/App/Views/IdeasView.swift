@@ -72,24 +72,26 @@ struct IdeasView: View {
                                 .accessibilityLabel(trend.detail)
                         }
                     }
-                    .frame(minWidth: 72, alignment: .leading)
+                    .frame(minWidth: 72, maxHeight: .infinity, alignment: .topLeading)
                     .padding(10)
                     .cardSurface(cornerRadius: 12)
                 }
             }
-            .padding(.horizontal, 2)
+            .fixedSize(horizontal: false, vertical: true) // every tile as tall as the tallest
         }
+        .scrollClipDisabled() // tiles run to the screen's edge instead of being cut at the padding
     }
 
     private var recommendedCard: some View {
-        Card {
+        let buys = model.recommendedBuys
+        return Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Label("Recommended Buys", systemImage: "sparkles")
                         .font(.headline)
                     Spacer()
-                    if !model.recommendedBuys.isEmpty {
-                        Text("\(model.recommendedBuys.count)")
+                    if !buys.isEmpty {
+                        Text("\(buys.count)")
                             .font(.caption.bold())
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.quaternary, in: Capsule())
@@ -103,7 +105,7 @@ struct IdeasView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 8)
-                } else if model.recommendedBuys.isEmpty {
+                } else if buys.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("No buy-rated TSX names right now.")
                             .font(.subheadline.weight(.medium))
@@ -113,14 +115,14 @@ struct IdeasView: View {
                 } else {
                     Text("Highest technical ratings across the TSX right now, best first.")
                         .font(.caption).foregroundStyle(.secondary)
-                    ForEach(Array(model.recommendedBuys.enumerated()), id: \.element.id) { index, idea in
+                    ForEach(Array(buys.enumerated()), id: \.element.id) { index, idea in
                         NavigationLink {
                             StockDetailView(symbol: idea.entry.symbol, name: idea.entry.name)
                         } label: {
                             ideaRow(idea)
                         }
                         .buttonStyle(.plain)
-                        if index < model.recommendedBuys.count - 1 {
+                        if index < buys.count - 1 {
                             Divider().opacity(0.4)
                         }
                     }

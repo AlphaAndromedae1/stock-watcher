@@ -120,18 +120,20 @@ extension Color {
     static func forChange(_ up: Bool) -> Color { up ? Pantone.emerald : Pantone.livingCoral }
 }
 
+/// UI tests pass this to see the cards as iOS 17 to 25 draws them, because CI only has an iOS 26 simulator.
+private let forceClassicCards = ProcessInfo.processInfo.arguments.contains("-UITestClassicCards")
+
 extension View {
-    /// Card surface: Liquid Glass on iOS 26 and later. Earlier systems get the widget's frosted look, with a rim and a shadow.
+    /// Card surface: Liquid Glass on iOS 26 and later. Earlier systems get a solid card with a thin outline.
     @ViewBuilder
     func cardSurface(cornerRadius: CGFloat = 16) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !forceClassicCards {
             self.glassEffect(in: shape)
         } else {
-            self.background(Color(.secondarySystemGroupedBackground), in: shape) // solid fill: a live material blur per card stutters on scroll
-                .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.08), .white.opacity(0.3)],
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
-                .shadow(color: .black.opacity(0.12), radius: 10, x: 0, y: 5)
+            // No blur, shadow or gradient: a shadow here is drawn for every text and pill in the card, which stutters on scroll.
+            self.background(Color(.secondarySystemGroupedBackground), in: shape)
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
         }
     }
 }
