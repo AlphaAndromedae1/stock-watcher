@@ -23,7 +23,7 @@ final class AnalysisTests: XCTestCase {
         // 60 falling bars put the 50-day below the 200-day about 10 bars ago.
         let fall = (1...60).map { 299.0 - 3.0 * Double($0) }
         XCTAssertEqual(ChartSignalScanner.maCross(up + fall)?.title, "Death cross")
-        XCTAssertEqual(ChartSignalScanner.maCross(up)?.title, "Above the 200-day average")
+        XCTAssertEqual(ChartSignalScanner.maCross(up)?.title, "50-day above 200-day")
         XCTAssertNil(ChartSignalScanner.maCross(Array(up.prefix(199))))
     }
 

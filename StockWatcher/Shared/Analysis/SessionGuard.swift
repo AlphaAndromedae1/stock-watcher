@@ -27,14 +27,14 @@ public enum SessionGuard {
         return (time.hour ?? 0) * 60 + (time.minute ?? 0) >= finalMinute
     }
 
-    /// The newest session that has finished by `now`: today's once its margin has passed, otherwise the last weekday before it.
+    /// The newest session that has finished by `now`: today's once its margin has passed, otherwise the last trading day before it.
     public static func lastFinalSession(now: Date) -> Date {
         let cal = calendar
         var day = cal.startOfDay(for: now)
         if !isFinal(barDate: day, now: now) {
             day = cal.date(byAdding: .day, value: -1, to: day) ?? day
         }
-        while cal.isDateInWeekend(day) {
+        while !MarketHours.isTradingDay(day) {
             day = cal.date(byAdding: .day, value: -1, to: day) ?? day
         }
         return day

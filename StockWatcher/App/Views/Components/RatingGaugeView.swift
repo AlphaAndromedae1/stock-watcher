@@ -10,6 +10,9 @@ struct RatingGaugeView: View {
         [Recommendation.strongSell, .sell, .neutral, .buy, .strongBuy].map(\.color)
     }
 
+    /// Where the ratings change (`Recommendation.from(average:)`), so the needle always sits in its label's zone.
+    private static let zoneEdges: [Double] = [-1, -0.5, -0.1, 0.1, 0.5, 1]
+
     private var clampedAverage: Double {
         guard average.isFinite else { return 0 }
         return min(max(average, -1), 1)
@@ -29,8 +32,8 @@ struct RatingGaugeView: View {
                     var p = Path()
                     p.addArc(center: CGPoint(x: cx, y: cy),
                              radius: r,
-                             startAngle: .degrees(180 + 36 * Double(i) + 1.2),
-                             endAngle: .degrees(180 + 36 * Double(i + 1) - 1.2),
+                             startAngle: .degrees(180 + (Self.zoneEdges[i] + 1) * 90 + 1.2),
+                             endAngle: .degrees(180 + (Self.zoneEdges[i + 1] + 1) * 90 - 1.2),
                              clockwise: false)
                     context.stroke(p, with: .color(zoneColors[i]),
                                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))

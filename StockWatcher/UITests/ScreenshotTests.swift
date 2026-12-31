@@ -52,8 +52,6 @@ final class ScreenshotTests: XCTestCase {
 
     /// The Ideas tab in dark mode with the cards iOS 17 to 25 gets. The tab bar still looks like the simulator's iOS.
     func testIdeasWithClassicCards() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
         let app = XCUIApplication()
         app.launchArguments = ["-UITestSampleData", "-UITestClassicCards"]
         app.launch()
@@ -62,6 +60,18 @@ final class ScreenshotTests: XCTestCase {
         attach(app, name: "05-ideas-classic-dark")
         app.swipeUp()
         attach(app, name: "06-ideas-classic-dark-scrolled")
+    }
+
+    /// With no market data, Ideas says so instead of claiming nothing is rated a buy.
+    func testIdeasWithNoDataSaysItCouldNotLoad() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestSampleData", "-UITestNoData"]
+        app.launch()
+        app.tabBars.buttons["Ideas"].tap()
+        let note = app.staticTexts["Couldn't load the ratings. Check your connection, then pull to refresh."]
+        XCTAssertTrue(note.waitForExistence(timeout: 60), "The failed load was not reported")
+        XCTAssertFalse(app.staticTexts["No buy-rated TSX names right now."].exists)
+        attach(app, name: "07-ideas-no-data")
     }
 
     /// Scrolls up until the element can be tapped or read, with a limit so a missing element fails rather than hangs.

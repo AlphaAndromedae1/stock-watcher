@@ -16,8 +16,9 @@ public enum DailyBars {
             return nil
         }
         let candles = SessionGuard.finished(result.candles, now: now)
-        guard !candles.isEmpty else { return nil }
-        DataCache.shared.save(candles, key: key)
+        guard let last = candles.last else { return nil }
+        // Yahoo can post a session's close late. Bars that stop short are used once but not kept.
+        if last.date >= session { DataCache.shared.save(candles, key: key) }
         return candles
     }
 }

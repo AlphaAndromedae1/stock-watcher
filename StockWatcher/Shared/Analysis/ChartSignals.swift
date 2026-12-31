@@ -77,7 +77,7 @@ public enum ChartSignalScanner {
 
         let above = (Indicators.lastFinite(s50) ?? 0) >= (Indicators.lastFinite(s200) ?? 0)
         return ChartSignal(
-            title: above ? "Above the 200-day average" : "Below the 200-day average",
+            title: above ? "50-day above 200-day" : "50-day below 200-day",
             detail: "The 50-day average is \(above ? "above" : "below") the 200-day — the long-term trend is \(above ? "up" : "down").",
             bias: above ? .bullish : .bearish,
             systemImage: "chart.xyaxis.line")

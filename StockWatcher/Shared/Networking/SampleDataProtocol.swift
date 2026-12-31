@@ -7,6 +7,9 @@ final class SampleDataProtocol: URLProtocol {
 
     static let launchArgument = "-UITestSampleData"
 
+    /// With this argument too, every sample request fails, to show the screens with no data.
+    private static let noData = ProcessInfo.processInfo.arguments.contains("-UITestNoData")
+
     private static let hosts: Set<String> = [
         "query1.finance.yahoo.com", "query2.finance.yahoo.com", "feeds.finance.yahoo.com",
         "www.bankofcanada.ca", "cdn.cboe.com", "cdn-api.cboe.com",
@@ -75,6 +78,7 @@ final class SampleDataProtocol: URLProtocol {
     // MARK: Routing
 
     private static func answer(for url: URL) -> (status: Int, body: Data, type: String) {
+        if noData { return (404, Data(), "text/plain") }
         let path = url.path
         let query = Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems ?? []).map { ($0.name, $0.value ?? "") })

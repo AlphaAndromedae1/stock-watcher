@@ -46,7 +46,8 @@ struct IdeasView: View {
         // A new ranking saves a cohort, so the track record reloads when either ranking changes.
         .onChange(of: magic.ranking) { _, _ in tracking.reload() }
         .onChange(of: factors.ranking) { _, _ in tracking.reload() }
-        .refreshable { await model.refresh() }
+        // Its own task: SwiftUI can cancel this one when the screen redraws mid-refresh, which would fail every request.
+        .refreshable { await Task { await model.refresh() }.value }
     }
 
     private var overviewStrip: some View {
@@ -98,6 +99,11 @@ struct IdeasView: View {
                     }
                 }
 
+                if let problem = model.loadProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+
                 if model.isLoading && model.ideas.isEmpty {
                     VStack(spacing: 8) {
                         ProgressView(value: model.progress)
@@ -105,6 +111,8 @@ struct IdeasView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 8)
+                } else if model.ideas.isEmpty {
+                    EmptyView() // nothing loaded: the note above says why
                 } else if buys.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("No buy-rated TSX names right now.")

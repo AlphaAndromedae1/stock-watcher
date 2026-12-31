@@ -120,8 +120,8 @@ extension Color {
     static func forChange(_ up: Bool) -> Color { up ? Pantone.emerald : Pantone.livingCoral }
 }
 
-/// UI tests pass this to see the cards as iOS 17 to 25 draws them, because CI only has an iOS 26 simulator.
-private let forceClassicCards = ProcessInfo.processInfo.arguments.contains("-UITestClassicCards")
+/// UI tests pass this to see the cards as iOS 17 to 25 draws them, in dark mode, because CI only has an iOS 26 simulator.
+let forceClassicCards = ProcessInfo.processInfo.arguments.contains("-UITestClassicCards")
 
 extension View {
     /// Card surface: Liquid Glass on iOS 26 and later. Earlier systems get a solid card with a thin outline.

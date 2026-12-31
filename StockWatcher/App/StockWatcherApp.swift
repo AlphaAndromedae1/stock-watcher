@@ -19,6 +19,7 @@ struct StockWatcherApp: App {
         WindowGroup {
             RootView()
                 .tint(.accentColor)
+                .preferredColorScheme(forceClassicCards ? .dark : nil)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
                         AppBackground.schedule()
@@ -34,8 +35,8 @@ struct StockWatcherApp: App {
                 }
         }
         .backgroundTask(.appRefresh(AppBackground.refreshID)) {
+            AppBackground.schedule() // first, so a check iOS cuts off still has another queued
             await NotificationManager.shared.checkAndNotify()
-            AppBackground.schedule()
         }
     }
 }

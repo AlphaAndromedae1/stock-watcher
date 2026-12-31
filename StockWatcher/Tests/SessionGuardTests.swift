@@ -36,6 +36,14 @@ final class SessionGuardTests: XCTestCase {
         XCTAssertFalse(SessionGuard.isFinal(barDate: at(2026, 12, 3, 9, 30), now: at(2026, 12, 2, 18, 0)))
     }
 
+    func testTheLastSessionSkipsHolidaysAndWeekends() {
+        // Christmas is a Friday and Boxing Day is observed on Monday the 28th.
+        XCTAssertEqual(SessionGuard.lastFinalSession(now: at(2026, 12, 25, 18, 0)), at(2026, 12, 24, 0, 0))
+        XCTAssertEqual(SessionGuard.lastFinalSession(now: at(2026, 12, 28, 18, 0)), at(2026, 12, 24, 0, 0))
+        XCTAssertEqual(SessionGuard.lastFinalSession(now: at(2026, 12, 29, 16, 0)), at(2026, 12, 24, 0, 0))
+        XCTAssertEqual(SessionGuard.lastFinalSession(now: at(2026, 12, 29, 18, 0)), at(2026, 12, 29, 0, 0))
+    }
+
     func testNextRunIsAt1700OnTheNextWeekdayAfterAWeekend() {
         // Saturday 10:00 -> Monday 17:00
         let next = SessionGuard.nextRunStart(after: at(2026, 12, 5, 10, 0))

@@ -33,6 +33,12 @@ final class IdeasViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var progress: Double = 0
     @Published var lastUpdated: Date?
+    /// Why the list is missing, old or incomplete. A failed load must not read as "nothing is rated a buy".
+    @Published var loadProblem: String?
+
+    private enum Evaluation: Sendable {
+        case rated(Idea), tooNew, failed
+    }
 
     /// Macro gauges most relevant to a TSX investor.
     private static let overviewSymbols: [(name: String, symbol: String)] = [
@@ -58,13 +64,25 @@ final class IdeasViewModel: ObservableObject {
         guard !isLoading else { return }
         isLoading = true
         progress = 0
-        defer { isLoading = false; hasLoaded = true; lastUpdated = Date() }
+        loadProblem = nil
+        // With nothing loaded, opening the tab again tries again.
+        defer { isLoading = false; hasLoaded = !ideas.isEmpty }
 
-        async let moodTask = StockMood.load()
-        async let overviewTask = Self.loadOverview()
+        // Each part shows as soon as it arrives, and a part that fails keeps what it had.
+        async let moodDone: Void = refreshMood()
+        async let overviewDone: Void = refreshOverview()
         await scan()
-        mood = await moodTask
-        overview = await overviewTask
+        _ = await (moodDone, overviewDone)
+    }
+
+    private func refreshMood() async {
+        if let fresh = await StockMood.load() { mood = fresh }
+    }
+
+    private func refreshOverview() async {
+        let fresh = await Self.loadOverview()
+        let all = fresh + overview   // a gauge that failed falls back to its earlier value
+        overview = (Self.overviewSymbols.map(\.symbol) + ["CAD=X"]).compactMap { id in all.first { $0.id == id } }
     }
 
     nonisolated static func loadOverview() async -> [OverviewItem] {
@@ -98,43 +116,57 @@ final class IdeasViewModel: ObservableObject {
         let universe = TSXCatalog.all
         let total = max(universe.count, 1)
         var collected: [Idea] = []
+        var failed = 0
         let chunkSize = 6
         var index = 0
 
         while index < universe.count {
             let upper = min(index + chunkSize, universe.count)
             let chunk = Array(universe[index..<upper])
-            let batch = await withTaskGroup(of: Idea?.self) { group -> [Idea] in
+            let batch = await withTaskGroup(of: Evaluation.self) { group -> [Evaluation] in
                 for entry in chunk {
                     group.addTask { await Self.evaluate(entry) }
                 }
-                var out: [Idea] = []
-                for await result in group {
-                    if let result { out.append(result) }
-                }
+                var out: [Evaluation] = []
+                for await result in group { out.append(result) }
                 return out
             }
-            collected.append(contentsOf: batch)
+            for result in batch {
+                switch result {
+                case .rated(let idea): collected.append(idea)
+                case .tooNew: break
+                case .failed: failed += 1
+                }
+            }
             index = upper
             progress = Double(index) / Double(total)
         }
 
+        guard !collected.isEmpty else {
+            loadProblem = lastUpdated.map { "Couldn't refresh. This is the list from \(Fmt.time($0))." }
+                ?? "Couldn't load the ratings. Check your connection, then pull to refresh."
+            return
+        }
         ideas = collected.sorted { $0.average > $1.average }
+        lastUpdated = Date()
+        if failed > 0 {
+            loadProblem = "\(failed) of \(universe.count) names couldn't load, so they're missing here. Pull to refresh."
+        }
     }
 
     /// Runs off the main actor (nonisolated, touches no isolated state).
-    private nonisolated static func evaluate(_ entry: TSXCatalog.Entry) async -> Idea? {
+    private nonisolated static func evaluate(_ entry: TSXCatalog.Entry) async -> Evaluation {
         // The rating and setups come from today's saved year of daily bars. The price is always a live request.
         guard let candles = await DailyBars.oneYear(symbol: entry.symbol), !candles.isEmpty,
-              let quote = try? await YahooService.shared.fetchQuote(symbol: entry.symbol) else { return nil }
+              let quote = try? await YahooService.shared.fetchQuote(symbol: entry.symbol) else { return .failed }
         guard candles.count >= TechnicalAnalyzer.minimumBars else {
             DebugLog.shared.record(.warning, category: "ideas",
                                    "\(entry.symbol) has \(candles.count) days of history, so it isn't rated")
-            return nil
+            return .tooNew
         }
         let rating = TechnicalAnalyzer.analyze(candles)
         let setups = SetupScanner.detect(candles)
-        return Idea(entry: entry, quote: quote, rating: rating, setups: setups)
+        return .rated(Idea(entry: entry, quote: quote, rating: rating, setups: setups))
     }
 }
 
