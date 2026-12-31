@@ -58,7 +58,9 @@ struct StockProvider: TimelineProvider {
             let entry = await Self.loadEntry(limit: maxItems(for: context.family))
             // Refresh ~every 30 min during TSX hours; otherwise park the next
             // wake-up at the following session's open so we don't poll overnight.
-            let next = MarketHours.nextWidgetRefresh(intervalMinutes: 30)
+            // A row that didn't load is tried again in 30 minutes, not left blank until then.
+            let next = entry.rows.allSatisfy(\.hasData) ? MarketHours.nextWidgetRefresh(intervalMinutes: 30)
+                                                        : Date(timeIntervalSinceNow: 30 * 60)
             completion(Timeline(entries: [entry], policy: .after(next)))
         }
     }
@@ -80,17 +82,27 @@ struct StockProvider: TimelineProvider {
     }
 
     /// Gold futures bars: the latest session's intraday bars when there are some. On a weekend, or any other time gold
-    /// isn't trading, the intraday request is empty, so the last five days' bars are used instead.
+    /// isn't trading, the intraday request is empty, so the last five days' bars are used instead. Yahoo can have no
+    /// intraday futures bars at all, as after the close on New Year's Eve, so daily bars are the last resort.
     private static func goldSeries() async -> (candles: [Candle], meta: ChartResponse.Meta)? {
         let intraday = try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .oneDay)
         return await FirstWithData.pick(intraday, hasData: { !$0.candles.isEmpty }, fallback: {
-            try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .fiveDay)
+            let fiveDay = try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .fiveDay)
+            return await FirstWithData.pick(fiveDay, hasData: { !$0.candles.isEmpty }, fallback: {
+                try? await YahooService.shared.fetchCandles(symbol: "GC=F", range: .oneMonth)
+            })
         })
     }
 
     /// 10-karat gold price per gram in CAD, from gold futures × USD/CAD.
     /// Uses an intraday series so the % is the day's move and we get a sparkline.
-    static func loadGoldRow() async -> WidgetRow? {
+    /// Without a price the row stays and shows a dash, so a failed load is visible.
+    static func loadGoldRow() async -> WidgetRow {
+        await pricedGoldRow() ?? WidgetRow(symbol: "Gold 10K", fullSymbol: "GC=F", name: "Price didn't load", price: 0,
+                                           changePercent: 0, isUp: true, hasData: false, score: nil, band: nil, spark: [])
+    }
+
+    private static func pricedGoldRow() async -> WidgetRow? {
         async let goldTask = goldSeries()
         async let fxTask = BankOfCanadaFX.latest()     // CAD per USD, Bank of Canada
         guard let goldRes = await goldTask, !goldRes.candles.isEmpty,
@@ -121,9 +133,7 @@ struct StockProvider: TimelineProvider {
         // For now the widget shows two fixed holdings, XEQT and gold, whatever the watchlist holds.
         let items = Array([WatchItem(symbol: "XEQT.TO", name: "iShares Core Equity ETF")].prefix(stockLimit))
         guard !items.isEmpty else {
-            var rows: [WidgetRow] = []
-            if let gold = await goldTask { rows.append(gold) }
-            return StockEntry(date: Date(), rows: rows, isPlaceholder: false, mood: await moodTask)
+            return StockEntry(date: Date(), rows: [await goldTask], isPlaceholder: false, mood: await moodTask)
         }
 
         // Fetch each symbol's year of daily data concurrently; derive the live
@@ -179,7 +189,7 @@ struct StockProvider: TimelineProvider {
         }
 
         var rows = items.compactMap { rowsBySymbol[$0.symbol] }
-        if let gold = await goldTask { rows.append(gold) }
+        rows.append(await goldTask)
         return StockEntry(date: Date(), rows: rows, isPlaceholder: false, mood: await moodTask)
     }
 }
