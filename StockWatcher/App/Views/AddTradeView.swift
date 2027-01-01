@@ -85,7 +85,7 @@ struct AddTradeView: View {
                 case .buy, .sell:
                     EmptyView()
                 case .split:
-                    Text("Enter 4 for a 4-for-1 split, or 0.1 for a 1-for-10 consolidation. It applies to the stock in every account, so enter it once, and date it the first day the shares trade at the new price.")
+                    Text("Enter 4 for a 4-for-1 split, or 0.1 for a 1-for-10 consolidation. It applies to the stock in every account, so enter it once, and date it the first day the shares trade at the new price. If you hold the stock under two tickers, enter it for each one with the same date.")
                 case .returnOfCapital:
                     Text("Only for shares in a non-registered account, and only counted once you've logged their purchase. The amount is in box 42 of the T3 slip. It lowers the cost of your shares. If you sold during the year, enter each payment on its own date.")
                 }

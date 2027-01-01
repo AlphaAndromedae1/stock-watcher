@@ -131,7 +131,8 @@ final class StockDetailViewModel: ObservableObject {
         do {
             let (candles, meta) = try await service.fetchCandles(symbol: symbol, range: range)
             chartCandles = candles
-            quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles)
+            // The five-year chart has weekly bars, which can't give the prior day's close. The rating's daily bars do.
+            if range != .fiveYear { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
             errorMessage = nil
             if !candles.isEmpty {
                 DataCache.shared.save(candles, key: candleCacheKey(range))
@@ -155,7 +156,9 @@ final class StockDetailViewModel: ObservableObject {
             rating = finished.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(finished) : nil
             ratingCandles = candles
             chartSignals = ChartSignalScanner.scan(finished)
-            if quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
+            if quote == nil || range == .fiveYear {
+                quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles)
+            }
         } catch {
             if errorMessage == nil {
                 errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

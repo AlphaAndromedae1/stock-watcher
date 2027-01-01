@@ -153,7 +153,8 @@ final class SampleDataProtocol: URLProtocol {
             "exchangeName": symbol.hasSuffix(".TO") ? "TOR" : "NMS",
             "shortName": symbol,
             "regularMarketPrice": path.last ?? 0,
-            "chartPreviousClose": path.count > count ? path[path.count - count - 1] : (path.first ?? 0),
+            // Every intraday range gets the daily path's prior close, so the daily change agrees between screens.
+            "chartPreviousClose": interval.hasSuffix("m") ? path[path.count - 2] : path.count > count ? path[path.count - count - 1] : (path.first ?? 0),
             "regularMarketTime": times.last ?? end
         ]
         let quote: [String: Any] = [
