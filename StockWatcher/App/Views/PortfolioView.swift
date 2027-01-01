@@ -20,9 +20,10 @@ struct PortfolioView: View {
         .addTradeButton(model)
         .task {
             model.onAppear()
-            await model.refresh()
+            // Its own task: opening a row cancels this one, which would fail the requests still running.
+            await Task { await model.refresh() }.value
         }
-        .refreshable { await model.refresh(force: true) }
+        .refreshable { await Task { await model.refresh(force: true) }.value }
     }
 
     // MARK: Value and gain
@@ -40,6 +41,8 @@ struct PortfolioView: View {
                     ChangeText(text: "\(Fmt.signedMoney(summary.gain)) (\(Fmt.signedPercent(summary.gainPercent)))",
                                up: summary.gain >= 0)
                         .font(.subheadline.weight(.semibold))
+                    Text("Prices can be up to an hour old. Pull down to refresh.\(model.hasForeignListing ? " Costs in other currencies use today's rate, so the gain leaves out currency moves." : "")")
+                        .font(.caption).foregroundStyle(.soft)
                 } else if model.holdings.isEmpty {
                     Text("Add a holding to see its value and risk here. Open a stock and use Your Position.")
                         .font(.footnote).foregroundStyle(.soft)
@@ -72,7 +75,7 @@ struct PortfolioView: View {
                         if let symbol = risk.largestSymbol {
                             riskFigure("Largest holding", "\(symbol.replacingOccurrences(of: ".TO", with: "")) \(Fmt.percentFromFraction(risk.largestWeight, decimals: 0))")
                         }
-                        riskFigure("Outside CAD", Fmt.percentFromFraction(risk.nonCADWeight, decimals: 0))
+                        riskFigure("Listed outside CAD", Fmt.percentFromFraction(risk.nonCADWeight, decimals: 0))
                         if let fall = risk.approximateDrawdown {
                             riskFigure("1-yr fall (rough)", Fmt.percentFromFraction(fall, decimals: 1))
                         }

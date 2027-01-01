@@ -52,9 +52,11 @@ public struct SignalLogStatus: Codable, Equatable, Sendable {
     public let failed: Int?
     public let upToDate: Int?
     public let stoppedOffline: Bool?
+    public let filledIn: Int?
 
     public init(finishedAt: Date, logged: Int, skipped: Int, stoppedOnRateLimit: Bool, cancelled: Bool,
-                failed: Int? = nil, upToDate: Int? = nil, stoppedOffline: Bool? = nil) {
+                failed: Int? = nil, upToDate: Int? = nil, stoppedOffline: Bool? = nil,
+                filledIn: Int? = nil) {
         self.finishedAt = finishedAt
         self.logged = logged
         self.skipped = skipped
@@ -63,6 +65,7 @@ public struct SignalLogStatus: Codable, Equatable, Sendable {
         self.failed = failed
         self.upToDate = upToDate
         self.stoppedOffline = stoppedOffline
+        self.filledIn = filledIn
     }
 }
 
@@ -124,24 +127,28 @@ public final class SignalLogStore: @unchecked Sendable {
 
     /// The newest logged session (yyyy-MM-dd) for each symbol.
     public func lastLoggedDates() -> [String: String] {
-        newestDates(prefix: "signals-")
+        loggedDates().compactMapValues { $0.max() }
+    }
+
+    /// Every logged session (yyyy-MM-dd) for each symbol.
+    public func loggedDates() -> [String: Set<String>] {
+        dates(prefix: "signals-")
     }
 
     /// The newest saved price session for each symbol.
     public func lastPriceDates() -> [String: String] {
-        newestDates(prefix: "prices-")
+        dates(prefix: "prices-").compactMapValues { $0.max() }
     }
 
-    private func newestDates(prefix: String) -> [String: String] {
+    private func dates(prefix: String) -> [String: Set<String>] {
         lock.lock()
         defer { lock.unlock() }
-        var out: [String: String] = [:]
+        var out: [String: Set<String>] = [:]
         for url in monthFiles(prefix) {
             for line in readLines(url).dropFirst() {
                 let parts = line.split(separator: ",", maxSplits: 2)
                 guard parts.count >= 2 else { continue }
-                let symbol = String(parts[1])
-                out[symbol] = max(out[symbol] ?? "", String(parts[0]))
+                out[String(parts[1]), default: []].insert(String(parts[0]))
             }
         }
         return out

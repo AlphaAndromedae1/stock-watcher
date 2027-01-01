@@ -9,6 +9,10 @@ final class StockDetailViewModel: ObservableObject {
 
     @Published var quote: Quote?
     @Published var chartCandles: [Candle] = []
+    /// The range `chartCandles` covers, which trails `range` while new ones load.
+    @Published private(set) var loadedRange: ChartRange?
+    /// The close before that range, adjusted for splits. Nil while the candles are a saved copy.
+    private(set) var closeBeforeRange: Double?
     @Published var rating: TechnicalRating?
     /// The direction over weeks and over months, from the same finished sessions as the rating.
     @Published private(set) var shortTrend: ChartSignal.Bias?
@@ -124,16 +128,23 @@ final class StockDetailViewModel: ObservableObject {
     }
 
     func loadChart() async {
+        let range = range
         isLoadingChart = true
-        defer { isLoadingChart = false }
+        defer { if range == self.range { isLoadingChart = false } }
         // Show cached candles instantly (also offline) while fresh data loads.
         if chartCandles.isEmpty,
            let cached = DataCache.shared.load([Candle].self, key: candleCacheKey(range)) {
+            closeBeforeRange = nil
             chartCandles = cached
+            loadedRange = range
         }
         do {
             let (candles, meta) = try await service.fetchCandles(symbol: symbol, range: range)
+            // Another range was picked while this one loaded.
+            guard range == self.range else { return }
+            closeBeforeRange = meta.chartPreviousClose
             chartCandles = candles
+            loadedRange = range
             // The five-year chart has weekly bars, which can't give the prior day's close. The rating's daily bars do,
             // so its quote is kept, or replaces this one when it arrives.
             if range != .fiveYear || quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }

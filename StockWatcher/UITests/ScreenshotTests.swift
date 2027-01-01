@@ -78,6 +78,8 @@ final class ScreenshotTests: XCTestCase {
         for (row, name) in [("Trade log", "03d-trade-log"), ("Holdings vs log", "03g-holdings-vs-log"),
                             ("Account placement", "03h-placement"), ("Trading pattern", "03i-pattern")] {
             XCTAssertTrue(app.navigationBars["Portfolio"].waitForExistence(timeout: 10))
+            // These two rows show only when there's something on their page. The sample trades turn a year old in 2027.
+            if ["Account placement", "Trading pattern"].contains(row), !app.staticTexts[row].exists { continue }
             scroll(to: app.staticTexts[row], in: app)
             app.staticTexts[row].tap()
             XCTAssertTrue(app.navigationBars[row].waitForExistence(timeout: 10), "\(row) did not open")

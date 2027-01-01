@@ -604,11 +604,15 @@ struct StockDetailView: View {
         }
     }
 
-    /// The change over the chart's range. A day runs from the last close, as in the header, not from the first bar.
+    /// The change over the chart's range, from the close before it. The first bar of a 5-day chart ends half an hour into
+    /// the first day, so starting there would leave out that morning's move.
     private var rangeChange: Double? {
         if model.range == .oneDay { return model.quote?.changePercent }
-        guard let first = model.chartCandles.first?.close, let last = model.chartCandles.last?.close, first > 0 else { return nil }
-        return (last / first - 1) * 100
+        // After a range change, the old candles stay until the new ones arrive.
+        guard model.loadedRange == model.range,
+              let start = model.closeBeforeRange ?? (model.range == .fiveDay ? nil : model.chartCandles.first?.close),
+              let last = model.chartCandles.last?.close, start > 0 else { return nil }
+        return (last / start - 1) * 100
     }
 
     private var rangeName: String {

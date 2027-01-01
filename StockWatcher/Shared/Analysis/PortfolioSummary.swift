@@ -1,6 +1,7 @@
 import Foundation
 
-/// The holdings' value and gain in CAD, for the Watchlist card and the Portfolio screen, so the two can't disagree.
+/// The holdings' value and gain in CAD, for the Watchlist card and the Portfolio screen alike. The two can still differ
+/// when one has newer prices.
 public struct PortfolioSummary: Equatable, Sendable {
     public let marketValue: Double
     public let cost: Double

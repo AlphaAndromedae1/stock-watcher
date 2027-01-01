@@ -47,6 +47,9 @@ struct SignalLogView: View {
                 if let lastRun {
                     LabeledContent("Finished", value: lastRun.finishedAt.formatted(date: .abbreviated, time: .shortened))
                     LabeledContent("Logged", value: "\(lastRun.logged)")
+                    if let filledIn = lastRun.filledIn, filledIn > 0 {
+                        LabeledContent("Missed days filled in", value: "\(filledIn)")
+                    }
                     if let upToDate = lastRun.upToDate {
                         LabeledContent("Already up to date", value: "\(upToDate)")
                     }
@@ -80,8 +83,8 @@ struct SignalLogView: View {
             } header: {
                 Text("Last run")
             } footer: {
-                Text("Each name's rating is saved once per completed session. Background runs are scheduled by iOS, most likely "
-                     + "overnight while the phone charges, so some days can be missed. Log now runs the same check here, but only "
+                Text("Each name's rating is saved once per completed session. A run also fills in days missed since the log "
+                     + "began, going back about 50 trading days, so it doesn't have to run every day. Log now runs the same check here, but only "
                      + "while the app is open: leaving it pauses the run. Stay for about 2 minutes; it uploads when it finishes.")
             }
 

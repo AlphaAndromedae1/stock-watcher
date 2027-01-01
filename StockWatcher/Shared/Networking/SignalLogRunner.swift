@@ -2,6 +2,7 @@ import Foundation
 
 /// Rates every catalog name from its finished sessions and appends the results to the signal log.
 ///
+/// Sessions an earlier run missed are filled in from the same download, each rated only on the bars up to that day.
 /// It uses the app's rating code and calls the chart endpoint directly, so it doesn't read or fill the daily-bar cache.
 /// It stops after four rate-limited names, or three network failures, in a row and keeps what it has. Each rate-limited request still writes its usual
 /// warning to the error log, but the run adds one summary line of its own.
@@ -14,10 +15,14 @@ public enum SignalLogRunner {
         public var failed = 0
         public var upToDate = 0
         public var stoppedOffline = false
+        /// Earlier sessions added for names an earlier run missed.
+        public var filledIn = 0
     }
 
-    private enum Outcome {
-        case logged, unchanged, skipped, rateLimited, offline, failed
+    private enum Outcome: Equatable {
+        /// How many of the rows are for earlier sessions.
+        case logged(filledIn: Int)
+        case unchanged, skipped, rateLimited, offline, failed
     }
 
     /// Pause between names, so Yahoo doesn't rate-limit the run.
@@ -30,7 +35,8 @@ public enum SignalLogRunner {
     public static func run(store: SignalLogStore = .shared,
                            onProgress: (@Sendable (Int, Int) async -> Void)? = nil) async -> Summary {
         var summary = Summary()
-        let todo = pending(TSXCatalog.all, lastLogged: store.lastLoggedDates(), lastPriced: store.lastPriceDates(),
+        let logged = store.loggedDates()
+        let todo = pending(TSXCatalog.all, lastLogged: logged.compactMapValues { $0.max() }, lastPriced: store.lastPriceDates(),
                            target: dayString(SessionGuard.lastFinalSession(now: Date())))
         let total = TSXCatalog.all.count
         summary.upToDate = total - todo.count
@@ -43,7 +49,7 @@ public enum SignalLogRunner {
                 summary.cancelled = true
                 break
             }
-            let (outcome, prices) = await rateOne(entry, store: store)
+            let (outcome, prices) = await rateOne(entry, logged: logged[entry.symbol] ?? [], store: store)
             // Saved name by name, so a run iOS cuts off keeps what it fetched. One name's year comes from one fetch,
             // so its rows share one adjustment.
             store.upsertPrices(prices)
@@ -55,7 +61,9 @@ public enum SignalLogRunner {
             handled += 1
             await onProgress?(handled, total)
             switch outcome {
-            case .logged: summary.logged += 1
+            case .logged(let filledIn):
+                summary.logged += 1
+                summary.filledIn += filledIn
             case .unchanged: summary.upToDate += 1
             case .skipped: summary.skipped += 1
             case .offline, .failed: summary.failed += 1
@@ -77,8 +85,9 @@ public enum SignalLogRunner {
         store.save(status: SignalLogStatus(finishedAt: Date(), logged: summary.logged, skipped: summary.skipped,
                                            stoppedOnRateLimit: summary.stoppedOnRateLimit, cancelled: summary.cancelled,
                                            failed: summary.failed, upToDate: summary.upToDate,
-                                           stoppedOffline: summary.stoppedOffline))
+                                           stoppedOffline: summary.stoppedOffline, filledIn: summary.filledIn))
         var line = "Logged \(summary.logged), up to date \(summary.upToDate), skipped \(summary.skipped), failed \(summary.failed)"
+        if summary.filledIn > 0 { line += ", missed days filled in \(summary.filledIn)" }
         if summary.stoppedOnRateLimit { line += ", stopped on rate limits" }
         if summary.stoppedOffline { line += ", stopped on network failures" }
         if summary.cancelled { line += ", cancelled" }
@@ -98,7 +107,7 @@ public enum SignalLogRunner {
     }
 
     /// Rates one name and returns its outcome, plus the year of prices it fetched, adjusted for dividends and splits.
-    private static func rateOne(_ entry: TSXCatalog.Entry, store: SignalLogStore) async -> (Outcome, [PriceRow]) {
+    private static func rateOne(_ entry: TSXCatalog.Entry, logged: Set<String>, store: SignalLogStore) async -> (Outcome, [PriceRow]) {
         do {
             let (candles, factors) = try await YahooService.shared.fetchCandlesAndFactors(symbol: entry.symbol, range: .oneYear)
             let fetched = Date()
@@ -114,13 +123,10 @@ public enum SignalLogRunner {
                          open: pair.0.open * pair.1, close: pair.0.close * pair.1)
             }
             guard bars.count >= TechnicalAnalyzer.minimumBars, let last = bars.last else { return (.skipped, prices) }
-            let rating = TechnicalAnalyzer.analyze(bars)
-            let setups = SetupScanner.detect(bars).map(\.rawValue).joined(separator: "|")
-            let row = SignalRow(date: dayString(last.date), symbol: entry.symbol, votes: rating.allResults.count,
-                                avg: rating.summaryAverage, rec: rating.summary.label, flow: rating.flow.label,
-                                setups: setups, close: last.close,
-                                fetchedAt: ISO8601DateFormatter().string(from: fetched))
-            return (store.append([row]) > 0 ? .logged : .unchanged, prices)
+            let rows = missingRows(symbol: entry.symbol, bars: bars, logged: logged, fetched: fetched)
+            guard store.append(rows) > 0 else { return (.unchanged, prices) }
+            let newest = dayString(last.date)
+            return (.logged(filledIn: rows.filter { $0.date < newest }.count), prices)
         } catch YahooError.http(429) {
             return (.rateLimited, [])
         } catch is URLError {
@@ -128,6 +134,25 @@ public enum SignalLogRunner {
         } catch {
             // Yahoo answered, but not with usable data for this name.
             return (.failed, [])
+        }
+    }
+
+    /// A row for every session that isn't logged: the newest, and any missed since the name was first logged. Each is rated
+    /// on the bars up to that day, so later prices can't leak into it. `fetched_at` shows which rows were filled in late.
+    /// A session with fewer than `minimumBars` behind it can't be rated, so a gap of more than about 50 sessions stays.
+    static func missingRows(symbol: String, bars: [Candle], logged: Set<String>, fetched: Date) -> [SignalRow] {
+        let firstLogged = logged.min()
+        let fetchedAt = ISO8601DateFormatter().string(from: fetched)
+        return bars.indices.compactMap { index -> SignalRow? in
+            guard index + 1 >= TechnicalAnalyzer.minimumBars else { return nil }
+            let date = dayString(bars[index].date)
+            guard !logged.contains(date), index == bars.count - 1 || firstLogged.map({ date > $0 }) == true else { return nil }
+            let known = Array(bars[...index])
+            let rating = TechnicalAnalyzer.analyze(known)
+            return SignalRow(date: date, symbol: symbol, votes: rating.allResults.count, avg: rating.summaryAverage,
+                             rec: rating.summary.label, flow: rating.flow.label,
+                             setups: SetupScanner.detect(known).map(\.rawValue).joined(separator: "|"),
+                             close: bars[index].close, fetchedAt: fetchedAt)
         }
     }
 

@@ -79,6 +79,8 @@ final class PortfolioViewModel: ObservableObject {
         snapshots.filter { $0.price != nil && $0.fxToCAD != nil }
     }
 
+    var hasForeignListing: Bool { priced.contains { $0.currency != "CAD" } }
+
     /// Holdings left out of the CAD totals, because the price or the currency rate is missing.
     var unpriced: [String] {
         snapshots.filter { $0.price == nil || $0.fxToCAD == nil }.map { $0.holding.symbol }

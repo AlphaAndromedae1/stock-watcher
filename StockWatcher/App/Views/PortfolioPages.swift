@@ -208,6 +208,8 @@ struct ReconciliationPage: View {
                 }
             }
         }
+        // Reads the holdings again after "Set account" comes back from the stock's screen.
+        .onAppear { model.onAppear() }
         .navigationTitle("Holdings vs log")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $draftToAdd) { draft in

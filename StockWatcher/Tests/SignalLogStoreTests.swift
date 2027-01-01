@@ -56,6 +56,37 @@ final class SignalLogStoreTests: XCTestCase {
                         .map(\.symbol), [entries[1].symbol])
     }
 
+    /// 205 daily bars that wander up and down, the last on 2026-12-31.
+    private var sampleBars: [Candle] {
+        let end = Date(timeIntervalSince1970: 1_798_727_400)   // 2026-12-31 14:30 UTC
+        return (0..<205).map { i in
+            let close = 100 + 8 * sin(Double(i) / 9) + Double(i) / 40
+            return Candle(date: end.addingTimeInterval(Double(i - 204) * 86_400), open: close - 0.3, high: close + 1,
+                          low: close - 1, close: close, volume: 1_000_000 + Double(i % 7) * 50_000)
+        }
+    }
+
+    func testMissedSessionsAreFilledInFromTheBarsUpToThatDay() throws {
+        let bars = sampleBars
+        let rows = SignalLogRunner.missingRows(symbol: "RY.TO", bars: bars, logged: ["2026-12-28", "2026-12-30"],
+                                               fetched: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(rows.map(\.date), ["2026-12-29", "2026-12-31"])
+        // The filled-in row is what a run on that day would have logged.
+        let onTheDay = SignalLogRunner.missingRows(symbol: "RY.TO", bars: Array(bars.dropLast(2)), logged: [],
+                                                   fetched: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(rows.first, try XCTUnwrap(onTheDay.first))
+    }
+
+    func testANameNeverLoggedGetsOnlyTheNewestSession() {
+        let rows = SignalLogRunner.missingRows(symbol: "RY.TO", bars: sampleBars, logged: [], fetched: Date())
+        XCTAssertEqual(rows.map(\.date), ["2026-12-31"])
+    }
+
+    func testSessionsWithTooFewBarsBehindThemStayMissing() {
+        let rows = SignalLogRunner.missingRows(symbol: "RY.TO", bars: sampleBars, logged: ["2026-12-01"], fetched: Date())
+        XCTAssertEqual(rows.map(\.date), ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"])
+    }
+
     func testPriceDatesComeFromThePriceFiles() {
         store.upsertPrices([PriceRow(date: "2026-12-01", symbol: "RY.TO", open: 1, close: 1)])
         XCTAssertEqual(store.lastPriceDates(), ["RY.TO": "2026-12-01"])

@@ -150,7 +150,7 @@ enum LearnContent {
         ]),
         Topic(title: "Timing & sentiment (secondary)", icon: "clock.fill", points: [
             "**Technicals** (trend, moving averages, RSI/MACD) help with *entry timing* — they don't tell you if the business is good.",
-            "**Use them as a tiebreaker,** not the whole decision. This app's trend gauge is a technical reading.",
+            "**Use them as a tiebreaker,** not the whole decision. This app's Technical Rating is a technical reading.",
             "**Beware the news cycle:** price already reflects what everyone knows. Edge comes from a differentiated, well-reasoned view."
         ]),
         Topic(title: "Chart signals — objective, not patterns", icon: "waveform.path.ecg", points: [
@@ -224,10 +224,10 @@ enum LearnContent {
         let topics: [Topic]
     }
 
-    /// How the app's trend gauge works, shown as a topic.
-    static let ratingTopic = Topic(title: "How this app's rating works", icon: "gauge.with.needle", points: [
-        "The **trend gauge** aggregates 13 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Up, Down or Neutral; the votes are averaged and bucketed into **Strong downtrend → Strong uptrend**.",
-        "**Short-term and long-term trend** are separate from the gauge. Short-term compares the price and its 10-day average with the 20-day average. Long-term compares the price and its 50-day average with the 200-day average. Both above is **Up**, both below is **Down**, and anything else is **Mixed**. They describe where the price has been, and aren't a reason to buy or sell.",
+    /// How the app's Technical Rating works, shown as a topic.
+    static let ratingTopic = Topic(title: "How this app's rating works", icon: "chart.bar.fill", points: [
+        "The **Technical Rating** aggregates 13 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Up, Down or Neutral; the votes are averaged and bucketed into **Strong downtrend → Strong uptrend**.",
+        "**Short-term and long-term trend** are separate from the rating. Short-term compares the price and its 10-day average with the 20-day average. Long-term compares the price and its 50-day average with the 200-day average. Both above is **Up**, both below is **Down**, and anything else is **Mixed**. They describe where the price has been, and aren't a reason to buy or sell.",
         "It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting.",
         "**It describes, it doesn't predict.** In a 20-year test on this app's TSX stocks, stocks rated an uptrend did no better over the next month than stocks rated a downtrend. Possible Outcomes, which shows how far a price could move, held up better in the same kind of test."
     ])
