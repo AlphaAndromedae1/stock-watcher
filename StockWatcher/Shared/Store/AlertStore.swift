@@ -55,7 +55,7 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
 /// Persists alerts in the App Group.
 public final class AlertStore: @unchecked Sendable {
     public static let shared = AlertStore()
-    private static let key = "alerts.v1"
+    static let key = "alerts.v1"
 
     private let defaults: UserDefaults
     public init() {

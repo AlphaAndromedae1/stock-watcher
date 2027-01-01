@@ -25,7 +25,7 @@ public struct TradePlan: Codable, Equatable, Sendable {
 
 public final class TradePlanStore: @unchecked Sendable {
     public static let shared = TradePlanStore()
-    private static let key = "tradePlans.v1"
+    static let key = "tradePlans.v1"
 
     private let defaults: UserDefaults
     public init() {

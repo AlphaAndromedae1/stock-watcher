@@ -5,8 +5,8 @@ public final class SettingsStore: @unchecked Sendable {
     public static let shared = SettingsStore()
 
     private let defaults: UserDefaults
-    public init() {
-        defaults = UserDefaults(suiteName: WatchlistStore.appGroupID) ?? .standard
+    public init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults ?? UserDefaults(suiteName: WatchlistStore.appGroupID) ?? .standard
     }
 
     private enum Key {
@@ -122,6 +122,11 @@ public final class SettingsStore: @unchecked Sendable {
     }
 
     public func resetWeights() { weights = .default }
+
+    /// Forgets the saved weights, so the current defaults apply, and later ones too.
+    func clearWeights() {
+        for key in [Key.wTechnical, Key.wFundamental, Key.wAnalyst, Key.wTarget] { defaults.removeObject(forKey: key) }
+    }
 
     private func doubleOr(_ key: String, _ fallback: Double) -> Double {
         defaults.object(forKey: key) as? Double ?? fallback

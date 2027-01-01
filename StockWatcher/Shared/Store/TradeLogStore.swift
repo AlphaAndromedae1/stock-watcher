@@ -1,10 +1,10 @@
 import Foundation
 
 /// Saves the trade log in the App Group, alongside holdings. Trades are entered by hand, and nothing is
-/// imported or sent anywhere. They're lost if the app is reinstalled, as the holdings are.
+/// imported or sent anywhere. Like the holdings, they're lost if the app is deleted, except in a backup file.
 public final class TradeLogStore: @unchecked Sendable {
     public static let shared = TradeLogStore()
-    private static let key = "trades.v1"
+    static let key = "trades.v1"
 
     private let defaults: UserDefaults
 

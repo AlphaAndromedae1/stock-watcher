@@ -23,7 +23,7 @@ public enum YahooError: Error, LocalizedError {
     }
 }
 
-public enum ChartRange: String, CaseIterable, Sendable {
+public enum ChartRange: String, Codable, CaseIterable, Sendable {
     case oneDay = "1d"
     case fiveDay = "5d"
     case oneMonth = "1mo"

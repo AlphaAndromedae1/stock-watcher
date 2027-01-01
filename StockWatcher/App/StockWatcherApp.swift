@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct StockWatcherApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @State private var restores = 0
 
     init() {
         // Starts the error log: launch record, crash handlers, and any crash from the last session.
@@ -18,6 +19,8 @@ struct StockWatcherApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(restores) // a restored backup rebuilds every screen, since they keep copies of what was saved
+                .onReceive(NotificationCenter.default.publisher(for: .backupRestored)) { _ in restores += 1 }
                 .tint(Color.appAccent)
                 .preferredColorScheme(forceClassicCards ? (forceLight ? .light : .dark) : nil)
                 .onChange(of: scenePhase) { _, phase in

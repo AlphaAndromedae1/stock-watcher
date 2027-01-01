@@ -10,7 +10,7 @@ struct TrackingCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Ranking track record", systemImage: "chart.line.uptrend.xyaxis")
                     .font(.headline)
-                Text("Each month's ranking is saved and followed forward. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and includes banks. Saved on this phone only, so it's lost if the app is reinstalled.")
+                Text("Each month's ranking is saved and followed forward. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and includes banks. Saved on this phone only, so deleting the app erases it. Settings › Backup saves a copy.")
                     .font(.caption).foregroundStyle(.soft)
 
                 if model.cohorts.isEmpty {

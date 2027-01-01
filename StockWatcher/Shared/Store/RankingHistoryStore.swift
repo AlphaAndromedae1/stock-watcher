@@ -4,7 +4,7 @@ import Foundation
 ///
 /// The files live in their own folder, next to the cache rather than inside it. `DataCache.purge` deletes
 /// anything in the cache folder after a week, and `clearAll` empties it. Neither touches this folder, so
-/// snapshots survive. They live only on this phone and are lost if the app is reinstalled.
+/// snapshots survive. They live only on this phone, so a backup file is the only copy if the app is deleted.
 public final class RankingHistoryStore: @unchecked Sendable {
     public static let shared = RankingHistoryStore()
 
@@ -57,6 +57,16 @@ public final class RankingHistoryStore: @unchecked Sendable {
             }
             .filter { $0.source == source }
             .sorted { $0.month < $1.month }
+    }
+
+    /// Adds a cohort from a backup. If that month is already saved, the earlier run stays, since the first run of a
+    /// month is the cohort.
+    func restore(_ snapshot: RankingSnapshot) throws {
+        let url = fileURL(source: snapshot.source, month: snapshot.month)
+        if let data = try? Data(contentsOf: url),
+           let saved = try? JSONDecoder().decode(RankingSnapshot.self, from: data),
+           saved.takenAt <= snapshot.takenAt { return }
+        try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
     }
 
     /// Removes one saved cohort. Used by tests to clean up after themselves.

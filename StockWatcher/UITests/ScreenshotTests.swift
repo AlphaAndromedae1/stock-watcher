@@ -138,8 +138,9 @@ final class ScreenshotTests: XCTestCase {
             app.tabBars.buttons["Settings"].tap()
             XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 30))
             attach(app, name: "14-\(look)-settings")
-            app.swipeUp()
-            attach(app, name: "15-\(look)-settings-scrolled")
+            scroll(to: app.staticTexts["Backup"], in: app)
+            XCTAssertTrue(app.buttons["Save a backup"].exists, "The backup section did not show")
+            attach(app, name: "15-\(look)-settings-backup")
             app.terminate()
         }
     }

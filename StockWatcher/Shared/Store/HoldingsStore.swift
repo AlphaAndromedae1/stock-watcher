@@ -33,7 +33,7 @@ public struct Holding: Codable, Equatable, Sendable, Identifiable {
 /// Persists holdings in the App Group (shared with the widget). Rows are keyed by symbol and account.
 public final class HoldingsStore: @unchecked Sendable {
     public static let shared = HoldingsStore()
-    private static let key = "holdings.v1"
+    static let key = "holdings.v1"
 
     private let defaults: UserDefaults
 

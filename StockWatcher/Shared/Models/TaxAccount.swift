@@ -2,7 +2,7 @@ import Foundation
 
 /// The account a holding sits in. Drives the tax notes on each stock's Quant
 /// Checks card (e.g. U.S. dividend withholding). Pure data, no SwiftUI.
-public enum TaxAccount: String, CaseIterable, Sendable {
+public enum TaxAccount: String, Codable, CaseIterable, Sendable {
     case tfsa
     case rrsp
     case nonRegistered

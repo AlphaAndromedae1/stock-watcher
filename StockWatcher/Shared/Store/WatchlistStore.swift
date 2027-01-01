@@ -7,7 +7,7 @@ import Foundation
 /// value in BOTH entitlements files. If you rename it, rename it in all three places.
 public final class WatchlistStore: @unchecked Sendable {
     public static let appGroupID = "group.com.stockwatcher.app"
-    private static let key = "watchlist.v1"
+    static let key = "watchlist.v1"
 
     public static let shared = WatchlistStore()
 

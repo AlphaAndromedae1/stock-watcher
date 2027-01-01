@@ -122,6 +122,8 @@ struct SettingsView: View {
                     Text("Price and rating alerts are checked in the background and delivered as notifications. Add them from any stock's detail screen.")
                 }
 
+                BackupSection()
+
                 Section("Cache") {
                     HStack {
                         Text("Storage")
