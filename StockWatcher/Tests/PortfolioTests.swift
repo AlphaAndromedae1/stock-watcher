@@ -314,6 +314,18 @@ final class PortfolioTests: XCTestCase {
         XCTAssertNotEqual(registered?.id, hint?.id)
     }
 
+    /// No rate is guessed for a Taiwanese company, so the totals have to say its tax is missing.
+    func testTotalsNameHoldingsWithUnknownForeignTax() {
+        func position(_ symbol: String, _ country: String) -> DividendPosition {
+            DividendPosition(symbol: symbol, shares: 100, marketValueCAD: 10_000, dividendRate: 1, dividendYield: 0.01,
+                             exDividendDate: nil, currency: "USD", fxToCAD: 1, account: .tfsa, country: country)
+        }
+        let both = DividendCalendar.summarize([position("TSM", "Taiwan"), position("AAPL", "United States")], account: .tfsa)
+        XCTAssertEqual(both.missingTaxNote, "Foreign tax isn't included for TSM.")
+        XCTAssertEqual(both.totalWithholdingCAD, 15, accuracy: 1e-9)
+        XCTAssertNil(DividendCalendar.summarize([position("AAPL", "United States")], account: .tfsa).missingTaxNote)
+    }
+
     func testNoValueGivesNoRiskSummary() {
         XCTAssertNil(PortfolioRisk.summarize([]))
     }

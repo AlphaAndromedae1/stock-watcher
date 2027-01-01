@@ -20,6 +20,9 @@ struct DividendsPage: View {
                         FigureRow("Of that, usually claimable", Fmt.money(summary.totalCreditableCAD))
                     }
                     FigureRow("After withholding", Fmt.money(summary.totalNetCAD))
+                    if let note = summary.missingTaxNote {
+                        Text(note).font(.footnote).foregroundStyle(.soft)
+                    }
                 } footer: {
                     Text("Yahoo's annual rate or yield, or else the last year's recorded dividends.")
                 }

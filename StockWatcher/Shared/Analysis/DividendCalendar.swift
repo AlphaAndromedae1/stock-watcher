@@ -49,6 +49,8 @@ public struct DividendLine: Equatable, Sendable {
     public let creditableCAD: Double
     public let nextExDividend: Date?
     public let withholdingNote: String
+    /// True when tax may be withheld at a rate the app doesn't know, so none is counted.
+    public let withholdingUnknown: Bool
 
     public var annualNetCAD: Double { annualGrossCAD - withholdingCAD }
 }
@@ -61,6 +63,12 @@ public struct DividendSummary: Equatable, Sendable {
     public var totalWithholdingCAD: Double { lines.reduce(0) { $0 + $1.withholdingCAD } }
     public var totalCreditableCAD: Double { lines.reduce(0) { $0 + $1.creditableCAD } }
     public var totalNetCAD: Double { totalGrossCAD - totalWithholdingCAD }
+
+    /// Names the holdings whose foreign tax is missing from the totals. Nil when there are none.
+    public var missingTaxNote: String? {
+        let symbols = Set(lines.filter(\.withholdingUnknown).map(\.symbol)).sorted()
+        return symbols.isEmpty ? nil : "Foreign tax isn't included for \(symbols.joined(separator: ", "))."
+    }
 }
 
 public enum DividendCalendar {
@@ -95,7 +103,8 @@ public enum DividendCalendar {
                                 withholdingCAD: gross * rate,
                                 creditableCAD: (note?.drag ?? 0) > 0 ? 0 : gross * rate,
                                 nextExDividend: position.exDividendDate,
-                                withholdingNote: note?.text ?? "No withholding note for this listing.")
+                                withholdingNote: note?.text ?? "No withholding note for this listing.",
+                                withholdingUnknown: note != nil && note?.drag == nil)
         }
         .sorted { a, b in
             let rankA = rank(a.nextExDividend)

@@ -151,6 +151,9 @@ struct PortfolioView: View {
                         if summary.totalCreditableCAD > 0 {
                             FigureRow("Of that, usually claimable", Fmt.money(summary.totalCreditableCAD))
                         }
+                        if let note = summary.missingTaxNote {
+                            Text(note).font(.footnote).foregroundStyle(.soft)
+                        }
                     }
                 }
                 .padding(.vertical, 4)
