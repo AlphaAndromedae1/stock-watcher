@@ -48,24 +48,24 @@ struct StockDetailView: View {
                 }
                 collapsedGroup("Alerts", detail: SettingsStore.shared.alertsEnabled ? nil : "Off") { alertsCard }
                 if let rating = model.rating {
-                    collapsedGroup("All \(rating.allResults.count) indicators") {
+                    collapsedGroup("All \(rating.allResults.count) indicators", cards: .divided) {
                         breakdownCard(title: "Oscillators", group: rating.oscillators)
                         breakdownCard(title: "Moving Averages", group: rating.movingAverages)
                     }
                 }
-                collapsedGroup("Business quality") {
+                collapsedGroup("Business quality", cards: .divided) {
                     fundamentalsCard
                     piotroskiCard
                     altmanCard
                     cashYieldsCard
                     factorsCard
                 }
-                collapsedGroup("Price and outlook") {
+                collapsedGroup("Price and outlook", cards: .divided) {
                     relativeStrengthCard
                     quantCard
                     earningsCard
                 }
-                collapsedGroup("About and news") {
+                collapsedGroup("About and news", cards: .divided) {
                     aboutCard
                     newsCard
                 }
@@ -1482,8 +1482,8 @@ struct StockDetailView: View {
     }
 
     /// A group of reference cards, closed by default, so the verdict and chart come first.
-    private func collapsedGroup<Content: View>(_ title: String, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
-        CollapsibleBubble(title: title, detail: detail, content: content())
+    private func collapsedGroup<Content: View>(_ title: String, detail: String? = nil, cards: CardGroup = .single, @ViewBuilder content: () -> Content) -> some View {
+        CollapsibleBubble(title: title, detail: detail, cards: cards, content: content())
     }
 
     private var disclaimer: some View {
@@ -1511,26 +1511,50 @@ enum ChartStyleKind: String, CaseIterable {
     case candles = "Candles"
 }
 
-/// Simple rounded card container.
+/// Simple rounded card container. Inside an open group it draws no box of its own, since the group is the box.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.cardGroup) private var group
+
     var body: some View {
-        content
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardSurface()
+        if let group {
+            if group == .divided { Divider() }
+            content.frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            content
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardSurface()
+        }
     }
 }
 
-/// A reference group shown as a bubble, like the topics on the Learn tab. Tapping the bubble opens or closes the cards below it.
+/// How cards show inside an open group: on their own, or several with a line above each.
+enum CardGroup {
+    case single, divided
+}
+
+private struct CardGroupKey: EnvironmentKey {
+    static let defaultValue: CardGroup? = nil
+}
+
+extension EnvironmentValues {
+    var cardGroup: CardGroup? {
+        get { self[CardGroupKey.self] }
+        set { self[CardGroupKey.self] = newValue }
+    }
+}
+
+/// A reference group shown as a bubble, like the topics on the Learn tab. Tapping the title opens or closes the group inside the same bubble.
 struct CollapsibleBubble<Content: View>: View {
     let title: String
     var detail: String?
+    let cards: CardGroup
     let content: Content
     @State private var isOpen = false
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 0) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { isOpen.toggle() }
             } label: {
@@ -1546,16 +1570,18 @@ struct CollapsibleBubble<Content: View>: View {
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
                 .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .cardSurface()
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint(isOpen ? "Closes this group" : "Opens this group")
 
             if isOpen {
-                content
+                VStack(alignment: .leading, spacing: 16) { content }
+                    .environment(\.cardGroup, cards)
+                    .padding([.horizontal, .bottom], 16)
             }
         }
+        .cardSurface()
     }
 }
 

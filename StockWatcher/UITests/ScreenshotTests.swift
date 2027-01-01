@@ -122,6 +122,12 @@ final class ScreenshotTests: XCTestCase {
             attach(app, name: "09-\(look)-detail")
             scroll(to: app.staticTexts["Price"], in: app)
             attach(app, name: "10-\(look)-detail-price")
+            // The groups that open inside their own box: one with a single card, and one with several.
+            for (title, name) in [("Chart Signals", "10a"), ("Business quality", "10b")] {
+                scroll(to: app.staticTexts[title], in: app)
+                app.staticTexts[title].tap()
+                attach(app, name: "\(name)-\(look)-open-group")
+            }
             app.navigationBars.buttons.element(boundBy: 0).tap()
             app.staticTexts["Risk, dividends, tax checks and trade log"].firstMatch.tap()
             XCTAssertTrue(app.staticTexts["Risk"].waitForExistence(timeout: 60), "The risk card did not load")
