@@ -76,7 +76,8 @@ public enum FactorUniverseRunner {
             currency: quote?.currency,
             price: quote?.price,
             candles: candles,
-            usdToCad: usdToCad)
+            usdToCad: usdToCad,
+            splitSinceStatements: AnnualYears.split(quote?.lastSplit, after: years.first?.asOf))
     }
 
     /// Builds one name's factor inputs from plain values, with no network access. Book equity is the
@@ -86,7 +87,7 @@ public enum FactorUniverseRunner {
     public static func makeInputs(symbol: String, name: String, latest: [String: Double]?,
                                   prior: [String: Double]?, statementCurrency: String?,
                                   currency: String?, price: Double?, candles: [Candle],
-                                  usdToCad: Double?) -> FactorInputs {
+                                  usdToCad: Double?, splitSinceStatements: Bool = false) -> FactorInputs {
         let closes = candles.map(\.close)
         let momentum = QuantMetrics.momentum(closes)
         let volatility = QuantMetrics.volatility(closes)
@@ -107,7 +108,7 @@ public enum FactorUniverseRunner {
         }
 
         var marketCap: Double? = nil
-        if let price, price > 0, let shares = latest["annualDilutedAverageShares"] ?? latest["annualOrdinarySharesNumber"], shares > 0 {
+        if !splitSinceStatements, let price, price > 0, let shares = latest["annualDilutedAverageShares"] ?? latest["annualOrdinarySharesNumber"], shares > 0 {
             marketCap = price * shares
         }
 

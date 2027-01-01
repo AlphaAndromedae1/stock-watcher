@@ -94,8 +94,11 @@ final class PortfolioViewModel: ObservableObject {
     var risk: RiskSummary? {
         let positions = priced.map { item -> RiskPosition in
             let value = item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0)
+            // A linked ticker, such as SHOP for SHOP.TO, counts as the same stock and takes its sector.
+            let stock = taxSymbol(item.holding.symbol)
             return RiskPosition(symbol: item.holding.symbol, marketValueCAD: value, currency: item.currency,
-                                sector: item.sector, maxDrawdown: item.maxDrawdown)
+                                sector: TSXCatalog.all.first { $0.symbol == stock }?.sector ?? item.sector,
+                                maxDrawdown: item.maxDrawdown, stock: stock)
         }
         return PortfolioRisk.summarize(positions)
     }
@@ -110,7 +113,8 @@ final class PortfolioViewModel: ObservableObject {
                                     dividendYield: item.dividendYield,
                                     exDividendDate: item.fundamentals.exDividendDate,
                                     currency: item.currency, fxToCAD: fx, account: item.holding.account,
-                                    canadianCompany: markedCanadian(item.holding.symbol))
+                                    isFund: item.isFund, markedForeign: markedForeign(item.holding.symbol),
+                                    country: item.fundamentals.country)
         }
         return DividendCalendar.summarize(positions, account: SettingsStore.shared.taxAccount)
     }
@@ -122,7 +126,8 @@ final class PortfolioViewModel: ObservableObject {
             PlacementHints.hint(symbol: item.holding.symbol, account: item.holding.account,
                                 dividendYield: item.dividendYield,
                                 marketValueCAD: item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0),
-                                canadianCompany: markedCanadian(item.holding.symbol))
+                                isFund: item.isFund, markedForeign: markedForeign(item.holding.symbol),
+                                country: item.fundamentals.country)
         }
     }
 
@@ -149,7 +154,7 @@ final class PortfolioViewModel: ObservableObject {
     /// The ticker a stock counts as in the tax checks.
     private func taxSymbol(_ symbol: String) -> String { tickerLinks[symbol] ?? symbol }
 
-    private func markedCanadian(_ symbol: String) -> Bool { foreignMarks[taxSymbol(symbol)] == false }
+    private func markedForeign(_ symbol: String) -> Bool? { foreignMarks[taxSymbol(symbol)] }
 
     /// The trades as the tax checks see them, with linked tickers as one stock. The holdings check uses the raw log.
     private var taxTrades: [TradeRecord] = []

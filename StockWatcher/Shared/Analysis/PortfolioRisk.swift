@@ -9,13 +9,17 @@ public struct RiskPosition: Equatable, Sendable {
     public let sector: String
     /// The largest peak-to-trough fall over the last year, as a negative fraction. Nil without a year of prices.
     public let maxDrawdown: Double?
+    /// The stock this row counts as. Rows with the same one (two accounts, or linked tickers) are one holding.
+    public let stock: String
 
-    public init(symbol: String, marketValueCAD: Double, currency: String, sector: String, maxDrawdown: Double?) {
+    public init(symbol: String, marketValueCAD: Double, currency: String, sector: String, maxDrawdown: Double?,
+                stock: String? = nil) {
         self.symbol = symbol
         self.marketValueCAD = marketValueCAD
         self.currency = currency
         self.sector = sector
         self.maxDrawdown = maxDrawdown
+        self.stock = stock ?? symbol
     }
 }
 
@@ -48,7 +52,7 @@ public struct RiskSummary: Equatable, Sendable {
     public let approximateDrawdown: Double?
     /// Sectors above `PortfolioRisk.sectorThreshold`.
     public let concentratedSectors: [SectorShare]
-    /// True when the largest position is above `PortfolioRisk.positionThreshold` of the portfolio.
+    /// True when the largest stock, across accounts, is above `PortfolioRisk.positionThreshold` of the portfolio.
     public let oversizedPosition: Bool
 }
 
@@ -79,7 +83,9 @@ public enum PortfolioRisk {
         let nonCAD = weighted
             .filter { $0.position.currency != "CAD" }
             .reduce(0) { $0 + $1.weight }
-        let largest = weighted.max { $0.weight < $1.weight }
+        let largest = Dictionary(grouping: weighted) { $0.position.stock }
+            .mapValues { rows in rows.reduce(0) { $0 + $1.weight } }
+            .max { ($0.value, $1.key) < ($1.value, $0.key) }
 
         let drawdowns: [DrawdownShare] = weighted.compactMap { item -> DrawdownShare? in
             guard let fall = item.position.maxDrawdown else { return nil }
@@ -92,11 +98,11 @@ public enum PortfolioRisk {
             totalCAD: total,
             sectors: sectors,
             nonCADWeight: nonCAD,
-            largestSymbol: largest?.position.symbol,
-            largestWeight: largest?.weight ?? 0,
+            largestSymbol: largest?.key,
+            largestWeight: largest?.value ?? 0,
             drawdowns: drawdowns,
             approximateDrawdown: approximate,
             concentratedSectors: sectors.filter { $0.weight > sectorThreshold },
-            oversizedPosition: (largest?.weight ?? 0) > positionThreshold)
+            oversizedPosition: (largest?.value ?? 0) > positionThreshold)
     }
 }

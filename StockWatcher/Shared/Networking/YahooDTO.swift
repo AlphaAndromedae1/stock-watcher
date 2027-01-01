@@ -25,6 +25,11 @@ public struct ChartResponse: Decodable {
     /// Present only when a request asks for events, as the dividend history does.
     public struct Events: Decodable {
         public let dividends: [String: Dividend]?
+        public let splits: [String: Split]?
+    }
+
+    public struct Split: Decodable {
+        public let date: Double
     }
 
     public struct Dividend: Decodable {
@@ -45,6 +50,8 @@ public struct ChartResponse: Decodable {
         public let shortName: String?
         public let longName: String?
         public let regularMarketTime: Double?
+        /// Not part of Yahoo's `meta`: `fetchCandles` copies it from the chart's split events.
+        public var lastSplit: Double? = nil
     }
 
     public struct Indicators: Decodable {

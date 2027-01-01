@@ -73,9 +73,10 @@ public enum RelativeStrengthAnalyzer {
     }
 
     /// Return over the last `days` bars; clamps to the earliest bar when the
-    /// series is a little shorter than the window (e.g. ~250 bars for "1Y").
+    /// series is a little shorter than the window (e.g. ~250 bars for "1Y"). Nil when it's
+    /// much shorter, so a new listing isn't compared with an index over months it wasn't trading.
     private static func ret(_ closes: [Double], _ days: Int) -> Double? {
-        guard closes.count >= 2, let last = closes.last else { return nil }
+        guard QuantMetrics.covers(closes.count, of: days), let last = closes.last else { return nil }
         let idx = max(0, closes.count - 1 - days)
         let start = closes[idx]
         guard start.isFinite, start != 0, last.isFinite else { return nil }

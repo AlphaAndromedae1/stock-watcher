@@ -11,6 +11,8 @@ public struct Quote: Equatable, Codable, Sendable {
     public let asOf: Date
     /// "EQUITY", "ETF", and so on, when the source says. Nil for older cached quotes.
     public let instrumentType: String?
+    /// The latest stock split within the chart this came from, when there was one.
+    public var lastSplit: Date? = nil
 
     public init(symbol: String, shortName: String?, currency: String?,
                 price: Double, previousClose: Double, exchange: String?, asOf: Date,
@@ -62,6 +64,7 @@ public struct Fundamentals: Equatable, Codable, Sendable {
     public var financialCurrency: String?   // currency the company reports in, e.g. "USD" for Barrick
     public var mostRecentQuarter: Date?     // end of the latest quarter the figures cover
     public var insiderNetShares: Double?    // net insider shares bought(+)/sold(-), ~6mo
+    public var country: String?             // Yahoo's address country, only when the request asks for the profile
 
     public init() {}
 

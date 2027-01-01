@@ -132,6 +132,36 @@ final class UniverseInputTests: XCTestCase {
         XCTAssertEqual(FactorScreen.rank([input]).excluded.first?.reason, "Annual statements unavailable")
     }
 
+    // MARK: Splits after the statements
+
+    /// Granite REIT split 3-for-1 on 24 Nov 2026, and Yahoo's share count was still from December 2025.
+    func testSplitAfterTheStatementsLeavesOutMarketValue() throws {
+        let json = Data("""
+        {"chart":{"result":[{"meta":{"symbol":"GRT-UN.TO","regularMarketPrice":29.32},"timestamp":[1795530600],
+        "events":{"splits":{"1795530600":{"date":1795530600,"numerator":3,"denominator":1,"splitRatio":"3:1"}}},
+        "indicators":{"quote":[{"open":[29],"high":[30],"low":[28],"close":[29.32],"volume":[1]}]}}]}}
+        """.utf8)
+        let result = try XCTUnwrap(JSONDecoder().decode(ChartResponse.self, from: json).chart.result?.first)
+        let split = Date(timeIntervalSince1970: try XCTUnwrap(result.events?.splits?.values.first?.date))
+        XCTAssertTrue(AnnualYears.split(split, after: "2025-12-31"))
+        XCTAssertFalse(AnnualYears.split(split, after: "2026-12-31"))
+        XCTAssertFalse(AnnualYears.split(nil, after: "2025-12-31"))
+
+        let latest = ["annualStockholdersEquity": 100.0, "annualDilutedAverageShares": 10, "annualPretaxIncome": 5]
+        func value(_ split: Bool) -> Double? {
+            FactorUniverseRunner.makeInputs(symbol: "G.TO", name: "G", latest: latest, prior: nil, statementCurrency: "CAD",
+                                            currency: "CAD", price: 20, candles: [], usdToCad: nil,
+                                            splitSinceStatements: split).bookToMarket
+        }
+        XCTAssertEqual(value(false) ?? .nan, 0.5, accuracy: 1e-9)
+        XCTAssertNil(value(true))
+        let magic = MagicFormulaRunner.makeInputs(symbol: "G.TO", name: "G", latest: latest, statementCurrency: "CAD",
+                                                  price: 20, quoteCurrency: "CAD", usdToCad: nil, fallbackShares: 30,
+                                                  splitSinceStatements: true)
+        XCTAssertNil(magic.dilutedShares)
+        XCTAssertEqual(MagicFormula.rank([magic]).excluded.first?.reason.contains("split"), true)
+    }
+
     // MARK: Shared chart snapshot
 
     /// The one-year chart is cached as JSON for an hour, so it has to survive a round trip.

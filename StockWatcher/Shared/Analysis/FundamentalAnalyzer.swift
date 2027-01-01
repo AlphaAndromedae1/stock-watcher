@@ -30,7 +30,7 @@ public enum FundamentalAnalyzer {
     /// and one good or bad reading would decide the score.
     public static let minimumScoredChecks = 3
 
-    /// Peers' P/E within this premium of the sector median counts as fair; beyond it, weak.
+    /// Peers' P/E within this premium of the peer median counts as fair; beyond it, weak.
     private static let fairPremium = 0.25
 
     /// - Parameter peerMedianPE: The median trailing P/E of same-sector peers. When it's available, the
@@ -49,11 +49,11 @@ public enum FundamentalAnalyzer {
                 let v: Verdict = premium <= 0 ? .good : (premium <= fairPremium ? .fair : .weak)
                 let direction = premium >= 0 ? "above" : "below"
                 checks.append(Check(title: "Valuation (P/E)", verdict: v,
-                                    detail: "P/E \(String(format: "%.1f", pe)) is \(Fmt.percentFromFraction(abs(premium), decimals: 0)) \(direction) the sector median of \(String(format: "%.1f", median))."))
+                                    detail: "P/E \(String(format: "%.1f", pe)) is \(Fmt.percentFromFraction(abs(premium), decimals: 0)) \(direction) the peer median of \(String(format: "%.1f", median))."))
             } else {
                 let v: Verdict = pe < 20 ? .good : (pe < 35 ? .fair : .weak)
                 checks.append(Check(title: "Valuation (P/E)", verdict: v,
-                                    detail: "Each $1 of annual earnings costs about $\(String(format: "%.0f", pe)). Not enough sector peers to compare, so this uses fixed bands."))
+                                    detail: "Each $1 of annual earnings costs about $\(String(format: "%.0f", pe)). Too few peer P/Es to compare with, so this uses fixed bands."))
             }
         }
 

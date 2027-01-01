@@ -279,6 +279,41 @@ final class PortfolioTests: XCTestCase {
         XCTAssertEqual(summary?.drawdowns.first?.symbol, "B.TO")
     }
 
+    /// 15% in a TFSA and 15% in an RRSP is 30% of one stock. The U.S. ticker is linked to the Canadian one, and only
+    /// its own 10% counts as listed outside CAD.
+    func testSameStockInTwoAccountsCountsOnce() {
+        func row(_ symbol: String, _ value: Double, _ currency: String = "CAD", stock: String? = nil) -> RiskPosition {
+            RiskPosition(symbol: symbol, marketValueCAD: value, currency: currency, sector: symbol, maxDrawdown: nil, stock: stock)
+        }
+        let others = ["A", "B", "C", "D"].map { row($0 + ".TO", 17.5) }
+        let accounts = PortfolioRisk.summarize(others + [row("RY.TO", 15), row("RY.TO", 15)])
+        XCTAssertEqual(accounts?.largestSymbol, "RY.TO")
+        XCTAssertEqual(accounts?.largestWeight ?? .nan, 0.30, accuracy: 1e-9)
+        XCTAssertEqual(accounts?.oversizedPosition, true)
+
+        let linked = PortfolioRisk.summarize(others + [row("SHOP.TO", 20), row("SHOP", 10, "USD", stock: "SHOP.TO")])
+        XCTAssertEqual(linked?.largestSymbol, "SHOP.TO")
+        XCTAssertEqual(linked?.largestWeight ?? .nan, 0.30, accuracy: 1e-9)
+        XCTAssertEqual(linked?.nonCADWeight ?? .nan, 0.10, accuracy: 1e-9)
+    }
+
+    /// The Dividends and placement pages gave a fund the "eligible dividends" note the stock screen doesn't.
+    func testFundPayoutsAreNotCalledEligibleDividends() {
+        let line = DividendCalendar.summarize([
+            DividendPosition(symbol: "XEQT.TO", shares: 10, marketValueCAD: 400, dividendRate: 0.5, dividendYield: 0.0125,
+                             exDividendDate: nil, currency: "CAD", fxToCAD: 1, account: .nonRegistered, isFund: true)
+        ], account: .tfsa).lines.first
+        let hint = PlacementHints.hint(symbol: "XEQT.TO", account: .nonRegistered, dividendYield: 0.0125,
+                                       marketValueCAD: 400, isFund: true)
+        for text in [line?.withholdingNote, hint?.text] {
+            XCTAssertEqual(text?.contains("Eligible Canadian"), false)
+            XCTAssertEqual(text?.contains("U.S. withholding inside the fund"), true)
+        }
+        let registered = PlacementHints.hint(symbol: "XEQT.TO", account: .rrsp, dividendYield: 0.0125,
+                                             marketValueCAD: 400, isFund: true)
+        XCTAssertNotEqual(registered?.id, hint?.id)
+    }
+
     func testNoValueGivesNoRiskSummary() {
         XCTAssertNil(PortfolioRisk.summarize([]))
     }

@@ -366,6 +366,10 @@ struct StockDetailView: View {
                     ProgressView().frame(maxWidth: .infinity).frame(height: 150)
                 }
                 Text("A range of outcomes, not a prediction. It can't foresee earnings, gaps or news.").font(.footnote)
+                if !model.ratingCandles.isEmpty, !hasFullYear {
+                    Text("This stock has only \(model.ratingCandles.count) days of prices here, so \"past-year\" means those days.")
+                        .font(.footnote).foregroundStyle(.soft)
+                }
                 MoreInfo(title: "How this is worked out") {
                     Text("Simulated from this stock's own ~1-year daily history (2,500 paths). The centre assumes no trend, so the median starts at today's price. The dashed line carries the past year's trend forward. Trade-plan odds use no trend. In a 20-year test, the 90% range held about 9 times in 10.")
                         .font(.footnote).foregroundStyle(.soft)
@@ -617,6 +621,11 @@ struct StockDetailView: View {
     }
 
     private var rangeName: String {
+        // A new listing's chart starts on its first day, however long the range.
+        if model.loadedRange == model.range, let first = model.chartCandles.first,
+           !model.range.isCovered(by: model.chartCandles.count) {
+            return "since \(Fmt.date(first.date))"
+        }
         switch model.range {
         case .oneDay:    return "on the day"
         case .fiveDay:   return "over 5 days"
@@ -889,7 +898,7 @@ struct StockDetailView: View {
             }
             factorRow("Value: book-to-market",
                       value: Fmt.number(f.bookToMarket, decimals: 2),
-                      detail: "Book equity ÷ market value. Higher means cheaper.")
+                      detail: f.bookToMarket == nil ? "Needs book equity and a current share count." : "Book equity ÷ market value. Higher means cheaper.")
             factorRow("Profitability: gross profit ÷ assets",
                       value: Fmt.percentFromFraction(f.grossProfitability, decimals: 1),
                       detail: "Higher means more profit per dollar of assets.")
@@ -948,7 +957,7 @@ struct StockDetailView: View {
                                      tint: g.marginOfSafety >= 0 ? gainColor : lossColor)
                         }
                         if let s = q.sector {
-                            quantRow("Valuation vs \(s.sectorName) peers",
+                            quantRow("Valuation vs peers (\(s.sectorName))",
                                      value: Fmt.signedPercent(s.premium * 100),
                                      detail: sectorDetail(s))
                         }
@@ -961,7 +970,7 @@ struct StockDetailView: View {
                                      detail: "Typical yearly swing, annualised from daily moves.")
                         }
                         if let dd = q.maxDrawdown {
-                            quantRow("Max drawdown (1y)", value: Fmt.percentFromFraction(dd, decimals: 0),
+                            quantRow(hasFullYear ? "Max drawdown (1y)" : "Max drawdown", value: Fmt.percentFromFraction(dd, decimals: 0),
                                      detail: drawdownDetail(q))
                         }
                         if let r = q.returnPerRisk {
@@ -1004,7 +1013,7 @@ struct StockDetailView: View {
     }
 
     private func sectorDetail(_ s: SectorValuation) -> String {
-        "P/E \(Fmt.number(s.ownPE, decimals: 1)) vs a peer median of \(Fmt.number(s.peerMedianPE, decimals: 1)) across \(s.peerCount) same-sector TSX names. Sectors are broad, so treat this as context."
+        "P/E \(Fmt.number(s.ownPE, decimals: 1)) vs a peer median of \(Fmt.number(s.peerMedianPE, decimals: 1)) across \(s.peerCount) larger TSX names. The groups are broad, so treat this as context."
     }
 
     private func momentumDetail(_ q: QuantSnapshot) -> String {
@@ -1020,8 +1029,11 @@ struct StockDetailView: View {
         return m >= b ? gainColor : lossColor
     }
 
+    private var hasFullYear: Bool { QuantMetrics.coversYear(model.ratingCandles.count) }
+
     private func drawdownDetail(_ q: QuantSnapshot) -> String {
-        var text = "Worst peak-to-trough fall in the last year."
+        var text = hasFullYear ? "Worst peak-to-trough fall in the last year."
+            : "Worst peak-to-trough fall in the prices available, which cover less than a year."
         if let cur = q.currentDrawdown {
             text += " Now \(Fmt.percentFromFraction(-cur, decimals: 0)) below its high."
         }

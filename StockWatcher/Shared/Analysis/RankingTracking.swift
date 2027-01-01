@@ -10,7 +10,8 @@ public enum RankingTracking {
     /// Factor ties share a mid-rank score, and both rankings sort their inputs by symbol.
     /// v2: negative working capital counts as zero, and invested capital under 1% of EV is excluded.
     /// v3: book-to-market uses the year-end share count when no diluted count is reported. Value was missing before.
-    public static let methodologyVersion = 3
+    /// v4: a split after the statements leaves out market value, and momentum needs close to a full year of prices.
+    public static let methodologyVersion = 4
 
     /// Horizons in months. Twelve is the headline result. The shorter ones are early and mostly noise.
     public static let horizons = [3, 6, 12]

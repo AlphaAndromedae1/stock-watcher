@@ -226,7 +226,7 @@ final class TaxRulesTests: XCTestCase {
         func line(_ account: TaxAccount, canadian: Bool = false) -> DividendSummary {
             DividendCalendar.summarize([
                 DividendPosition(symbol: "XYZ", shares: 1_000, marketValueCAD: 50_000, dividendRate: 1, dividendYield: 0.027,
-                                 exDividendDate: nil, currency: "USD", fxToCAD: 1.35, canadianCompany: canadian)
+                                 exDividendDate: nil, currency: "USD", fxToCAD: 1.35, markedForeign: canadian ? false : nil)
             ], account: account)
         }
         XCTAssertEqual(line(.nonRegistered).totalWithholdingCAD, 202.5, accuracy: 1e-9)

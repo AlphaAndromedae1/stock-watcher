@@ -100,6 +100,8 @@ public enum ChartSignalScanner {
     // MARK: 52-week range position
 
     private static func range52(_ candles: [Candle], lastClose: Double) -> ChartSignal? {
+        // A new listing has no 52-week range yet.
+        guard QuantMetrics.coversYear(candles.count) else { return nil }
         let window = candles.suffix(252)
         guard let hi = window.map(\.high).max(), let lo = window.map(\.low).min(), hi > lo else { return nil }
         let pos = (lastClose - lo) / (hi - lo) * 100

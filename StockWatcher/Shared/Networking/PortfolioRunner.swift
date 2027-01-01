@@ -14,6 +14,8 @@ public struct HoldingSnapshot: Sendable {
     public let sector: String
     /// Cash per share over the last year, from the recorded dividends. Nil when none were recorded.
     public var trailingDividend: Double? = nil
+    /// An ETF or mutual fund, whose payouts aren't a company's dividends.
+    public var isFund = false
 
     /// Yahoo's yield, or else the annual cash (Yahoo's rate, else the recorded dividends) over the price.
     public var dividendYield: Double? {
@@ -43,7 +45,7 @@ public enum PortfolioRunner {
             return HoldingSnapshot(holding: row, currency: data.currency, price: data.price,
                                    fxToCAD: data.fxToCAD, maxDrawdown: data.maxDrawdown,
                                    fundamentals: data.fundamentals, sector: data.sector,
-                                   trailingDividend: data.trailingDividend)
+                                   trailingDividend: data.trailingDividend, isFund: data.isFund)
         }
         .sorted { a, b in
             a.holding.symbol != b.holding.symbol ? a.holding.symbol < b.holding.symbol : a.holding.id < b.holding.id
@@ -71,7 +73,9 @@ public enum PortfolioRunner {
         let fundamentals: Fundamentals
         if type == nil || type == "EQUITY" {
             fundamentals = await cachedFundamentals("equity-fundamentals-\(symbol)", ttl: 6 * 3600, refresh: refresh) {
-                await YahooService.shared.fetchFundamentals(symbol: symbol)
+                // The profile's country separates a U.S. company from a foreign one listed in the U.S.
+                await YahooService.shared.fetchFundamentals(symbol: symbol,
+                                                            modules: YahooService.equityModules + ",assetProfile")
             }
         } else {
             fundamentals = await cachedFundamentals("fund-fundamentals-\(symbol)", ttl: 12 * 3600, refresh: refresh) {
@@ -88,7 +92,8 @@ public enum PortfolioRunner {
         let trailing = fundamentals.dividendRate == nil ? await trailingDividend(symbol) : nil
         return HoldingSnapshot(holding: holding, currency: currency, price: chart?.quote.price, fxToCAD: fx,
                                maxDrawdown: QuantMetrics.maxDrawdown(closes), fundamentals: fundamentals,
-                               sector: sector, trailingDividend: trailing)
+                               sector: sector, trailingDividend: trailing,
+                               isFund: type == "ETF" || type == "MUTUALFUND")
     }
 
     /// Runs `fetch` for each symbol, four at a time with a pause between batches. Symbols that return nil are

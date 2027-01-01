@@ -72,6 +72,9 @@ final class StockDetailViewModel: ObservableObject {
         [ChartRange.fiveDay, .oneMonth, .sixMonth, .oneYear].contains(range)
     }
 
+    /// The latest split in the past year, from the one-year chart. `quote` can come from a shorter chart that misses it.
+    private var lastSplit: Date?
+
     private let service = YahooService.shared
 
     init(symbol: String, name: String) {
@@ -172,6 +175,7 @@ final class StockDetailViewModel: ObservableObject {
             shortTrend = ChartSignalScanner.trend(finished.closes, fast: 10, slow: 20)
             longTrend = ChartSignalScanner.trend(finished.closes, fast: 50, slow: 200)
             ratingCandles = candles
+            lastSplit = meta.lastSplit.map { Date(timeIntervalSince1970: $0) }
             chartSignals = ChartSignalScanner.scan(finished)
             if quote == nil || range == .fiveYear {
                 quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles)
@@ -230,12 +234,12 @@ final class StockDetailViewModel: ObservableObject {
             dividendYield: f.dividendYield,
             isOperatingCompany: isOperatingCompany,
             isFund: profile?.isFund ?? false,
-            sectorName: peerInfo?.sector,
+            sectorName: peerInfo?.group,
             peerPEs: peerPEs,
             account: SettingsStore.shared.taxAccount,
-            canadianCompany: markedForeign == false || (markedForeign == nil && profile?.country == "Canada"))
+            markedForeign: markedForeign, country: profile?.country)
 
-        // The fundamentals checks compare the P/E with the sector median, so they wait for the peer lookup.
+        // The fundamentals checks compare the P/E with the peer median, so they wait for the peer lookup.
         // Company checks and the health score don't apply to a fund. Its dividend fields are shown, not scored.
         let peerMedianPE = quant?.sector?.peerMedianPE
         fundamentalChecks = hasNoCompanyFundamentals ? [] : FundamentalAnalyzer.evaluate(f, peerMedianPE: peerMedianPE)
@@ -322,6 +326,9 @@ final class StockDetailViewModel: ObservableObject {
         guard let year = AnnualYears.build(series, maxYears: 1).first else {
             return (nil, "Annual statements are unavailable right now.")
         }
+        guard !AnnualYears.split(lastSplit, after: year.asOf) else {
+            return (nil, "Not shown, because \(AnnualYears.splitNote). They return with the next annual statements.")
+        }
         guard let factor = conversion.factor else {
             return (nil, conversion.note)
         }
@@ -365,7 +372,7 @@ final class StockDetailViewModel: ObservableObject {
         let prior: AnnualYear? = years.count > 1 ? years[1] : nil
 
         var marketCap: Double? = nil
-        if let price = quote?.price, price > 0,
+        if let price = quote?.price, price > 0, !AnnualYears.split(lastSplit, after: t.asOf),
            let shares = t.values["annualDilutedAverageShares"] ?? t.values["annualOrdinarySharesNumber"], shares > 0 {
             marketCap = price * shares
         }

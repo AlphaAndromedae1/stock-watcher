@@ -72,13 +72,16 @@ public enum MagicFormulaRunner {
         let symbol = entry.symbol
         let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
         let quote = await UniverseChart.load(symbol: symbol, refresh: refresh)?.quote
-        let latest = series.flatMap { AnnualYears.build($0, maxYears: 1).first?.values }
+        let year = series.flatMap { AnnualYears.build($0, maxYears: 1).first }
+        let latest = year?.values
+        let split = AnnualYears.split(quote?.lastSplit,
+                                      after: series?["annualDilutedAverageShares"]?.first?.asOfDate ?? year?.asOf)
         let statementCurrency = series?.values.compactMap { $0.first?.currency }.first
         // The latest year is the newest date any field has, so a share count dated earlier drops out of it. Use the
         // share count's own newest value then, and say so in the reason if the name is still excluded.
         var fallbackShares: Double? = nil
         var sharesDiagnosis: String? = nil
-        if latest?["annualDilutedAverageShares"] == nil {
+        if latest?["annualDilutedAverageShares"] == nil, !split {
             if let newest = series?["annualDilutedAverageShares"]?.first {
                 fallbackShares = newest.value
                 sharesDiagnosis = "newest count is dated \(newest.asOfDate)"
@@ -98,7 +101,7 @@ public enum MagicFormulaRunner {
         return makeInputs(symbol: symbol, name: entry.name, latest: latest,
                           statementCurrency: statementCurrency, price: quote?.price,
                           quoteCurrency: quote?.currency, usdToCad: usdToCad,
-                          fallbackShares: fallbackShares, sharesDiagnosis: sharesDiagnosis)
+                          fallbackShares: fallbackShares, sharesDiagnosis: sharesDiagnosis, splitSinceStatements: split)
     }
 
     /// Shares outstanding at the latest year, for names that report no diluted average. Some names report only this, and
@@ -113,7 +116,7 @@ public enum MagicFormulaRunner {
     public static func makeInputs(symbol: String, name: String, latest: [String: Double]?,
                                   statementCurrency: String?, price: Double?, quoteCurrency: String?,
                                   usdToCad: Double?, fallbackShares: Double? = nil,
-                                  sharesDiagnosis: String? = nil) -> MagicInputs {
+                                  sharesDiagnosis: String? = nil, splitSinceStatements: Bool = false) -> MagicInputs {
         guard let latest else {
             return MagicInputs(symbol: symbol, name: name, statementsAvailable: false,
                                price: price, dilutedShares: nil, ebit: nil, totalDebt: nil,
@@ -139,7 +142,7 @@ public enum MagicFormulaRunner {
             name: name,
             statementsAvailable: true,
             price: price,
-            dilutedShares: latest["annualDilutedAverageShares"] ?? fallbackShares,
+            dilutedShares: splitSinceStatements ? nil : latest["annualDilutedAverageShares"] ?? fallbackShares,
             ebit: estimate?.ebit,
             totalDebt: scaled("annualTotalDebt"),
             cash: scaled("annualCashCashEquivalentsAndShortTermInvestments"),
@@ -152,7 +155,7 @@ public enum MagicFormulaRunner {
             quoteCurrency: quoteCurrency,
             otherIncome: scaled("annualOtherIncomeExpense"),
             ebitEstimated: estimate?.estimated ?? false,
-            sharesDiagnosis: sharesDiagnosis
+            sharesDiagnosis: splitSinceStatements ? AnnualYears.splitNote : sharesDiagnosis
         )
     }
 }

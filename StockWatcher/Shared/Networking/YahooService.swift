@@ -52,6 +52,17 @@ public enum ChartRange: String, CaseIterable, Sendable {
         case .fiveYear: return "5Y"
         }
     }
+
+    /// False when a new listing has far fewer bars than the range's name says.
+    public func isCovered(by bars: Int) -> Bool {
+        switch self {
+        case .oneDay, .fiveDay: return true
+        case .oneMonth: return QuantMetrics.covers(bars, of: 21)
+        case .sixMonth: return QuantMetrics.covers(bars, of: 126)
+        case .oneYear: return QuantMetrics.coversYear(bars)
+        case .fiveYear: return QuantMetrics.covers(bars, of: 260)
+        }
+    }
 }
 
 /// Result of probing whether Yahoo returns annual statement history for a symbol.
@@ -185,7 +196,7 @@ public final class YahooService: @unchecked Sendable {
     private func chartResult(symbol: String, range: ChartRange) async throws -> ChartResponse.Result {
         let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? symbol
         guard let url = URL(string:
-            "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=\(range.rawValue)&interval=\(range.interval)&includePrePost=false")
+            "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=\(range.rawValue)&interval=\(range.interval)&includePrePost=false&events=split")
         else { throw YahooError.badURL }
 
         let (data, response) = try await sendRequest(makeRequest(url))
@@ -234,7 +245,9 @@ public final class YahooService: @unchecked Sendable {
 
     public func fetchCandles(symbol: String, range: ChartRange) async throws -> (candles: [Candle], meta: ChartResponse.Meta) {
         let result = try await chartResult(symbol: symbol, range: range)
-        return (Self.candles(from: result), result.meta)
+        var meta = result.meta
+        meta.lastSplit = result.events?.splits?.values.map(\.date).max()
+        return (Self.candles(from: result), meta)
     }
 
     /// Like `fetchCandles`, plus each bar's dividend and split factor (adjusted close divided by close). A bar with no
@@ -523,19 +536,7 @@ public final class YahooService: @unchecked Sendable {
 
     /// Trailing P/E for each peer, best-effort. Each symbol is cached for 24 hours.
     public func fetchPeerTrailingPEs(symbols: [String]) async -> [String: Double] {
-        await withTaskGroup(of: (String, Double?).self) { group -> [String: Double] in
-            for symbol in symbols {
-                group.addTask {
-                    let pe = await self.cachedTrailingPE(symbol: symbol)
-                    return (symbol, pe)
-                }
-            }
-            var out: [String: Double] = [:]
-            for await (symbol, pe) in group {
-                if let pe { out[symbol] = pe }
-            }
-            return out
-        }
+        await PortfolioRunner.mapInBatches(symbols) { await self.cachedTrailingPE(symbol: $0) }
     }
 
     private func cachedTrailingPE(symbol: String) async -> Double? {
@@ -546,6 +547,8 @@ public final class YahooService: @unchecked Sendable {
             return hit.pe
         }
         let f = await fetchFundamentals(symbol: symbol)
+        // A failed request isn't "no P/E". The last good one stands in, and the next open tries again.
+        guard !f.isEmpty else { return cache.load(PeerPECache.self, key: key)?.pe }
         var pe: Double? = nil
         if let raw = f.trailingPE, raw > 0, raw.isFinite { pe = raw }
         cache.save(PeerPECache(pe: pe), key: key)
@@ -785,14 +788,16 @@ public final class YahooService: @unchecked Sendable {
         let prev = meta.previousClose ?? priorDayClose(candles) ?? meta.chartPreviousClose ?? price
         let name = meta.shortName ?? meta.longName ?? TSXCatalog.name(for: fallbackSymbol)
         let time = meta.regularMarketTime.map { Date(timeIntervalSince1970: $0) } ?? Date()
-        return Quote(symbol: meta.symbol ?? fallbackSymbol,
-                     shortName: name,
-                     currency: meta.currency,
-                     price: price,
-                     previousClose: prev,
-                     exchange: meta.exchangeName,
-                     asOf: time,
-                     instrumentType: meta.instrumentType)
+        var quote = Quote(symbol: meta.symbol ?? fallbackSymbol,
+                          shortName: name,
+                          currency: meta.currency,
+                          price: price,
+                          previousClose: prev,
+                          exchange: meta.exchangeName,
+                          asOf: time,
+                          instrumentType: meta.instrumentType)
+        quote.lastSplit = meta.lastSplit.map { Date(timeIntervalSince1970: $0) }
+        return quote
     }
 
     /// A date-only value that Yahoo sends as UTC midnight keeps its calendar day, moved to Toronto midnight. Read in
@@ -812,6 +817,7 @@ public final class YahooService: @unchecked Sendable {
     static func fundamentals(from r: QuoteSummaryResponse.Result) -> Fundamentals {
         var f = Fundamentals()
         f.marketCap = r.summaryDetail?.marketCap?.raw
+        f.country = r.assetProfile?.country
         f.trailingPE = r.summaryDetail?.trailingPE?.raw
         f.forwardPE = r.summaryDetail?.forwardPE?.raw ?? r.defaultKeyStatistics?.forwardPE?.raw
         f.dividendYield = r.summaryDetail?.dividendYield?.raw

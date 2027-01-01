@@ -32,7 +32,7 @@ struct TaxListingsView: View {
             }
             Section {
                 Text("**Same stock as:** use this when you hold one stock under two tickers, such as SHOP and SHOP.TO. The tax checks then share one cost between them.")
-                Text("**Counts as:** Form T1135 and U.S. withholding depend on where the company is resident, not where it trades. Choose Canadian company for a Canadian stock bought in the U.S., and Foreign property for a foreign company that trades in Canada or shares held outside Canada. That includes Canadian Depositary Receipts (CDRs): CIBC says its own are foreign property, and other issuers' are probably the same. The dividend estimates on the Portfolio screen use this choice, and assume a U.S. ticker is a U.S. company until you set it.")
+                Text("**Counts as:** Form T1135 and U.S. withholding depend on where the company is resident, not where it trades. Choose Canadian company for a Canadian stock bought in the U.S., and Foreign property for a foreign company that trades in Canada or shares held outside Canada. That includes Canadian Depositary Receipts (CDRs): CIBC says its own are foreign property, and other issuers' are probably the same. The dividend notes use this choice too. A Canadian listing marked Foreign property gets U.S. withholding, unless Yahoo lists the company in another country. A U.S. ticker goes by the country Yahoo lists until you choose.")
             }
             .font(.caption).foregroundStyle(.soft)
         }

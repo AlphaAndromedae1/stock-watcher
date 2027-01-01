@@ -16,12 +16,14 @@ public struct DividendPosition: Equatable, Sendable {
     public let fxToCAD: Double
     /// The holding's own account, when the user has set one. Nil uses the account the caller passes.
     public let account: TaxAccount?
-    /// True when the user has marked a U.S.-listed company as Canadian, so no U.S. tax is withheld.
-    public let canadianCompany: Bool
+    /// These three decide whose tax is withheld. See `QuantMetrics.payer`.
+    public let isFund: Bool
+    public let markedForeign: Bool?
+    public let country: String?
 
     public init(symbol: String, shares: Double, marketValueCAD: Double, dividendRate: Double?,
                 dividendYield: Double?, exDividendDate: Date?, currency: String, fxToCAD: Double,
-                account: TaxAccount? = nil, canadianCompany: Bool = false) {
+                account: TaxAccount? = nil, isFund: Bool = false, markedForeign: Bool? = nil, country: String? = nil) {
         self.symbol = symbol
         self.shares = shares
         self.marketValueCAD = marketValueCAD
@@ -31,7 +33,9 @@ public struct DividendPosition: Equatable, Sendable {
         self.currency = currency
         self.fxToCAD = fxToCAD
         self.account = account
-        self.canadianCompany = canadianCompany
+        self.isFund = isFund
+        self.markedForeign = markedForeign
+        self.country = country
     }
 }
 
@@ -83,7 +87,8 @@ public enum DividendCalendar {
             let effectiveAccount = position.account ?? account
             let note = QuantMetrics.withholding(symbol: position.symbol,
                                                 dividendYield: position.dividendYield, account: effectiveAccount,
-                                                canadianCompany: position.canadianCompany)
+                                                isFund: position.isFund, markedForeign: position.markedForeign,
+                                                country: position.country)
             // A rate only applies where the note says tax is withheld. Unknown rules count as zero.
             let rate = note?.withheld == true ? QuantMetrics.usWithholdingRate : 0
             return DividendLine(symbol: position.symbol, annualGrossCAD: gross,

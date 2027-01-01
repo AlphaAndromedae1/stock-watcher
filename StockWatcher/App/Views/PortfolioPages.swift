@@ -357,7 +357,7 @@ struct PlacementPage: View {
                 Section {
                     ForEach(hints) { hint in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(hint.symbol).font(.headline)
+                            Text([hint.symbol, hint.account?.title].compactMap { $0 }.joined(separator: " · ")).font(.headline)
                             Text(hint.text)
                                 .font(.footnote)
                                 .foregroundStyle(hint.review ? Tone.caution : Tone.soft)
