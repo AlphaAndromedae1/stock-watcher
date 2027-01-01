@@ -38,10 +38,10 @@ struct SearchView: View {
     var body: some View {
         List {
             if !fallbackEntries.isEmpty {
-                Section("Look up") { ForEach(fallbackEntries) { row($0) } }
+                Section("Look up") { rows(fallbackEntries) }
             }
             Section {
-                ForEach(merged) { row($0) }
+                rows(merged)
             } header: {
                 HStack {
                     Text(query.isEmpty ? "Popular TSX stocks" : "Matches")
@@ -70,6 +70,10 @@ struct SearchView: View {
         guard !Task.isCancelled else { return }
         remote = hits
         isSearching = false
+    }
+
+    private func rows(_ entries: [TSXCatalog.Entry]) -> some View {
+        ForEach(entries) { row($0).cardRow(first: $0.id == entries.first?.id, last: $0.id == entries.last?.id) }
     }
 
     @ViewBuilder

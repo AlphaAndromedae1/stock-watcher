@@ -98,6 +98,16 @@ let forceClassicCards = ProcessInfo.processInfo.arguments.contains("-UITestClass
 /// With the one above, shows them in light mode instead.
 let forceLight = ProcessInfo.processInfo.arguments.contains("-UITestLight")
 
+/// The solid card with a thin outline, for iOS 17 to 25.
+private struct ClassicCard: View {
+    let shape: RoundedRectangle
+
+    var body: some View {
+        shape.fill(Color(.secondarySystemGroupedBackground))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+    }
+}
+
 extension View {
     /// Card surface: Liquid Glass on iOS 26 and later. Earlier systems get a solid card with a thin outline.
     @ViewBuilder
@@ -107,8 +117,23 @@ extension View {
             self.glassEffect(in: shape)
         } else {
             // No blur, shadow or gradient: a shadow here is drawn for every text and pill in the card, which stutters on scroll.
-            self.background(Color(.secondarySystemGroupedBackground), in: shape)
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+            self.background { ClassicCard(shape: shape) }
+        }
+    }
+
+    /// The same outline for a row of a list, which has no border of its own. Each row draws its part of the box, so the
+    /// first and last rows of a section have to say so. On iOS 26 the list keeps the system look.
+    @ViewBuilder
+    func cardRow(first: Bool = false, last: Bool = false) -> some View {
+        if #available(iOS 26.0, *), !forceClassicCards {
+            self
+        } else {
+            // The box runs past the row on the sides that join another row, and the clip cuts those edges off.
+            self.listRowBackground(
+                ClassicCard(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(.top, first ? 0 : -20)
+                    .padding(.bottom, last ? 0 : -20)
+                    .clipped())
         }
     }
 }

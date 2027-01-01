@@ -56,6 +56,7 @@ struct WatchlistView: View {
                 } label: {
                     portfolioCard
                 }
+                .cardRow(first: true, last: true)
             }
             Section {
                 ForEach(model.items) { item in
@@ -66,6 +67,7 @@ struct WatchlistView: View {
                                  spark: model.sparks[item.symbol] ?? [],
                                  holding: model.holdings[item.symbol])
                     }
+                    .cardRow(first: item.id == model.items.first?.id, last: item.id == model.items.last?.id)
                 }
                 .onDelete(perform: model.remove(atOffsets:))
                 .onMove(perform: model.move(from:to:))

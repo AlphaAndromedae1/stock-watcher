@@ -91,6 +91,7 @@ struct PortfolioView: View {
                     }
                 }
                 .padding(.vertical, 4)
+                .cardRow(first: true, last: true)
             }
         }
     }
@@ -158,6 +159,7 @@ struct PortfolioView: View {
                 }
                 .padding(.vertical, 4)
             }
+            .cardRow(first: true, last: true)
         }
     }
 
@@ -171,16 +173,22 @@ struct PortfolioView: View {
         let trades = patterns.reduce(0) { $0 + $1.trades }
         return Section {
             row("Tax checks", model.taxReviewCount > 0 ? "\(model.taxReviewCount) to review" : nil) { TaxChecksPage(model: model) }
+                .cardRow(first: true)
             row("Trade log", "\(model.trades.count) entr\(model.trades.count == 1 ? "y" : "ies")") { TradeLogPage(model: model) }
+                .cardRow()
             if !model.trades.isEmpty || !model.holdings.isEmpty {
                 row("Holdings vs log", toCheck > 0 ? "\(toCheck) to check" : "They agree") { ReconciliationPage(model: model) }
+                    .cardRow()
             }
             row("Decision record", model.decisionRows == nil ? "Not measured" : nil) { DecisionRecordPage(model: model) }
+                .cardRow(last: notes == 0 && patterns.isEmpty)
             if notes > 0 {
                 row("Account placement", "\(notes) note\(notes == 1 ? "" : "s")") { PlacementPage(model: model) }
+                    .cardRow(last: patterns.isEmpty)
             }
             if !patterns.isEmpty {
                 row("Trading pattern", flagged ? "To review" : "\(trades) trade\(trades == 1 ? "" : "s")") { TradingPatternPage(model: model) }
+                    .cardRow(last: true)
             }
         }
     }

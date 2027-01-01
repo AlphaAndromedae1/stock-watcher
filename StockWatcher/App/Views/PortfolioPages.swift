@@ -12,22 +12,23 @@ struct DividendsPage: View {
             if summary.lines.isEmpty {
                 Text("No dividend data yet. Holdings with a price appear here.")
                     .font(.footnote).foregroundStyle(.soft)
+                    .cardRow(first: true, last: true)
             } else {
                 Section {
-                    FigureRow("Expected dividends a year", Fmt.money(summary.totalGrossCAD))
-                    FigureRow("Withheld at source", Fmt.money(-summary.totalWithholdingCAD))
+                    FigureRow("Expected dividends a year", Fmt.money(summary.totalGrossCAD)).cardRow(first: true)
+                    FigureRow("Withheld at source", Fmt.money(-summary.totalWithholdingCAD)).cardRow()
                     if summary.totalCreditableCAD > 0 {
-                        FigureRow("Of that, usually claimable", Fmt.money(summary.totalCreditableCAD))
+                        FigureRow("Of that, usually claimable", Fmt.money(summary.totalCreditableCAD)).cardRow()
                     }
-                    FigureRow("After withholding", Fmt.money(summary.totalNetCAD))
+                    FigureRow("After withholding", Fmt.money(summary.totalNetCAD)).cardRow(last: summary.missingTaxNote == nil)
                     if let note = summary.missingTaxNote {
-                        Text(note).font(.footnote).foregroundStyle(.soft)
+                        Text(note).font(.footnote).foregroundStyle(.soft).cardRow(last: true)
                     }
                 } footer: {
                     Text("Yahoo's annual rate or yield, or else the last year's recorded dividends.")
                 }
                 Section {
-                    ForEach(Array(summary.lines.enumerated()), id: \.offset) { _, line in
+                    ForEach(Array(summary.lines.enumerated()), id: \.offset) { index, line in
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Text(line.symbol).font(.headline)
@@ -44,6 +45,7 @@ struct DividendsPage: View {
                             Text(line.withholdingNote)
                                 .font(.footnote).foregroundStyle(.soft)
                         }
+                        .cardRow(first: index == 0, last: index == summary.lines.count - 1)
                     }
                 } header: {
                     Text("By holding, after withholding").textCase(nil)
@@ -66,9 +68,10 @@ struct TaxChecksPage: View {
             Section {
                 let peaks = model.foreignPeaks
                 if peaks.isEmpty {
-                    FigureRow("Foreign property (T1135)", "No foreign trades in the log")
+                    FigureRow("Foreign property (T1135)", "No foreign trades in the log").cardRow(first: true)
                 } else {
-                    ForEach(peaks.keys.sorted(), id: \.self) { year in
+                    let years = peaks.keys.sorted()
+                    ForEach(years, id: \.self) { year in
                         let peak = peaks[year] ?? 0
                         VStack(alignment: .leading, spacing: 2) {
                             FigureRow("\(year) peak cost", Fmt.money(peak))
@@ -76,12 +79,13 @@ struct TaxChecksPage: View {
                                 CautionNote("Over $100,000 at some point in \(year). Check whether Form T1135 applies.")
                             }
                         }
+                        .cardRow(first: year == years.first)
                     }
                 }
 
                 ForEach(model.realized, id: \.year) { gains in
-                    FigureRow("\(gains.year) net gain or loss", Fmt.signedMoney(gains.netCAD))
-                    FigureRow("\(gains.year) taxable part", Fmt.signedMoney(gains.taxableCAD))
+                    FigureRow("\(gains.year) net gain or loss", Fmt.signedMoney(gains.netCAD)).cardRow()
+                    FigureRow("\(gains.year) taxable part", Fmt.signedMoney(gains.taxableCAD)).cardRow()
                 }
 
                 ForEach(model.superficial, id: \.sale.tradeID) { item in
@@ -98,6 +102,7 @@ struct TaxChecksPage: View {
                             CautionNote("The part matched by shares in a registered account is lost for good.")
                         }
                     }
+                    .cardRow()
                 }
 
                 ForEach(model.taxLoss, id: \.symbol) { candidate in
@@ -107,17 +112,21 @@ struct TaxChecksPage: View {
                             CautionNote("You bought shares in the last 30 days and would still hold some in another account after this sale, so the loss could be denied.")
                         }
                     }
+                    .cardRow()
                 }
 
                 NavigationLink("Tickers and residency") { TaxListingsView(model: model) }
+                    .cardRow(last: true)
             } footer: {
                 Text("Sales count in the year they settle, and a loss isn't final until 30 days after the sale. Use these checks for review, not as tax advice.")
             }
             Section {
-                MoreInfo(title: "What these checks can and can't see") {
+                // In a stack, so opening it grows one row instead of adding a second box.
+                VStack { MoreInfo(title: "What these checks can and can't see") {
                     Text("Built from the trade log only, in CAD at the rates you entered. Sales count in the year they settle, as investment gains at the one-half rate. Losses aren't carried back or forward. A loss isn't final until 30 days after the sale. These checks can't see a spouse's or company's accounts, an FHSA, options, shares moved between accounts, or trades you didn't log. Use them for review, not as tax advice.")
                         .font(.footnote).foregroundStyle(.soft)
-                }
+                } }
+                .cardRow(first: true, last: true)
             }
         }
         .navigationTitle("Tax checks")
@@ -136,6 +145,7 @@ struct TradeLogPage: View {
                 if sorted.isEmpty {
                     Text("No trades yet. Tap + to record one. Holdings still show from the Watchlist.")
                         .font(.footnote).foregroundStyle(.soft)
+                        .cardRow(first: true, last: true)
                 }
                 ForEach(sorted) { trade in
                     VStack(alignment: .leading, spacing: 2) {
@@ -148,6 +158,7 @@ struct TradeLogPage: View {
                         Text(tradeDetail(trade))
                             .font(.footnote).foregroundStyle(.soft)
                     }
+                    .cardRow(first: trade.id == sorted.first?.id, last: trade.id == sorted.last?.id)
                 }
                 .onDelete { offsets in
                     for index in offsets {
@@ -195,6 +206,7 @@ struct ReconciliationPage: View {
                     if items.isEmpty {
                         Text("Holdings and the trade log agree.")
                             .font(.footnote).foregroundStyle(.soft)
+                            .cardRow(first: true, last: true)
                     }
                     ForEach(items) { item in
                         VStack(alignment: .leading, spacing: 4) {
@@ -205,6 +217,7 @@ struct ReconciliationPage: View {
                             reconciliationActions(item)
                         }
                         .padding(.vertical, 2)
+                        .cardRow(first: item.id == items.first?.id, last: item.id == items.last?.id)
                     }
                 } footer: {
                     Text("Compared one account at a time. Nothing changes until you confirm. A prefilled trade has a placeholder date, which you must replace with the real purchase date.")
@@ -314,13 +327,15 @@ struct DecisionRecordPage: View {
                           systemImage: "chart.bar.xaxis")
                 }
                 .disabled(model.isMeasuring)
+                .cardRow(first: true)
 
                 if model.isMeasuring {
-                    ProgressView()
+                    ProgressView().cardRow(last: true)
                 } else if let rows = model.decisionRows {
                     if rows.isEmpty {
                         Text("No buys with a setup have a finished window yet. Results need at least one complete month after the buy.")
                             .font(.footnote).foregroundStyle(.soft)
+                            .cardRow(last: true)
                     }
                     ForEach(rows) { row in
                         VStack(alignment: .leading, spacing: 2) {
@@ -331,10 +346,12 @@ struct DecisionRecordPage: View {
                             Text("Beat XIC.TO in \(Fmt.percentFromFraction(row.beatBenchmark, decimals: 0)) of these trades")
                                 .font(.footnote).foregroundStyle(.soft)
                         }
+                        .cardRow(last: row.id == rows.last?.id)
                     }
                 } else {
                     Text("Compares each setup with XIC.TO from the month of the buy. One request per traded name.")
                         .font(.footnote).foregroundStyle(.soft)
+                        .cardRow(last: true)
                 }
             } footer: {
                 Text("Stock returns are in each stock's own currency, and XIC.TO is in CAD. Samples are small, so read them as a log of your own choices, not as proof of a setup.")
@@ -365,6 +382,7 @@ struct PlacementPage: View {
                                 .font(.footnote)
                                 .foregroundStyle(hint.review ? Tone.caution : Tone.soft)
                         }
+                        .cardRow(first: hint.id == hints.first?.id, last: hint.id == hints.last?.id)
                     }
                 } footer: {
                     Text("Placement notes come from each holding's account. Set the account on the stock's Position editor.")
@@ -399,6 +417,7 @@ struct TradingPatternPage: View {
                                 CautionNote(flag)
                             }
                         }
+                        .cardRow(first: pattern.id == patterns.first?.id)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Factors this log can't measure. Review them yourself:")
@@ -407,6 +426,7 @@ struct TradingPatternPage: View {
                             Text("• \(factor)").font(.footnote).foregroundStyle(.soft)
                         }
                     }
+                    .cardRow(last: true)
                 } header: {
                     Text("Last 12 months")
                 } footer: {

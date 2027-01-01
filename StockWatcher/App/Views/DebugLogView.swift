@@ -11,6 +11,7 @@ struct DebugLogView: View {
             if entries.isEmpty {
                 Text("No problems recorded.")
                     .foregroundStyle(.soft)
+                    .cardRow(first: true, last: true)
             }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 3) {
@@ -33,6 +34,7 @@ struct DebugLogView: View {
                         .textSelection(.enabled)
                 }
                 .padding(.vertical, 2)
+                .cardRow(first: entry.id == entries.first?.id, last: entry.id == entries.last?.id)
             }
         }
         .navigationTitle("Error log")

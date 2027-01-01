@@ -34,6 +34,7 @@ struct SettingsView: View {
                         Text("2 hours").tag(120)
                     }
                     .onChange(of: refreshMinutes) { _, v in store.refreshMinutes = v }
+                    .cardRow(first: true)
 
                     Picker("Default chart range", selection: $defaultRange) {
                         ForEach(ChartRange.allCases, id: \.self) { r in
@@ -41,6 +42,7 @@ struct SettingsView: View {
                         }
                     }
                     .onChange(of: defaultRange) { _, v in store.defaultRange = v }
+                    .cardRow(last: true)
                 }
 
                 Section {
@@ -50,6 +52,7 @@ struct SettingsView: View {
                         }
                     }
                     .onChange(of: taxAccount) { _, v in store.taxAccount = v }
+                    .cardRow(first: true, last: true)
                 } header: {
                     Text("Tax account")
                 } footer: {
@@ -57,12 +60,13 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    weightRow("Technicals", value: $wTechnical)
-                    weightRow("Fundamentals", value: $wFundamental)
-                    weightRow("Analyst consensus", value: $wAnalyst)
-                    weightRow("Analyst target", value: $wTarget)
+                    weightRow("Technicals", value: $wTechnical).cardRow(first: true)
+                    weightRow("Fundamentals", value: $wFundamental).cardRow()
+                    weightRow("Analyst consensus", value: $wAnalyst).cardRow()
+                    weightRow("Analyst target", value: $wTarget).cardRow()
                     Button("Reset to defaults") { resetWeights() }
                         .font(.subheadline)
+                        .cardRow(last: true)
                 } header: {
                     Text("Stock Watcher Score weights")
                 } footer: {
@@ -80,6 +84,7 @@ struct SettingsView: View {
                         store.featuredSymbol = v.isEmpty ? nil : v
                         WidgetCenter.shared.reloadAllTimelines()
                     }
+                    .cardRow(first: true, last: true)
                 } header: {
                     Text("Widget")
                 } footer: {
@@ -100,14 +105,17 @@ struct SettingsView: View {
                                 store.alertsEnabled = false
                             }
                         }
+                        .cardRow(first: true)
                     Toggle("Market fear (VIX) alert", isOn: $vixOn)
                         .disabled(!alertsOn)
                         .onChange(of: vixOn) { _, v in store.vixAlertEnabled = v }
+                        .cardRow()
                     NavigationLink {
                         AlertsListView()
                     } label: {
                         Label("Manage alerts", systemImage: "bell.badge")
                     }
+                    .cardRow(last: true)
                 } header: {
                     Text("Alerts")
                 } footer: {
@@ -121,15 +129,18 @@ struct SettingsView: View {
                         Text(DataCache.shared.locationDescription)
                             .foregroundStyle(.soft).font(.caption)
                     }
+                    .cardRow(first: true)
                     HStack {
                         Text("Cached files")
                         Spacer()
                         Text("\(DataCache.shared.fileCount())").foregroundStyle(.soft)
                     }
+                    .cardRow()
                     Button("Clear cache") {
                         DataCache.shared.clearAll()
                         showClearedAlert = true
                     }
+                    .cardRow(last: true)
                 }
 
                 // The diagnostics screen is for development builds only, so it isn't in the release app.
@@ -140,6 +151,7 @@ struct SettingsView: View {
                     } label: {
                         Label("App Debug", systemImage: "ladybug.fill")
                     }
+                    .cardRow(first: true, last: true)
                 } footer: {
                     Text("Diagnostics for data, App Group sharing and connectivity.")
                 }
@@ -151,6 +163,7 @@ struct SettingsView: View {
                     } label: {
                         Label("Error log", systemImage: "exclamationmark.triangle")
                     }
+                    .cardRow(first: true, last: true)
                 } footer: {
                     Text("Failed requests, bad replies and crashes recorded on this device. Nothing is sent anywhere.")
                 }
@@ -161,6 +174,7 @@ struct SettingsView: View {
                     } label: {
                         Label("Signal log", systemImage: "list.bullet.rectangle")
                     }
+                    .cardRow(first: true, last: true)
                 } footer: {
                     Text("Each day's ratings, saved on this phone for scoring later. Export it to share.")
                 }
@@ -171,8 +185,10 @@ struct SettingsView: View {
                         Spacer()
                         Text(Self.versionString).foregroundStyle(.soft)
                     }
+                    .cardRow(first: true)
                     Text("Market data is delayed. Research/education only — not financial advice.")
                         .font(.caption).foregroundStyle(.soft)
+                        .cardRow(last: true)
                 }
             }
             .navigationTitle("Settings")
@@ -227,6 +243,7 @@ struct AlertsListView: View {
             if alerts.isEmpty {
                 ContentUnavailableView("No alerts", systemImage: "bell.slash",
                                        description: Text("Add alerts from a stock's detail screen."))
+                .cardRow(first: true, last: true)
             } else {
                 ForEach(alerts) { a in
                     HStack {
@@ -237,6 +254,7 @@ struct AlertsListView: View {
                         Spacer()
                         Toggle("", isOn: enabledBinding(a)).labelsHidden()
                     }
+                    .cardRow(first: a.id == alerts.first?.id, last: a.id == alerts.last?.id)
                 }
                 .onDelete { indexSet in
                     for i in indexSet { AlertStore.shared.remove(id: alerts[i].id) }

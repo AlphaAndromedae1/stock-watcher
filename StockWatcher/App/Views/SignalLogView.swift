@@ -20,23 +20,26 @@ struct SignalLogView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("Days logged", value: "\(summary.days)")
-                LabeledContent("Rows", value: "\(summary.rows)")
+                LabeledContent("Days logged", value: "\(summary.days)").cardRow(first: true)
+                LabeledContent("Rows", value: "\(summary.rows)").cardRow()
                 LabeledContent("Size on this phone",
                                value: ByteCountFormatter.string(fromByteCount: Int64(summary.bytes), countStyle: .file))
+                               .cardRow(last: true)
             }
 
             Section {
-                LabeledContent("Next run", value: nextRunText)
-                LabeledContent("Queued with iOS", value: queuedText)
+                LabeledContent("Next run", value: nextRunText).cardRow(first: true)
+                LabeledContent("Queued with iOS", value: queuedText).cardRow()
                 LabeledContent("Last automatic run",
                                value: lastAutomaticStart?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
+                               .cardRow(last: lastAutomaticResult == nil && refreshAllowed)
                 if let lastAutomaticResult {
-                    Text(lastAutomaticResult).font(.caption).foregroundStyle(.soft)
+                    Text(lastAutomaticResult).font(.caption).foregroundStyle(.soft).cardRow(last: refreshAllowed)
                 }
                 if !refreshAllowed {
                     Text("Background App Refresh is off for this app, so automatic runs can't start. Turn it on in the iPhone's Settings.")
                         .font(.caption).foregroundStyle(Tone.down)
+                        .cardRow(last: true)
                 }
             } footer: {
                 Text("iOS picks the exact time, usually overnight while the phone charges. Swiping the app away in the app switcher or "
@@ -45,40 +48,44 @@ struct SignalLogView: View {
 
             Section {
                 if let lastRun {
-                    LabeledContent("Finished", value: lastRun.finishedAt.formatted(date: .abbreviated, time: .shortened))
-                    LabeledContent("Logged", value: "\(lastRun.logged)")
+                    LabeledContent("Finished", value: lastRun.finishedAt.formatted(date: .abbreviated, time: .shortened)).cardRow(first: true)
+                    LabeledContent("Logged", value: "\(lastRun.logged)").cardRow()
                     if let filledIn = lastRun.filledIn, filledIn > 0 {
-                        LabeledContent("Missed days filled in", value: "\(filledIn)")
+                        LabeledContent("Missed days filled in", value: "\(filledIn)").cardRow()
                     }
                     if let upToDate = lastRun.upToDate {
-                        LabeledContent("Already up to date", value: "\(upToDate)")
+                        LabeledContent("Already up to date", value: "\(upToDate)").cardRow()
                     }
-                    LabeledContent("Skipped", value: "\(lastRun.skipped)")
+                    LabeledContent("Skipped", value: "\(lastRun.skipped)").cardRow()
                     if let failed = lastRun.failed, failed > 0 {
-                        LabeledContent("Failed to fetch", value: "\(failed)")
+                        LabeledContent("Failed to fetch", value: "\(failed)").cardRow()
                     }
                     if lastRun.stoppedOffline == true {
                         Text("The connection kept failing, so this run stopped early. Try again when you're online.")
                             .font(.caption).foregroundStyle(.soft)
+                            .cardRow()
                     }
                     if lastRun.stoppedOnRateLimit {
                         Text("Yahoo rate-limited this run, so it stopped early. The next run continues.")
                             .font(.caption).foregroundStyle(.soft)
+                            .cardRow()
                     }
                     if lastRun.cancelled {
                         Text("This run was cancelled before it finished.")
                             .font(.caption).foregroundStyle(.soft)
+                            .cardRow()
                     }
                 } else {
-                    Text("No run yet").foregroundStyle(.soft)
+                    Text("No run yet").foregroundStyle(.soft).cardRow(first: true)
                 }
                 if let lastRun, hasToken, !activity.busy {
-                    LabeledContent("Uploaded", value: uploadedText(since: lastRun.finishedAt))
+                    LabeledContent("Uploaded", value: uploadedText(since: lastRun.finishedAt)).cardRow()
                 }
                 Button(activity.busy ? activity.status ?? "Working…" : "Log now") { logNow() }
                     .disabled(activity.busy)
+                    .cardRow(last: exportFile == nil)
                 if let exportFile {
-                    ShareLink("Export CSV", item: exportFile)
+                    ShareLink("Export CSV", item: exportFile).cardRow(last: true)
                 }
             } header: {
                 Text("Last run")
@@ -90,21 +97,25 @@ struct SignalLogView: View {
 
             Section {
                 if hasToken {
-                    LabeledContent("Token", value: "Saved")
+                    LabeledContent("Token", value: "Saved").cardRow(first: true)
                     Button("Upload now") { uploadNow() }
                         .disabled(activity.busy)
+                        .cardRow()
                     Button("Remove token", role: .destructive) {
                         SignalUploadToken.remove()
                         hasToken = false
                     }
+                    .cardRow()
                 }
                 if !hasToken || lastUpload?.tokenRejected == true {
                     SecureField("GitHub token", text: $tokenText)
                         .textContentType(.password)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
+                        .cardRow(first: !hasToken)
                     Button("Save token") { saveToken() }
                         .disabled(tokenText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .cardRow()
                 }
                 uploadSummary
             } header: {
@@ -119,6 +130,7 @@ struct SignalLogView: View {
                 Text("The log is kept on this phone, outside the cache, so Clear cache leaves it alone. It is lost if the app "
                      + "is deleted, so the upload and the export are your copies.")
                     .font(.caption).foregroundStyle(.soft)
+                    .cardRow(first: true, last: true)
             }
         }
         .navigationTitle("Signal log")
@@ -133,21 +145,23 @@ struct SignalLogView: View {
             if lastUpload.tokenRejected {
                 Text("The token was rejected, or can't write to the data repository. Paste a new one and save it.")
                     .font(.caption).foregroundStyle(Tone.down)
+                    .cardRow(last: true)
             } else {
-                LabeledContent("Last upload", value: lastUpload.finishedAt.formatted(date: .abbreviated, time: .shortened))
+                LabeledContent("Last upload", value: lastUpload.finishedAt.formatted(date: .abbreviated, time: .shortened)).cardRow()
                 if lastUpload.uploaded.isEmpty && lastUpload.failed.isEmpty {
-                    LabeledContent("Result", value: "Everything already uploaded")
+                    LabeledContent("Result", value: "Everything already uploaded").cardRow(last: true)
                 } else {
-                    LabeledContent("Sent", value: "\(lastUpload.uploaded.count) file(s)")
-                    LabeledContent("Unchanged", value: "\(lastUpload.unchangedCount)")
+                    LabeledContent("Sent", value: "\(lastUpload.uploaded.count) file(s)").cardRow()
+                    LabeledContent("Unchanged", value: "\(lastUpload.unchangedCount)").cardRow(last: lastUpload.failed.isEmpty)
                 }
                 if !lastUpload.failed.isEmpty {
                     Text("Not sent this time: \(lastUpload.failed.joined(separator: ", ")). The next run tries again.")
                         .font(.caption).foregroundStyle(.soft)
+                        .cardRow(last: true)
                 }
             }
         } else {
-            Text("No upload yet").foregroundStyle(.soft)
+            Text("No upload yet").foregroundStyle(.soft).cardRow(last: true)
         }
     }
 
