@@ -102,7 +102,8 @@ final class PortfolioViewModel: ObservableObject {
                                     dividendRate: item.fundamentals.dividendRate ?? item.trailingDividend,
                                     dividendYield: item.dividendYield,
                                     exDividendDate: item.fundamentals.exDividendDate,
-                                    currency: item.currency, fxToCAD: fx, account: item.holding.account)
+                                    currency: item.currency, fxToCAD: fx, account: item.holding.account,
+                                    canadianCompany: markedCanadian(item.holding.symbol))
         }
         return DividendCalendar.summarize(positions, account: SettingsStore.shared.taxAccount)
     }
@@ -113,31 +114,59 @@ final class PortfolioViewModel: ObservableObject {
         priced.compactMap { item in
             PlacementHints.hint(symbol: item.holding.symbol, account: item.holding.account,
                                 dividendYield: item.dividendYield,
-                                marketValueCAD: item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0))
+                                marketValueCAD: item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0),
+                                canadianCompany: markedCanadian(item.holding.symbol))
         }
     }
+
+    // MARK: Ticker links and residency
+
+    @Published var tickerLinks = SettingsStore.shared.tickerLinks {
+        didSet {
+            SettingsStore.shared.tickerLinks = tickerLinks
+            recomputeTax()
+        }
+    }
+    @Published var foreignMarks = SettingsStore.shared.foreignMarks {
+        didSet {
+            SettingsStore.shared.foreignMarks = foreignMarks
+            recomputeTax()
+        }
+    }
+
+    /// Every stock in the trade log or the holdings.
+    var taxSymbols: [String] {
+        Set(trades.map(\.symbol) + holdings.map(\.symbol)).sorted()
+    }
+
+    /// The ticker a stock counts as in the tax checks.
+    private func taxSymbol(_ symbol: String) -> String { tickerLinks[symbol] ?? symbol }
+
+    private func markedCanadian(_ symbol: String) -> Bool { foreignMarks[taxSymbol(symbol)] == false }
+
+    /// The trades as the tax checks see them, with linked tickers as one stock. The holdings check uses the raw log.
+    private var taxTrades: [TradeRecord] = []
 
     /// The ledger and the tax figures from it. They're recomputed when the trades change, not on every redraw.
     private(set) var ledger: (positions: [String: TradeLedger.Position], sales: [TradeLedger.Sale]) = TradeLedger.build([])
     private(set) var superficial: [TradeLedger.SuperficialLoss] = []
     private(set) var realized: [TradeLedger.YearGains] = []
+    private(set) var foreignPeaks: [Int: Double] = [:]
 
     private func recomputeTax() {
-        ledger = TradeLedger.build(trades)
-        superficial = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
+        taxTrades = TradeLedger.linked(trades, links: tickerLinks)
+        ledger = TradeLedger.build(taxTrades)
+        superficial = TradeLedger.superficialLosses(trades: taxTrades, sales: ledger.sales)
         realized = TradeLedger.yearGains(sales: ledger.sales, denied: superficial)
-    }
-
-    var foreignPeaks: [Int: Double] {
-        TradeLedger.foreignCostPeakByYear(trades: trades, throughYear: currentYear)
+        foreignPeaks = TradeLedger.foreignCostPeakByYear(trades: taxTrades, throughYear: currentYear, marked: foreignMarks)
     }
 
     var taxLoss: [TradeLedger.TaxLossCandidate] {
         let prices = Dictionary(priced.map { item -> (String, Double) in
-            (item.holding.symbol, (item.price ?? 0) * (item.fxToCAD ?? 0))
+            (taxSymbol(item.holding.symbol), (item.price ?? 0) * (item.fxToCAD ?? 0))
         }, uniquingKeysWith: { first, _ in first })
         return TradeLedger.taxLossCandidates(positions: ledger.positions, pricesCAD: prices,
-                                             trades: trades, now: Date())
+                                             trades: taxTrades, now: Date())
     }
 
     var currentYear: Int {

@@ -25,6 +25,8 @@ public struct WithholdingNote: Equatable, Sendable {
     /// Yearly drag as a fraction of the holding's price (yield × 15%). 0 when no
     /// loss applies; nil when the rule depends on the country and we don't guess.
     public let drag: Double?
+    /// True when tax is taken before the dividend arrives, even if it can be claimed back later.
+    public var withheld = false
 }
 
 public struct QuantSnapshot: Equatable, Sendable {
@@ -183,12 +185,15 @@ public enum QuantMetrics {
     /// dividends and how each account treats it. Canadian dividends get qualitative
     /// notes only, because real after-tax figures depend on province and bracket.
     public static func withholding(symbol: String, dividendYield: Double?,
-                                   account: TaxAccount, isFund: Bool = false) -> WithholdingNote? {
+                                   account: TaxAccount, isFund: Bool = false,
+                                   canadianCompany: Bool = false) -> WithholdingNote? {
         guard let y = dividendYield, y > 0, y.isFinite else { return nil }
         let upper = symbol.uppercased()
 
-        if upper.hasSuffix(".TO") || upper.hasSuffix(".V") {
-            var text = canadianNote(account)
+        if Listing.isCanadian(upper) || canadianCompany {
+            // Trusts and partnerships trade as units, and their payouts are mostly not eligible dividends. Nor are all of a fund's.
+            let units = isFund || upper.contains("-UN.") || upper.contains(".UN")
+            var text = canadianNote(account, units: units)
             if isFund {
                 text += " Canadian-listed funds that hold U.S. stocks can still lose some yield to U.S. withholding inside the fund."
             }
@@ -208,7 +213,7 @@ public enum QuantMetrics {
             let drag = y * usWithholdingRate
             return WithholdingNote(
                 text: "U.S. dividends have about 15% withheld at source. In a TFSA that generally can't be recovered, so it is a real yearly cost.",
-                drag: drag)
+                drag: drag, withheld: true)
         case .rrsp:
             return WithholdingNote(
                 text: "Held directly in an RRSP or RRIF, U.S. dividends are generally exempt from the 15% withholding under the Canada-U.S. treaty.",
@@ -216,16 +221,18 @@ public enum QuantMetrics {
         case .nonRegistered:
             return WithholdingNote(
                 text: "U.S. dividends have about 15% withheld at source. In a non-registered account it is generally recoverable through the foreign tax credit.",
-                drag: 0)
+                drag: 0, withheld: true)
         }
     }
 
-    private static func canadianNote(_ account: TaxAccount) -> String {
+    private static func canadianNote(_ account: TaxAccount, units: Bool) -> String {
         switch account {
         case .tfsa:
             return "Canadian dividends are tax-free inside a TFSA."
         case .rrsp:
             return "Canadian dividends grow tax-deferred inside an RRSP. Withdrawals are taxed as income."
+        case .nonRegistered where units:
+            return "Trust, partnership and fund payouts are often a mix of income, capital gains and return of capital, so the dividend tax credit may not apply. Check the T3 or T5013 slip."
         case .nonRegistered:
             return "Eligible Canadian dividends get the dividend tax credit, which lowers the effective tax rate."
         }
@@ -239,7 +246,7 @@ public enum QuantMetrics {
                                 price: Double?, trailingPE: Double?, priceToBook: Double?,
                                 dividendYield: Double?, isOperatingCompany: Bool, isFund: Bool,
                                 sectorName: String?, peerPEs: [Double],
-                                account: TaxAccount) -> QuantSnapshot {
+                                account: TaxAccount, canadianCompany: Bool = false) -> QuantSnapshot {
         var s = QuantSnapshot()
         let closes = candles.map(\.close)
 
@@ -260,7 +267,7 @@ public enum QuantMetrics {
         s.returnPerRisk = returnPerRisk(closes: closes, volatility: s.volatility)
         s.avgDollarVolume = averageDollarVolume(candles)
         s.withholding = withholding(symbol: symbol, dividendYield: dividendYield,
-                                    account: account, isFund: isFund)
+                                    account: account, isFund: isFund, canadianCompany: canadianCompany)
         return s
     }
 }

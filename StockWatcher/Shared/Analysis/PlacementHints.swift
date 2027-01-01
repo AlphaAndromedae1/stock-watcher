@@ -20,9 +20,9 @@ public enum PlacementHints {
     /// A note for one holding, or nil when it has no dividend yield to withhold on. A Canadian payer gets a note
     /// saying nothing is withheld. The withholding rules are the same as the stock screen's tax notes.
     public static func hint(symbol: String, account: TaxAccount?, dividendYield: Double?,
-                            marketValueCAD: Double) -> PlacementHint? {
+                            marketValueCAD: Double, canadianCompany: Bool = false) -> PlacementHint? {
         // A plain ticker is a U.S. listing, as in QuantMetrics.withholding.
-        let isUSListing = !symbol.uppercased().contains(".")
+        let isUSListing = Listing.isUS(symbol) && !canadianCompany
 
         guard let account else {
             guard isUSListing, (dividendYield ?? 0) > 0 else { return nil }
@@ -30,7 +30,8 @@ public enum PlacementHints {
                                  text: "Set this holding's account to see the withholding note for its U.S. dividends.")
         }
 
-        guard let note = QuantMetrics.withholding(symbol: symbol, dividendYield: dividendYield, account: account) else {
+        guard let note = QuantMetrics.withholding(symbol: symbol, dividendYield: dividendYield, account: account,
+                                                  canadianCompany: canadianCompany) else {
             return nil
         }
         let drag = note.drag ?? 0

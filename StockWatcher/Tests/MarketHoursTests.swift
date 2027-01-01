@@ -19,7 +19,7 @@ final class MarketHoursTests: XCTestCase {
 
     /// Victoria Day, 18 May 2026, is a closure, so the trading day before a Tuesday 19 May ex-date is Friday 15 May.
     func testLastDayToBuySkipsTheVictoriaDayClosure() {
-        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: torontoDay(2026, 5, 19), now: torontoDay(2026, 5, 1)),
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(symbol: "AAA.TO", exDate: torontoDay(2026, 5, 19), now: torontoDay(2026, 5, 1)),
                        torontoDay(2026, 5, 15))
     }
 

@@ -128,7 +128,10 @@ struct PortfolioView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 infoRow("Expected dividends a year", Fmt.price(summary.totalGrossCAD, currency: "CAD"))
-                infoRow("Withholding", Fmt.price(-summary.totalWithholdingCAD, currency: "CAD"))
+                infoRow("Withheld at source", Fmt.price(-summary.totalWithholdingCAD, currency: "CAD"))
+                if summary.totalCreditableCAD > 0 {
+                    infoRow("Of that, usually claimable", Fmt.price(summary.totalCreditableCAD, currency: "CAD"))
+                }
                 infoRow("After withholding", Fmt.price(summary.totalNetCAD, currency: "CAD"))
                 Text("Yahoo's annual rate or yield, or else the last year's recorded dividends.")
                     .font(.caption2).foregroundStyle(.secondary)
@@ -143,7 +146,7 @@ struct PortfolioView: View {
                         }
                         Text(line.nextExDividend.map { DividendCalendar.exDividendText($0, now: Date()) } ?? "No ex-dividend date listed")
                             .font(.caption2).foregroundStyle(.secondary)
-                        if let exDate = line.nextExDividend, let last = DividendCalendar.lastDayToBuy(exDate: exDate, now: Date()) {
+                        if let exDate = line.nextExDividend, let last = DividendCalendar.lastDayToBuy(symbol: line.symbol, exDate: exDate, now: Date()) {
                             Text("Last day to buy \(Fmt.date(last))")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
@@ -210,15 +213,19 @@ struct PortfolioView: View {
 
             ForEach(model.superficial, id: \.sale.tradeID) { item in
                 VStack(alignment: .leading, spacing: 2) {
-                    infoRow("Superficial loss: \(item.sale.symbol)", Fmt.signedMoney(item.sale.gainCAD))
+                    infoRow("Possible superficial loss: \(item.sale.symbol)", Fmt.signedMoney(item.sale.gainCAD))
                     Text("Denied on \(item.deniedShares.formatted()) of \(item.sale.shares.formatted()) shares, \(Fmt.price(item.deniedLossCAD, currency: "CAD")) of the loss.")
                         .font(.caption2).foregroundStyle(.orange)
                     if item.addedToCostCAD > 0 {
                         Text("\(Fmt.price(item.addedToCostCAD, currency: "CAD")) is added to the cost of the non-registered replacement shares.")
                             .font(.caption2).foregroundStyle(.orange)
                     }
+                    if item.countsOlderRegisteredShares {
+                        Text("Some of this is matched by older shares in a registered account. The CRA may count those, and that part couldn't be recovered. Confirm with a CPA.")
+                            .font(.caption2).foregroundStyle(.orange)
+                    }
                     if item.replacedInRegisteredAccount {
-                        Text("Replacement shares in a registered account can't take the loss back, so that part is lost for good.")
+                        Text("The part matched by shares in a registered account is lost for good.")
                             .font(.caption2).foregroundStyle(.orange)
                     }
                 }
@@ -228,15 +235,17 @@ struct PortfolioView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     infoRow("Possible tax-loss sale: \(candidate.symbol)", Fmt.signedMoney(candidate.unrealizedLossCAD))
                     if candidate.recentBuy {
-                        Text("Shares bought in a registered account in the last 30 days would still be held after this sale, so the loss could be denied.")
+                        Text("You bought shares in the last 30 days and would still hold some in another account after this sale, so the loss could be denied.")
                             .font(.caption2).foregroundStyle(.orange)
                     }
                 }
             }
+
+            NavigationLink("Tickers and residency") { TaxListingsView(model: model) }
         } header: {
             Text("Tax checks")
         } footer: {
-            Text("Built from the trade log only, in CAD at the rates you entered. Net gains use the one-half inclusion rate. Losses aren't carried back or forward in these checks. Check each item for review, not as tax advice.")
+            Text("Built from the trade log only, in CAD at the rates you entered. Sales count in the year they settle, as investment gains at the one-half rate. Losses aren't carried back or forward. A loss isn't final until 30 days after the sale. These checks can't see a spouse's or company's accounts, an FHSA, options, shares moved between accounts, or trades you didn't log. Use them for review, not as tax advice.")
         }
     }
 
@@ -419,12 +428,12 @@ struct PortfolioView: View {
             ForEach(sorted) { trade in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text("\(trade.isBuy ? "Buy" : "Sell") \(trade.symbol)")
+                        Text("\(tradeKind(trade)) \(trade.symbol)")
                             .font(.subheadline.weight(.medium))
                         Spacer()
                         Text(Fmt.date(trade.date)).font(.caption).foregroundStyle(.secondary)
                     }
-                    Text("\(trade.shares.formatted()) at \(trade.price.formatted()) \(trade.currency) · \(trade.account.title)\(trade.setup.map { " · \($0)" } ?? "")")
+                    Text(tradeDetail(trade))
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -452,6 +461,23 @@ struct PortfolioView: View {
             Text(title).font(.subheadline)
             Spacer()
             Text(value).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+
+    private func tradeKind(_ trade: TradeRecord) -> String {
+        switch trade.action {
+        case .split: return "Split"
+        case .returnOfCapital: return "Return of capital"
+        case nil: return trade.isBuy ? "Buy" : "Sell"
+        }
+    }
+
+    private func tradeDetail(_ trade: TradeRecord) -> String {
+        switch trade.action {
+        case .split: return "\(trade.shares.formatted()) new shares for each old one · every account"
+        case .returnOfCapital: return "\(Fmt.price(trade.price, currency: "CAD")) in total · \(trade.account.title)"
+        case nil:
+            return "\(trade.shares.formatted()) at \(trade.price.formatted()) \(trade.currency) · \(trade.account.title)\(trade.setup.map { " · \($0)" } ?? "")"
         }
     }
 

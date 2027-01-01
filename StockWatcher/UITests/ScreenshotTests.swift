@@ -44,6 +44,23 @@ final class ScreenshotTests: XCTestCase {
         app.staticTexts["Risk, dividends, tax checks and trade log"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Portfolio"].waitForExistence(timeout: 30), "The portfolio did not open")
         attach(app, name: "03-portfolio")
+
+        // The form for a split, then the tax checks and the screen they link to.
+        app.navigationBars["Portfolio"].buttons["Add"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Type'")).firstMatch.tap()
+        app.buttons["Split"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["New shares for each old one"].waitForExistence(timeout: 10), "The split form did not open")
+        attach(app, name: "03a-add-split")
+        app.buttons["Cancel"].tap()
+        let listings = app.staticTexts["Tickers and residency"]
+        scroll(to: listings, in: app)
+        attach(app, name: "03b-tax-checks")
+        listings.tap()
+        XCTAssertTrue(app.navigationBars["Tickers and residency"].waitForExistence(timeout: 10), "The tickers screen did not open")
+        attach(app, name: "03c-tickers-residency")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        scroll(to: app.staticTexts["Return of capital CAR-UN.TO"], in: app)
+        attach(app, name: "03d-trade-log")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Ideas tab.

@@ -86,7 +86,8 @@ public enum Reconciliation {
                 pairs.append((row.symbol, account))
             }
         }
-        for trade in trades {
+        // A split covers every account and a return of capital moves no shares, so neither opens a pair of its own.
+        for trade in trades where trade.actionRaw == nil {
             if keys.insert("\(trade.symbol)|\(trade.account.rawValue)").inserted {
                 pairs.append((trade.symbol, trade.account))
             }
@@ -96,7 +97,7 @@ public enum Reconciliation {
             let holding = holdings.filter { $0.symbol == pair.symbol && $0.account == pair.account }
                 .reduce(0) { $0 + $1.shares }
             let log = netShares(symbol: pair.symbol, account: pair.account, trades: trades)
-            let logged = trades.contains { $0.symbol == pair.symbol && $0.account == pair.account }
+            let logged = trades.contains { $0.actionRaw == nil && $0.symbol == pair.symbol && $0.account == pair.account }
 
             let kind: ReconciliationKind?
             if sellsBeforeBuying(symbol: pair.symbol, account: pair.account, trades: trades) {
@@ -157,26 +158,38 @@ public enum Reconciliation {
         return calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now
     }
 
-    /// CAD for a Canadian listing (.TO or .V), otherwise USD, since the rest of the app's U.S. names are in USD.
+    /// CAD for a Canadian listing, otherwise USD, since the rest of the app's U.S. names are in USD.
     static func listingCurrency(symbol: String) -> String {
-        symbol.hasSuffix(".TO") || symbol.hasSuffix(".V") ? "CAD" : "USD"
+        Listing.isCanadian(symbol) ? "CAD" : "USD"
     }
 
     /// True when, in date order, the log sells shares that haven't been bought yet at that point. A sale that comes
-    /// before its purchase gives the right net total but a wrong ledger, so it's flagged too. Same-day buys count first.
+    /// before its purchase gives the right net total but a wrong ledger, so it's flagged too. A same-day buy covers a sale.
     private static func sellsBeforeBuying(symbol: String, account: TaxAccount, trades: [TradeRecord]) -> Bool {
         var balance = 0.0
-        for trade in TradeLedger.ordered(trades) where trade.symbol == symbol && trade.account == account {
-            balance += trade.isBuy ? trade.shares : -trade.shares
+        for trade in history(symbol: symbol, account: account, trades: trades) {
+            balance = sharesAfter(trade, balance)
             if balance < -tolerance { return true }
         }
         return false
     }
 
-    /// Shares bought less shares sold for one stock in one account.
+    /// One stock's records in one account, in order. Splits apply to every account.
+    private static func history(symbol: String, account: TaxAccount, trades: [TradeRecord]) -> [TradeRecord] {
+        TradeLedger.ordered(trades.filter { $0.symbol == symbol && ($0.account == account || $0.action == .split) })
+    }
+
+    private static func sharesAfter(_ trade: TradeRecord, _ shares: Double) -> Double {
+        switch trade.action {
+        case .split: return shares * trade.shares
+        case .returnOfCapital: return shares
+        case nil: return shares + (trade.isBuy ? trade.shares : -trade.shares)
+        }
+    }
+
+    /// Shares bought less shares sold for one stock in one account, adjusted for splits.
     public static func netShares(symbol: String, account: TaxAccount, trades: [TradeRecord]) -> Double {
-        trades.filter { $0.symbol == symbol && $0.account == account }
-            .reduce(0) { $0 + ($1.isBuy ? $1.shares : -$1.shares) }
+        history(symbol: symbol, account: account, trades: trades).reduce(0) { sharesAfter($1, $0) }
     }
 
     /// The average cost per share in the listing currency, for one stock in one account. Sales leave the average
@@ -185,8 +198,11 @@ public enum Reconciliation {
     public static func averageCost(symbol: String, account: TaxAccount, trades: [TradeRecord]) -> Double? {
         var shares = 0.0
         var cost = 0.0
-        for trade in TradeLedger.ordered(trades) where trade.symbol == symbol && trade.account == account {
-            if trade.isBuy {
+        for trade in history(symbol: symbol, account: account, trades: trades) {
+            if trade.action != nil {
+                // The holding keeps what was paid, so a return of capital changes only the tax cost.
+                shares = sharesAfter(trade, shares)
+            } else if trade.isBuy {
                 shares += trade.shares
                 let fee = trade.fxToCAD > 0 ? trade.feesCAD / trade.fxToCAD : 0
                 cost += trade.shares * trade.price + fee

@@ -1,15 +1,19 @@
 import SwiftUI
 
-/// Enter one trade by hand. Nothing is imported. The rate to CAD on the trade date is typed in for U.S. listings,
-/// so the adjusted cost base can be kept in CAD.
+/// Enter one trade, split or return of capital by hand. Nothing is imported. The rate to CAD on the trade date is typed
+/// in for U.S. listings, so the adjusted cost base can be kept in CAD.
 struct AddTradeView: View {
+    private enum Kind: String, CaseIterable {
+        case buy = "Buy", sell = "Sell", split = "Split", returnOfCapital = "Return of capital"
+    }
+
     var onSave: (TradeRecord) -> Void
     var onCancel: () -> Void
     /// Set when the form opens from a reconciliation gap, so the placeholder date is flagged for checking.
     private let isDraft: Bool
 
     @State private var symbol: String
-    @State private var isBuy: Bool
+    @State private var kind = Kind.buy
     @State private var date: Date
     @State private var sharesText: String
     @State private var priceText: String
@@ -26,7 +30,6 @@ struct AddTradeView: View {
         self.onCancel = onCancel
         self.isDraft = draft != nil
         _symbol = State(initialValue: draft?.symbol ?? "")
-        _isBuy = State(initialValue: true)
         _date = State(initialValue: draft?.date ?? Date())
         _sharesText = State(initialValue: draft?.shares.map(Self.text) ?? "")
         _priceText = State(initialValue: draft?.price.map(Self.text) ?? "")
@@ -47,67 +50,48 @@ struct AddTradeView: View {
                 }
             }
 
-            Section("Trade") {
+            Section {
                 TextField("Symbol, e.g. RY.TO", text: $symbol)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                Picker("Side", selection: $isBuy) {
-                    Text("Buy").tag(true)
-                    Text("Sell").tag(false)
+                Picker("Type", selection: $kind) {
+                    ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .onChange(of: kind) { old, new in
+                    // A share count must not be saved as a split ratio, or a price as a total amount.
+                    if [.split, .returnOfCapital].contains(old) || [.split, .returnOfCapital].contains(new) {
+                        sharesText = ""
+                        priceText = ""
+                    }
+                }
                 DatePicker("Date", selection: $date, displayedComponents: .date)
-                TextField("Shares", text: $sharesText)
-                    .keyboardType(.decimalPad)
-                TextField("Price per share", text: $priceText)
-                    .keyboardType(.decimalPad)
-            }
-
-            Section {
-                Picker("Listing currency", selection: $currency) {
-                    Text("CAD").tag("CAD")
-                    Text("USD").tag("USD")
-                }
-                if currency != "CAD" {
-                    TextField("CAD per USD on this date", text: $fxText)
+                switch kind {
+                case .buy, .sell:
+                    TextField("Shares", text: $sharesText)
                         .keyboardType(.decimalPad)
-                    Button("Fill in the Bank of Canada rate for this date") {
-                        Task { await fillBankOfCanadaRate() }
-                    }
-                    if let rateNote {
-                        Text(rateNote).font(.caption).foregroundStyle(.secondary)
-                    }
+                    TextField("Price per share", text: $priceText)
+                        .keyboardType(.decimalPad)
+                case .split:
+                    TextField("New shares for each old one", text: $sharesText)
+                        .keyboardType(.decimalPad)
+                case .returnOfCapital:
+                    TextField("Total amount in CAD", text: $priceText)
+                        .keyboardType(.decimalPad)
                 }
             } header: {
-                Text("Currency")
+                Text("Trade")
             } footer: {
-                Text("For a U.S. listing, enter the exchange rate on the trade date. Find it from your broker's statement or the Bank of Canada.")
+                switch kind {
+                case .buy, .sell:
+                    EmptyView()
+                case .split:
+                    Text("Enter 4 for a 4-for-1 split, or 0.1 for a 1-for-10 consolidation. It applies to the stock in every account, so enter it once, and date it the first day the shares trade at the new price.")
+                case .returnOfCapital:
+                    Text("Only for shares in a non-registered account, and only counted once you've logged their purchase. The amount is in box 42 of the T3 slip. It lowers the cost of your shares. If you sold during the year, enter each payment on its own date.")
+                }
             }
 
-            Section {
-                TextField("Fees in CAD", text: $feesText)
-                    .keyboardType(.decimalPad)
-                Picker("Account", selection: $account) {
-                    ForEach(TaxAccount.allCases, id: \.self) { option in
-                        Text(option.title).tag(option)
-                    }
-                }
-            } header: {
-                Text("Fees and account")
-            } footer: {
-                Text("Reinvested dividends: enter them as a buy at the reinvestment price, with fees of 0. The dividend is still taxable.")
-            }
-
-            Section {
-                Picker("Setup", selection: $setupChoice) {
-                    Text("None").tag("None")
-                    ForEach(Setup.allCases, id: \.rawValue) { setup in
-                        Text(setup.rawValue).tag(setup.rawValue)
-                    }
-                }
-            } footer: {
-                Text("The setup is used only for the decision record, which compares setups with XIC.TO.")
-            }
+            if kind == .buy || kind == .sell { tradeSections }
         }
         .navigationTitle("Add trade")
         .navigationBarTitleDisplayMode(.inline)
@@ -121,6 +105,56 @@ struct AddTradeView: View {
                 }
                 .disabled(parsedTrade == nil)
             }
+        }
+    }
+
+    /// The parts of the form that only a buy or a sell needs.
+    @ViewBuilder
+    private var tradeSections: some View {
+        Section {
+            Picker("Listing currency", selection: $currency) {
+                Text("CAD").tag("CAD")
+                Text("USD").tag("USD")
+            }
+            if currency != "CAD" {
+                TextField("CAD per USD on this date", text: $fxText)
+                    .keyboardType(.decimalPad)
+                Button("Fill in the Bank of Canada rate for this date") {
+                    Task { await fillBankOfCanadaRate() }
+                }
+                if let rateNote {
+                    Text(rateNote).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Currency")
+        } footer: {
+            Text("For a U.S. listing, enter the exchange rate on the trade date. Find it from your broker's statement or the Bank of Canada.")
+        }
+
+        Section {
+            TextField("Fees in CAD", text: $feesText)
+                .keyboardType(.decimalPad)
+            Picker("Account", selection: $account) {
+                ForEach(TaxAccount.allCases, id: \.self) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+        } header: {
+            Text("Fees and account")
+        } footer: {
+            Text("Reinvested dividends: enter them as a buy at the reinvestment price, with fees of 0. The dividend is still taxable.")
+        }
+
+        Section {
+            Picker("Setup", selection: $setupChoice) {
+                Text("None").tag("None")
+                ForEach(Setup.allCases, id: \.rawValue) { setup in
+                    Text(setup.rawValue).tag(setup.rawValue)
+                }
+            }
+        } footer: {
+            Text("The setup is used only for the decision record, which compares setups with XIC.TO.")
         }
     }
 
@@ -138,8 +172,16 @@ struct AddTradeView: View {
     /// The trade as entered, or nil while the form is incomplete or a number is invalid.
     private var parsedTrade: TradeRecord? {
         let cleanSymbol = symbol.trimmingCharacters(in: .whitespaces).uppercased()
-        guard !cleanSymbol.isEmpty,
-              let shares = number(sharesText), shares.isFinite, shares > 0,
+        guard !cleanSymbol.isEmpty else { return nil }
+        let day = TradeLedger.storedDate(picked: date, in: .current)
+        if kind == .split || kind == .returnOfCapital {
+            guard let amount = number(kind == .split ? sharesText : priceText), amount.isFinite, amount > 0,
+                  kind != .split || amount != 1 else { return nil }
+            return TradeRecord(symbol: cleanSymbol, date: day, isBuy: false, shares: kind == .split ? amount : 0,
+                               price: kind == .split ? 0 : amount, currency: "CAD", fxToCAD: 1, feesCAD: 0,
+                               account: .nonRegistered, setup: nil, action: kind == .split ? .split : .returnOfCapital)
+        }
+        guard let shares = number(sharesText), shares.isFinite, shares > 0,
               let price = number(priceText), price.isFinite, price > 0,
               let fees = number(feesText), fees.isFinite, fees >= 0 else { return nil }
 
@@ -151,7 +193,7 @@ struct AddTradeView: View {
             fx = rate
         }
 
-        return TradeRecord(symbol: cleanSymbol, date: TradeLedger.storedDate(picked: date, in: .current), isBuy: isBuy, shares: shares, price: price,
+        return TradeRecord(symbol: cleanSymbol, date: day, isBuy: kind == .buy, shares: shares, price: price,
                            currency: currency, fxToCAD: fx, feesCAD: fees, account: account,
                            setup: setupChoice == "None" ? nil : setupChoice)
     }

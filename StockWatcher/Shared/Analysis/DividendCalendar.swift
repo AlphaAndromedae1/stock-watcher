@@ -16,10 +16,12 @@ public struct DividendPosition: Equatable, Sendable {
     public let fxToCAD: Double
     /// The holding's own account, when the user has set one. Nil uses the account the caller passes.
     public let account: TaxAccount?
+    /// True when the user has marked a U.S.-listed company as Canadian, so no U.S. tax is withheld.
+    public let canadianCompany: Bool
 
     public init(symbol: String, shares: Double, marketValueCAD: Double, dividendRate: Double?,
                 dividendYield: Double?, exDividendDate: Date?, currency: String, fxToCAD: Double,
-                account: TaxAccount? = nil) {
+                account: TaxAccount? = nil, canadianCompany: Bool = false) {
         self.symbol = symbol
         self.shares = shares
         self.marketValueCAD = marketValueCAD
@@ -29,6 +31,7 @@ public struct DividendPosition: Equatable, Sendable {
         self.currency = currency
         self.fxToCAD = fxToCAD
         self.account = account
+        self.canadianCompany = canadianCompany
     }
 }
 
@@ -36,7 +39,10 @@ public struct DividendPosition: Equatable, Sendable {
 public struct DividendLine: Equatable, Sendable {
     public let symbol: String
     public let annualGrossCAD: Double
+    /// Tax withheld before the dividend reaches the account.
     public let withholdingCAD: Double
+    /// The withheld part that can usually be claimed back as a foreign tax credit.
+    public let creditableCAD: Double
     public let nextExDividend: Date?
     public let withholdingNote: String
 
@@ -49,6 +55,7 @@ public struct DividendSummary: Equatable, Sendable {
 
     public var totalGrossCAD: Double { lines.reduce(0) { $0 + $1.annualGrossCAD } }
     public var totalWithholdingCAD: Double { lines.reduce(0) { $0 + $1.withholdingCAD } }
+    public var totalCreditableCAD: Double { lines.reduce(0) { $0 + $1.creditableCAD } }
     public var totalNetCAD: Double { totalGrossCAD - totalWithholdingCAD }
 }
 
@@ -75,11 +82,13 @@ public enum DividendCalendar {
 
             let effectiveAccount = position.account ?? account
             let note = QuantMetrics.withholding(symbol: position.symbol,
-                                                dividendYield: position.dividendYield, account: effectiveAccount)
-            // A withholding rate only applies where the note says there's a drag. Unknown rules count as zero.
-            let rate = (note?.drag ?? 0) > 0 ? QuantMetrics.usWithholdingRate : 0
+                                                dividendYield: position.dividendYield, account: effectiveAccount,
+                                                canadianCompany: position.canadianCompany)
+            // A rate only applies where the note says tax is withheld. Unknown rules count as zero.
+            let rate = note?.withheld == true ? QuantMetrics.usWithholdingRate : 0
             return DividendLine(symbol: position.symbol, annualGrossCAD: gross,
                                 withholdingCAD: gross * rate,
+                                creditableCAD: (note?.drag ?? 0) > 0 ? 0 : gross * rate,
                                 nextExDividend: position.exDividendDate,
                                 withholdingNote: note?.text ?? "No withholding note for this listing.")
         }
@@ -108,10 +117,10 @@ public enum DividendCalendar {
 
     /// The last trading day to buy and still receive this ex-date's dividend. Under T+1 settlement the ex-date is
     /// the record date, so the trading day before it counts. Nil once that day has passed.
-    public static func lastDayToBuy(exDate: Date, now: Date) -> Date? {
+    public static func lastDayToBuy(symbol: String, exDate: Date, now: Date) -> Date? {
         let calendar = tsxCalendar
         guard var day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: exDate)) else { return nil }
-        while !MarketHours.isTradingDay(day) {
+        while !MarketHours.isTradingDay(day, us: Listing.isUS(symbol)) {
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return nil }
             day = previous
         }

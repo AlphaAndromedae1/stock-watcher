@@ -19,7 +19,7 @@ final class YahooDatesTests: XCTestCase {
     /// The ex-date then gives the 4 May last day to buy, not the Friday before it.
     func testExDateFromYahooGivesTheRightLastDayToBuy() {
         let exDate = YahooService.dayAnchored(1_777_939_200)
-        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: exDate, now: torontoDay(2026, 5, 1)), torontoDay(2026, 5, 4))
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(symbol: "AAA.TO", exDate: exDate, now: torontoDay(2026, 5, 1)), torontoDay(2026, 5, 4))
     }
 
     /// 15 January 2026 is in winter time (UTC−5), so UTC midnight would read as the day before in Toronto. It keeps its day.

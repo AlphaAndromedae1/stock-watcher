@@ -23,6 +23,8 @@ public final class SettingsStore: @unchecked Sendable {
         static let accountSize = "settings.accountSize"
         static let maxRiskPerTrade = "settings.maxRiskPerTrade"
         static let taxAccount = "settings.taxAccount"
+        static let tickerLinks = "settings.tickerLinks"
+        static let foreignMarks = "settings.foreignMarks"
     }
 
     /// The account holdings sit in. Used only for the tax notes on the Quant Checks card.
@@ -34,6 +36,18 @@ public final class SettingsStore: @unchecked Sendable {
             return .nonRegistered
         }
         set { defaults.set(newValue.rawValue, forKey: Key.taxAccount) }
+    }
+
+    /// Tickers the user says are the same stock: each key counts as its value in the tax checks, such as SHOP as SHOP.TO.
+    public var tickerLinks: [String: String] {
+        get { defaults.dictionary(forKey: Key.tickerLinks) as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: Key.tickerLinks) }
+    }
+
+    /// Stocks the user marked as foreign property (true) or a Canadian company (false). Unmarked ones are guessed.
+    public var foreignMarks: [String: Bool] {
+        get { defaults.dictionary(forKey: Key.foreignMarks) as? [String: Bool] ?? [:] }
+        set { defaults.set(newValue, forKey: Key.foreignMarks) }
     }
 
     public var accountSize: Double {

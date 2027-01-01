@@ -312,13 +312,13 @@ final class PortfolioTests: XCTestCase {
 
     /// Tuesday 5 May 2026 ex-date: the trading day before is Monday 4 May. Monday 4 May ex-date: Friday 1 May.
     func testLastDayToBuyIsTheTradingDayBeforeExDate() {
-        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 5), now: tsxDay(2026, 5, 1)), tsxDay(2026, 5, 4))
-        XCTAssertEqual(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 4, 28)), tsxDay(2026, 5, 1))
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(symbol: "AAA.TO", exDate: tsxDay(2026, 5, 5), now: tsxDay(2026, 5, 1)), tsxDay(2026, 5, 4))
+        XCTAssertEqual(DividendCalendar.lastDayToBuy(symbol: "AAA.TO", exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 4, 28)), tsxDay(2026, 5, 1))
     }
 
     /// Once the last day to buy has passed there's no date to show, and a past ex-date is labelled "Last".
     func testPastExDateHasNoLastDayToBuyAndIsLabelledLast() {
-        XCTAssertNil(DividendCalendar.lastDayToBuy(exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 4)))
+        XCTAssertNil(DividendCalendar.lastDayToBuy(symbol: "AAA.TO", exDate: tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 4)))
         XCTAssertTrue(DividendCalendar.exDividendText(tsxDay(2026, 4, 1), now: tsxDay(2026, 5, 1)).hasPrefix("Last ex-dividend"))
         XCTAssertTrue(DividendCalendar.exDividendText(tsxDay(2026, 5, 4), now: tsxDay(2026, 5, 1)).hasPrefix("Next ex-dividend"))
     }
@@ -337,11 +337,11 @@ final class PortfolioTests: XCTestCase {
         XCTAssertEqual(summary.lines.map { $0.symbol }, ["NEXT.TO", "OLD.TO", "NONE.TO"])
     }
 
-    /// A sale at 21:00 Toronto time on 31 December belongs to that year, not the next one.
+    /// A sale on 30 December 2025 settles on the 31st, so it counts in 2025, whatever time it was entered.
     func testEveningTradeCountsInItsTorontoYear() {
         let buy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2025, 6, 2), isBuy: true, shares: 10, price: 10,
                               currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
-        let sell = TradeRecord(symbol: "AAA.TO", date: tsxDay(2025, 12, 31, hour: 21), isBuy: false, shares: 10,
+        let sell = TradeRecord(symbol: "AAA.TO", date: tsxDay(2025, 12, 30, hour: 21), isBuy: false, shares: 10,
                                price: 7, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
         let ledger = TradeLedger.build([buy, sell])
         let gains = TradeLedger.yearGains(sales: ledger.sales, denied: [])
@@ -349,7 +349,7 @@ final class PortfolioTests: XCTestCase {
         XCTAssertEqual(gains.first?.netCAD ?? .nan, -30, accuracy: 1e-9)
     }
 
-    /// A sale logged earlier on the same day than its buy still counts, because buys go first within a day.
+    /// A sale logged earlier on the same day than its buy still counts, because a sale that would oversell takes the day's buy first.
     func testSameDaySaleAfterBuyIsRealized() {
         let buy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 3, 10, hour: 15), isBuy: true, shares: 10,
                               price: 10, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
@@ -360,18 +360,21 @@ final class PortfolioTests: XCTestCase {
         XCTAssertEqual(ledger.sales.first?.gainCAD ?? .nan, 20, accuracy: 1e-9)
     }
 
-    /// A rebuy on the 30th day after a loss is inside the window, whatever time of day it was entered.
-    func testEveningRebuyOnDay30IsSuperficial() {
+    /// The sale settles on 5 February and the rebuy on 6 March, 29 days later. A rebuy on 6 March would settle on
+    /// Monday 9 March, outside the window.
+    func testWindowIsCountedBetweenSettlementDays() {
         let buy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 1, 5), isBuy: true, shares: 10, price: 10,
                               currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
         let sell = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 2, 4, hour: 10), isBuy: false, shares: 10,
                                price: 7, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .nonRegistered, setup: nil)
-        let rebuy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 3, 6, hour: 21), isBuy: true, shares: 10,
+        let rebuy = TradeRecord(symbol: "AAA.TO", date: tsxDay(2026, 3, 5, hour: 21), isBuy: true, shares: 10,
                                 price: 7, currency: "CAD", fxToCAD: 1, feesCAD: 0, account: .tfsa, setup: nil)
         let trades = [buy, sell, rebuy]
         let ledger = TradeLedger.build(trades)
         let denied = TradeLedger.superficialLosses(trades: trades, sales: ledger.sales)
         XCTAssertEqual(denied.first?.deniedShares ?? -1, 10, accuracy: 1e-9)
+        let late = [buy, sell, trade(tsxDay(2026, 3, 6), shares: 10, price: 7, account: .tfsa)]
+        XCTAssertTrue(TradeLedger.superficialLosses(trades: late, sales: TradeLedger.build(late).sales).isEmpty)
     }
 
     /// A non-registered sale uses up only non-registered shares, so an older TFSA lot still counts as held.

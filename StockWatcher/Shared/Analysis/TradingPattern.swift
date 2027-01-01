@@ -50,8 +50,8 @@ public enum TradingPattern {
         var patterns: [AccountPattern] = []
 
         for account in TaxAccount.allCases {
-            let mine = TradeLedger.ordered(trades.filter { $0.account == account })
-            let inWindow = mine.filter { $0.date >= windowStart }
+            let mine = TradeLedger.ordered(trades.filter { $0.account == account || $0.action == .split })
+            let inWindow = mine.filter { $0.date >= windowStart && $0.actionRaw == nil }
             guard !inWindow.isEmpty else { continue }
 
             var lots: [String: [Lot]] = [:]
@@ -64,6 +64,10 @@ public enum TradingPattern {
                     lots[trade.symbol, default: []].append(Lot(date: trade.date, shares: trade.shares))
                     continue
                 }
+                if trade.action == .split {
+                    lots[trade.symbol] = lots[trade.symbol]?.map { Lot(date: $0.date, shares: $0.shares * trade.shares) }
+                }
+                guard trade.isSell else { continue }
                 var remaining = trade.shares
                 var queue = lots[trade.symbol] ?? []
                 while remaining > 1e-9, !queue.isEmpty {
@@ -113,13 +117,16 @@ public enum TradingPattern {
     private static func flags(trades: Int, shortShare: Double?, account: TaxAccount) -> [String] {
         var out: [String] = []
         if trades >= frequentTradesPerYear {
-            out.append("The app flags \(frequentTradesPerYear) or more trades in 12 months. The CRA sets no number. Frequency is one factor among several (IT-479R ¶11(a)).")
+            out.append("The app flags \(frequentTradesPerYear) or more trades in 12 months. The CRA sets no number. Frequency is one factor among several (IT-479R ¶11(a)). Reinvested dividends logged as buys count here too.")
         }
         if let share = shortShare, share >= shortHoldShare {
             out.append("The app flags when half or more of sold shares were held under 30 days. The CRA sets no number. Holding period is one factor among several (IT-479R ¶11(b)).")
         }
         if !out.isEmpty && account == .tfsa {
             out.append("Business income inside a TFSA is taxable, and the tax-free shelter doesn't cover it (folio S3-F10-C1 ¶1.86).")
+        }
+        if !out.isEmpty && account == .rrsp {
+            out.append("Inside an RRSP or RRIF, the CRA says trading qualified investments isn't taxed as business income (folio S3-F10-C1 ¶1.89).")
         }
         return out
     }

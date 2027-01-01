@@ -23,6 +23,26 @@ final class SampleDataProtocol: URLProtocol {
     static func enable() {
         enabled = true
         URLProtocol.registerClass(SampleDataProtocol.self)
+        addSampleTrades()
+    }
+
+    /// A made-up trade log that fills the tax checks: a superficial loss across two tickers, a split and a return of capital.
+    private static func addSampleTrades() {
+        guard TradeLogStore.shared.all().isEmpty else { return }
+        func add(_ symbol: String, _ day: String, buy: Bool = false, _ shares: Double, _ price: Double, fx: Double = 1,
+                 action: PositionAction? = nil) {
+            guard let date = ISO8601DateFormatter().date(from: day + "T17:00:00Z") else { return }
+            TradeLogStore.shared.add(TradeRecord(
+                symbol: symbol, date: date, isBuy: buy, shares: shares, price: price, currency: fx == 1 ? "CAD" : "USD",
+                fxToCAD: fx, feesCAD: 0, account: .nonRegistered, setup: nil, action: action))
+        }
+        add("CAR-UN.TO", "2025-06-02", buy: true, 100, 45)
+        add("CAR-UN.TO", "2025-12-31", 0, 150, action: .returnOfCapital)
+        add("SHOP.TO", "2026-01-05", buy: true, 100, 150)
+        add("SHOP.TO", "2026-03-10", 100, 100)
+        add("SHOP", "2026-03-20", buy: true, 100, 80, fx: 1.25)
+        add("SHOP", "2026-06-01", 2, 0, action: .split)
+        SettingsStore.shared.tickerLinks = ["SHOP": "SHOP.TO"]
     }
 
     /// Adds the sample protocol to a session's configuration while sample data is on. Otherwise the configuration is

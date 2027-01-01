@@ -71,8 +71,46 @@ public enum MarketHours {
         return closed
     }
 
+    /// NYSE full-day closures for a calendar year, from its holiday rules. A Saturday holiday closes the Friday before,
+    /// except New Year's Day, and a Sunday one closes the Monday after. One-off closures aren't included.
+    static func usClosures(year: Int) -> Set<String> {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        func day(_ month: Int, _ dayOfMonth: Int) -> Date {
+            calendar.date(from: DateComponents(year: year, month: month, day: dayOfMonth)) ?? Date()
+        }
+        func key(_ d: Date) -> String {
+            let p = calendar.dateComponents([.year, .month, .day], from: d)
+            return String(format: "%04d-%02d-%02d", p.year ?? 0, p.month ?? 0, p.day ?? 0)
+        }
+        // The nth given weekday of a month (Sunday = 1).
+        func nth(_ n: Int, _ weekday: Int, month: Int) -> Date {
+            let first = day(month, 1)
+            let offset = (weekday - calendar.component(.weekday, from: first) + 7) % 7 + 7 * (n - 1)
+            return calendar.date(byAdding: .day, value: offset, to: first) ?? first
+        }
+        var closed: Set<String> = [
+            key(nth(3, 2, month: 1)), key(nth(3, 2, month: 2)), key(nth(1, 2, month: 9)), key(nth(4, 5, month: 11)),
+            key(calendar.date(byAdding: .day, value: -7, to: nth(1, 2, month: 6)) ?? day(5, 31))   // last Monday of May
+        ]
+        // Good Friday is the only closure both exchanges share between 20 March and 23 April.
+        closed.formUnion(closures(year: year).filter { $0 >= "\(year)-03-20" && $0 <= "\(year)-04-23" })
+        for (month, dayOfMonth) in [(1, 1), (6, 19), (7, 4), (12, 25)] where month != 6 || year >= 2022 {
+            let holiday = day(month, dayOfMonth)
+            let weekday = calendar.component(.weekday, from: holiday)
+            if weekday == 7, month == 1 { continue }
+            let shift = weekday == 7 ? -1 : (weekday == 1 ? 1 : 0)
+            closed.insert(key(calendar.date(byAdding: .day, value: shift, to: holiday) ?? holiday))
+        }
+        return closed
+    }
+
+    /// Worked out once, because the tax checks ask about thousands of days.
+    private static let closuresByYear = Dictionary(uniqueKeysWithValues: (2000...2050).map { ($0, closures(year: $0)) })
+    private static let usClosuresByYear = Dictionary(uniqueKeysWithValues: (2000...2050).map { ($0, usClosures(year: $0)) })
+
     /// True on a weekday that isn't a closure, judged by the Toronto date.
-    public static func isTradingDay(_ date: Date) -> Bool {
+    public static func isTradingDay(_ date: Date, us: Bool = false) -> Bool {
         var cal = Calendar(identifier: .gregorian)
         guard let tz = TimeZone(identifier: "America/Toronto") else { return false }
         cal.timeZone = tz
@@ -80,7 +118,9 @@ public enum MarketHours {
         if wd == 1 || wd == 7 { return false }   // Sunday = 1, Saturday = 7
         let parts = cal.dateComponents([.year, .month, .day], from: date)
         let key = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-        return !closures(year: parts.year ?? 0).contains(key)
+        let year = parts.year ?? 0
+        let known = us ? usClosuresByYear : closuresByYear
+        return !(known[year] ?? (us ? usClosures(year: year) : closures(year: year))).contains(key)
     }
 
     public static func isTSXOpen(at date: Date = Date()) -> Bool {
