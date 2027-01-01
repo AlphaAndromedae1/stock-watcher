@@ -45,6 +45,14 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Portfolio"].waitForExistence(timeout: 30), "The portfolio did not open")
         attach(app, name: "03-portfolio")
 
+        // The form for a U.S. purchase, which asks for the settlement date's rate.
+        app.navigationBars["Portfolio"].buttons["Add"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Listing currency'")).firstMatch.tap()
+        app.buttons["USD"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["CAD per USD on the settlement date"].waitForExistence(timeout: 10), "The rate field did not show")
+        attach(app, name: "03e-add-usd")
+        app.buttons["Cancel"].tap()
+
         // The form for a split, then the tax checks and the screen they link to.
         app.navigationBars["Portfolio"].buttons["Add"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Type'")).firstMatch.tap()

@@ -78,9 +78,23 @@ public enum ChartSignalScanner {
         let above = (Indicators.lastFinite(s50) ?? 0) >= (Indicators.lastFinite(s200) ?? 0)
         return ChartSignal(
             title: above ? "50-day above 200-day" : "50-day below 200-day",
-            detail: "The 50-day average is \(above ? "above" : "below") the 200-day — the long-term trend is \(above ? "up" : "down").",
+            detail: "The 50-day average is \(above ? "above" : "below") the 200-day, so the last 50 days averaged \(above ? "higher" : "lower") than the last 200.",
             bias: above ? .bullish : .bearish,
             systemImage: "chart.xyaxis.line")
+    }
+
+    // MARK: Short- and long-term trend
+
+    /// Up when the last close and the faster average are both above the slower average, down when both are below it, and
+    /// neutral (shown as Mixed) otherwise. Nil without enough bars. Display only: no rating, Score or alert reads it.
+    /// The long one uses the same 50- and 200-day averages as `maCross`, so they can't point in opposite directions.
+    public static func trend(_ closes: [Double], fast: Int, slow: Int) -> ChartSignal.Bias? {
+        guard let last = closes.last,
+              let quick = Indicators.lastFinite(Indicators.sma(closes, fast)),
+              let steady = Indicators.lastFinite(Indicators.sma(closes, slow)) else { return nil }
+        if last > steady, quick > steady { return .bullish }
+        if last < steady, quick < steady { return .bearish }
+        return .neutral
     }
 
     // MARK: 52-week range position

@@ -128,9 +128,13 @@ public enum TradeLedger {
     /// Trades settle the next business day since late May 2024, two days after since September 2017, and three before that.
     /// shortcut: uses exchange holidays, so a U.S. trade just before Columbus or Veterans Day can read a day early.
     static func settlementDay(_ trade: TradeRecord) -> Date {
-        var day = tradeDay(trade.date)
-        guard trade.actionRaw == nil else { return day }
-        let us = Listing.isUS(trade.symbol)
+        trade.actionRaw == nil ? settlementDay(symbol: trade.symbol, tradedOn: trade.date) : tradeDay(trade.date)
+    }
+
+    /// The day a buy or sell of `symbol` made on `date` settles.
+    public static func settlementDay(symbol: String, tradedOn date: Date) -> Date {
+        var day = tradeDay(date)
+        let us = Listing.isUS(symbol)
         func start(_ year: Int, _ month: Int, _ dayOfMonth: Int) -> Date {
             tradeCalendar.date(from: DateComponents(year: year, month: month, day: dayOfMonth)) ?? .distantPast
         }
@@ -305,11 +309,11 @@ public enum TradeLedger {
             }
         }
         // The CRA's formula: the least of the shares sold, bought in the window, and held at its end. The held ones count
-        // whenever they were bought (2023-0972451E5). Older shares in other accounts are counted too, as the cautious reading:
-        // the rule covers affiliated accounts, but that letter doesn't say so for older shares.
+        // whenever they were bought (2023-0972451E5). Older shares in other accounts count too: 2022-0940941C6 treats affiliated
+        // parties as one person and counts every identical share.
         let bought = mine.filter { $0.isBuy && settlementDay($0) >= start && settlementDay($0) <= end }
             .reduce(0) { $0 + inSaleUnits($1.shares, on: tradeDay($1.date)) }
-        guard bought > 1e-9 else { return nil }
+        guard bought > 1e-9, !soldFromFirstPurchase(mine, start: start, end: end) else { return nil }
         let held = heldAcquisitions(symbol: sale.symbol, trades: mine, from: .distantPast, through: end)
         let heldAtEnd = inSaleUnits(held.reduce(0) { $0 + $1.shares }, on: end)
         let denied = min(sale.shares, bought, heldAtEnd)
@@ -330,6 +334,17 @@ public enum TradeLedger {
         loss.addedToCostCAD = replacingShares > 1e-9
             ? deniedLoss * (matched / denied) * nonRegisteredShares / replacingShares : 0
         return (loss, replacing)
+    }
+
+    /// True when the window's only purchase opened the position before the sale, with no identical shares held in any
+    /// account just before it. The CRA says such a sale needs a second purchase to be a superficial loss
+    /// (2005-0150811E5). A sale in the window before that purchase makes it a rebuy, which still counts.
+    private static func soldFromFirstPurchase(_ mine: [TradeRecord], start: Date, end: Date) -> Bool {
+        let inWindow = mine.filter { $0.isBuy && settlementDay($0) >= start && settlementDay($0) <= end }
+        guard inWindow.count == 1, let purchase = inWindow.first else { return false }
+        let before = Array(ordered(mine).prefix { $0.id != purchase.id })
+        return !before.contains { $0.isSell && settlementDay($0) >= start }
+            && heldAcquisitions(symbol: purchase.symbol, trades: before, from: .distantPast, through: end).isEmpty
     }
 
     /// The shares bought from `start` onward that are still held at `end`, across every account, compared by settlement

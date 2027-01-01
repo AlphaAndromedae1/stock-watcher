@@ -186,6 +186,38 @@ final class TaxRulesTests: XCTestCase {
         XCTAssertEqual(loss?.addedToCostCAD ?? .nan, 0, accuracy: 1e-9)
     }
 
+    // MARK: First purchase
+
+    /// A first purchase, then part of it sold at a loss within 30 days: allowed (2005-0150811E5). A second purchase, older
+    /// shares in a TFSA, or selling everything and rebuying brings the rule back.
+    func testFirstPurchaseSoldInPartIsNotSuperficial() {
+        let first = trade("AAA.TO", day(2026, 3, 2), 100, at: 20), sale = trade("AAA.TO", day(2026, 3, 10), buy: false, 50, at: 10)
+        XCTAssertTrue(denied([first, sale]).isEmpty)
+        XCTAssertEqual(TradeLedger.build([first, sale]).positions["AAA.TO"]?.acbCAD ?? .nan, 1_000, accuracy: 1e-9)
+
+        let again = trade("AAA.TO", day(2026, 3, 20), 10, at: 10)
+        XCTAssertEqual(denied([first, sale, again]).first?.deniedLossCAD ?? .nan, 500, accuracy: 1e-9)
+        let older = trade("AAA.TO", day(2025, 1, 6), 100, at: 20, account: .tfsa)
+        XCTAssertEqual(denied([older, first, sale]).first?.deniedLossCAD ?? .nan, 500, accuracy: 1e-9)
+
+        let rebuy = [trade("AAA.TO", day(2025, 1, 6), 100, at: 20), trade("AAA.TO", day(2026, 3, 2), buy: false, 100, at: 15),
+                     trade("AAA.TO", day(2026, 3, 9), 100, at: 15), trade("AAA.TO", day(2026, 3, 16), buy: false, 50, at: 10)]
+        XCTAssertEqual(denied(rebuy).count, 2)
+    }
+
+    /// The CRA's own example: 100 bought at 3 in January, 100 at 1 on 1 March, and 100 sold at 1 the next day. All of the
+    /// 100 loss is superficial, because the March purchase was a second one.
+    func testTheCRAsSecondPurchaseExampleIsStillDenied() {
+        let trades = [trade("AAA.TO", day(2005, 1, 4), 100, at: 3), trade("AAA.TO", day(2005, 3, 1), 100, at: 1),
+                      trade("AAA.TO", day(2005, 3, 2), buy: false, 100, at: 1)]
+        XCTAssertEqual(denied(trades).first?.deniedLossCAD ?? .nan, 100, accuracy: 1e-9)
+    }
+
+    /// The rate is asked for by the settlement day in Toronto: a Friday trade settles on Monday.
+    func testRateDayIsTheSettlementDay() {
+        XCTAssertEqual(BankOfCanadaFX.dayText(TradeLedger.settlementDay(symbol: "XYZ", tradedOn: day(2026, 3, 6))), "2026-03-09")
+    }
+
     // MARK: Withholding
 
     /// 1,000 U.S. shares at US$1 and 1.35 pay C$1,350. 15%, or C$202.50, is withheld in both accounts, and only the

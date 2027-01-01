@@ -490,6 +490,14 @@ struct StockDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     RatingGaugeView(average: rating.summaryAverage, recommendation: rating.summary)
                     Divider()
+                    if let short = model.shortTrend, let long = model.longTrend {
+                        HStack(spacing: 12) {
+                            trendLabel("Short-term trend", short, basis: "20-day average")
+                            Divider().frame(height: 42)
+                            trendLabel("Long-term trend", long, basis: "200-day average")
+                        }
+                        Divider()
+                    }
                     HStack(spacing: 12) {
                         subRating("Oscillators", rating.oscillators)
                         Divider().frame(height: 42)
@@ -513,6 +521,21 @@ struct StockDetailView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 20)
             }
         }
+    }
+
+    private func trendLabel(_ title: String, _ trend: ChartSignal.Bias, basis: String) -> some View {
+        let (word, icon) = switch trend {
+        case .bullish: ("Up", "arrow.up.right")
+        case .bearish: ("Down", "arrow.down.right")
+        case .neutral: ("Mixed", "arrow.left.and.right")
+        }
+        return VStack(spacing: 3) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Label(word, systemImage: icon).font(.subheadline.bold()).foregroundStyle(trend.color)
+            Text("vs \(basis)").font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private func subRating(_ title: String, _ group: RatingGroup) -> some View {

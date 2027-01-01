@@ -94,7 +94,6 @@ public enum TSXCatalog {
         .init(symbol: "EMA.TO", name: "Emera Inc.", sector: "Utilities"),
         .init(symbol: "H.TO",   name: "Hydro One", sector: "Utilities"),
         .init(symbol: "AQN.TO", name: "Algonquin Power & Utilities", sector: "Utilities"),
-        .init(symbol: "BEP-UN.TO", name: "Brookfield Renewable Partners", sector: "Utilities"),
 
         // Real estate (REITs)
         .init(symbol: "REI-UN.TO", name: "RioCan REIT", sector: "Real Estate"),

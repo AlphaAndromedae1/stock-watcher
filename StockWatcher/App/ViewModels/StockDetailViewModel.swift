@@ -10,6 +10,9 @@ final class StockDetailViewModel: ObservableObject {
     @Published var quote: Quote?
     @Published var chartCandles: [Candle] = []
     @Published var rating: TechnicalRating?
+    /// The direction over weeks and over months, from the same finished sessions as the rating.
+    @Published private(set) var shortTrend: ChartSignal.Bias?
+    @Published private(set) var longTrend: ChartSignal.Bias?
     @Published var fundamentals = Fundamentals()
     @Published var fundamentalChecks: [FundamentalAnalyzer.Check] = []
     @Published var healthScore: Int?
@@ -155,6 +158,8 @@ final class StockDetailViewModel: ObservableObject {
             // and the indicator panels keep the live bar, so they agree with the live price shown in the header.
             let finished = SessionGuard.finished(candles, now: Date())
             rating = finished.count >= TechnicalAnalyzer.minimumBars ? TechnicalAnalyzer.analyze(finished) : nil
+            shortTrend = ChartSignalScanner.trend(finished.closes, fast: 10, slow: 20)
+            longTrend = ChartSignalScanner.trend(finished.closes, fast: 50, slow: 200)
             ratingCandles = candles
             chartSignals = ChartSignalScanner.scan(finished)
             if quote == nil || range == .fiveYear {

@@ -52,19 +52,24 @@ public enum BankOfCanadaFX {
         return parseLatest(data)
     }
 
-    /// The rate for a calendar day in the user's time zone, or the last published rate before it. Nil when the
+    /// The rate for a calendar day in Toronto, or the last published rate before it. Nil when the
     /// request fails or no rate is published in the ten days up to that day.
     public static func rate(on day: Date) async -> Rate? {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd"
-        let end = formatter.string(from: day)
-        let start = formatter.string(from: day.addingTimeInterval(-10 * 86_400))
+        let end = dayText(day)
+        let start = dayText(day.addingTimeInterval(-10 * 86_400))
         guard let url = URL(string: "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?start_date=\(start)&end_date=\(end)"),
               let data = await fetch(url) else { return nil }
         return parseOnOrBefore(data, dateString: end)
+    }
+
+    /// The Toronto calendar day as yyyy-MM-dd, the form the API uses. It sorts in date order.
+    static func dayText(_ day: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = SessionGuard.zone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: day)
     }
 
     // MARK: Parsing (kept apart from the network so it can be tested with fixed JSON)

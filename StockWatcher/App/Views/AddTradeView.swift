@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Enter one trade, split or return of capital by hand. Nothing is imported. The rate to CAD on the trade date is typed
+/// Enter one trade, split or return of capital by hand. Nothing is imported. The rate to CAD on the settlement date is typed
 /// in for U.S. listings, so the adjusted cost base can be kept in CAD.
 struct AddTradeView: View {
     private enum Kind: String, CaseIterable {
@@ -116,10 +116,15 @@ struct AddTradeView: View {
                 Text("CAD").tag("CAD")
                 Text("USD").tag("USD")
             }
+            // Left at 1, a U.S. trade would save as if one U.S. dollar cost one Canadian dollar.
+            .onChange(of: currency) { _, new in
+                fxText = new == "CAD" ? "1" : ""
+                rateNote = nil
+            }
             if currency != "CAD" {
-                TextField("CAD per USD on this date", text: $fxText)
+                TextField("CAD per USD on the settlement date", text: $fxText)
                     .keyboardType(.decimalPad)
-                Button("Fill in the Bank of Canada rate for this date") {
+                Button("Fill in the Bank of Canada rate") {
                     Task { await fillBankOfCanadaRate() }
                 }
                 if let rateNote {
@@ -129,7 +134,7 @@ struct AddTradeView: View {
         } header: {
             Text("Currency")
         } footer: {
-            Text("For a U.S. listing, enter the exchange rate on the trade date. Find it from your broker's statement or the Bank of Canada.")
+            Text("For a U.S. listing, enter the exchange rate on the settlement date. That's the next business day now, and was two or three business days after the trade before late May 2024. The button works it out from the symbol and date. The CRA uses that date for sales, and the app uses it for purchases too. Trades you've already saved keep the rate you entered.")
         }
 
         Section {
@@ -158,12 +163,19 @@ struct AddTradeView: View {
         }
     }
 
-    /// Fills the rate with the Bank of Canada's rate for the trade date, or the last published one before it. The user
-    /// can still change it, and the note says which day it came from.
+    /// Fills the rate with the Bank of Canada's rate for the settlement date, or the last published one before it. The
+    /// user can still change it, and the note says which day it came from.
     private func fillBankOfCanadaRate() async {
-        if let rate = await BankOfCanadaFX.rate(on: date) {
+        let settles = TradeLedger.settlementDay(symbol: symbol.trimmingCharacters(in: .whitespaces),
+                                                tradedOn: TradeLedger.storedDate(picked: date, in: .current))
+        if let rate = await BankOfCanadaFX.rate(on: settles) {
             fxText = Self.text(rate.usdToCad)
             rateNote = "Bank of Canada rate for \(rate.date)."
+            // That day's rate comes out in the late afternoon, so a new trade can only get the latest one.
+            let settleDay = BankOfCanadaFX.dayText(settles)
+            if rate.date < settleDay, settleDay >= BankOfCanadaFX.dayText(Date()) {
+                rateNote = "This trade settles on \(settleDay), and that day's rate isn't out yet. This is the latest one, for \(rate.date). To use the exact rate, save the trade after that day."
+            }
         } else {
             rateNote = "Couldn't reach the Bank of Canada. Enter the rate by hand."
         }

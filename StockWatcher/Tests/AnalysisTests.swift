@@ -27,6 +27,17 @@ final class AnalysisTests: XCTestCase {
         XCTAssertNil(ChartSignalScanner.maCross(Array(up.prefix(199))))
     }
 
+    /// A long rise, then a short dip: down over weeks, still up over months. Flat prices and short histories say nothing.
+    func testShortAndLongTrendCanDiffer() {
+        let rise = (0..<220).map { 100.0 + Double($0) }
+        let fall = (1...10).map { 319.0 - 4.0 * Double($0) }
+        let dip = rise + fall
+        XCTAssertEqual(ChartSignalScanner.trend(dip, fast: 10, slow: 20), .bearish)
+        XCTAssertEqual(ChartSignalScanner.trend(dip, fast: 50, slow: 200), .bullish)
+        XCTAssertEqual(ChartSignalScanner.trend([Double](repeating: 50, count: 220), fast: 50, slow: 200), .neutral)
+        XCTAssertNil(ChartSignalScanner.trend(Array(dip.prefix(199)), fast: 50, slow: 200))
+    }
+
     // MARK: indicator math
 
     func testSMA() {

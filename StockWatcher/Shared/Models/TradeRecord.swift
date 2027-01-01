@@ -18,7 +18,7 @@ public enum Listing {
 }
 
 /// One buy or sell the user recorded by hand, or a split or return of capital. Prices are in the listing currency, and
-/// the exchange rate to CAD on the trade date is kept with it, so the adjusted cost base (ACB) can be kept in CAD.
+/// the exchange rate to CAD the user entered is kept with it, so the adjusted cost base (ACB) can be kept in CAD.
 public struct TradeRecord: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID
     public let symbol: String
@@ -29,7 +29,7 @@ public struct TradeRecord: Codable, Equatable, Sendable, Identifiable {
     public let price: Double
     /// The listing currency, such as "CAD" or "USD".
     public let currency: String
-    /// CAD per one unit of the listing currency on the trade date. 1 for CAD.
+    /// CAD per one unit of the listing currency, as entered. The form asks for the settlement date's rate. 1 for CAD.
     public let fxToCAD: Double
     /// Commission and fees, in CAD.
     public let feesCAD: Double
