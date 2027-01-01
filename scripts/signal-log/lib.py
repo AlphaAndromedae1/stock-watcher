@@ -1,7 +1,7 @@
 """Shared helpers for the signal log: Yahoo chart fetches, bar parsing, and the TSX catalog."""
 import json, os, re, time, datetime as dt, urllib.request, urllib.parse, urllib.error
 
-UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+UA = "Mozilla/5.0"  # the full browser name got 429 in Claude's cloud container (Jan 2027); this one got 200
 HERE = os.path.dirname(os.path.abspath(__file__))
 CATALOG = os.path.join(HERE, "..", "..", "StockWatcher", "Shared", "TSX", "TSXSymbols.swift")
 
