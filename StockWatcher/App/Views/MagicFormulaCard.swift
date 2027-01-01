@@ -121,7 +121,7 @@ struct MagicFormulaCard: View {
 
     private func footer(_ ranking: MagicRanking) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Updated \(Fmt.time(ranking.savedAt)) · \(ranking.excluded.count) of \(ranking.universeSize) excluded")
+            Text("Updated \(Fmt.date(ranking.savedAt)), \(Fmt.time(ranking.savedAt)) · \(ranking.excluded.count) of \(ranking.universeSize) excluded")
                 .font(.caption2).foregroundStyle(.soft)
             if !ranking.excluded.isEmpty {
                 DisclosureGroup("Why some names are excluded") {

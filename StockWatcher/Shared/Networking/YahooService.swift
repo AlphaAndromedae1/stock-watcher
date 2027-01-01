@@ -818,6 +818,7 @@ public final class YahooService: @unchecked Sendable {
         var f = Fundamentals()
         f.marketCap = r.summaryDetail?.marketCap?.raw
         f.country = r.assetProfile?.country
+        f.sector = r.assetProfile?.sector
         f.trailingPE = r.summaryDetail?.trailingPE?.raw
         f.forwardPE = r.summaryDetail?.forwardPE?.raw ?? r.defaultKeyStatistics?.forwardPE?.raw
         f.dividendYield = r.summaryDetail?.dividendYield?.raw

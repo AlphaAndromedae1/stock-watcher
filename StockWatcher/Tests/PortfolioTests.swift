@@ -500,4 +500,18 @@ final class PortfolioTests: XCTestCase {
                                             benchmark: ["2026-03": 100], lastComplete: "2026-03")
         XCTAssertTrue(rows.isEmpty)
     }
+
+    /// Funds get their own group, which is never flagged, and Yahoo's sectors join the app's own names.
+    func testHoldingsOutsideTheListAreGrouped() {
+        XCTAssertEqual(PortfolioRisk.group(yahooSector: "Consumer Defensive", isFund: false), "Consumer")
+        XCTAssertEqual(PortfolioRisk.group(yahooSector: "Energy", isFund: false), "Energy")
+        XCTAssertEqual(PortfolioRisk.group(yahooSector: nil, isFund: false), "Other")
+        XCTAssertEqual(PortfolioRisk.group(yahooSector: nil, isFund: true), PortfolioRisk.funds)
+
+        let summary = PortfolioRisk.summarize([
+            RiskPosition(symbol: "XEQT.TO", marketValueCAD: 600, currency: "CAD", sector: PortfolioRisk.funds, maxDrawdown: nil),
+            RiskPosition(symbol: "RY.TO", marketValueCAD: 400, currency: "CAD", sector: "Financials", maxDrawdown: nil),
+        ])
+        XCTAssertEqual(summary?.concentratedSectors.map(\.sector), ["Financials"])
+    }
 }

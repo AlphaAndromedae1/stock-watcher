@@ -64,6 +64,7 @@ public struct Fundamentals: Equatable, Codable, Sendable {
     public var financialCurrency: String?   // currency the company reports in, e.g. "USD" for Barrick
     public var mostRecentQuarter: Date?     // end of the latest quarter the figures cover
     public var insiderNetShares: Double?    // net insider shares bought(+)/sold(-), ~6mo
+    public var sector: String?              // Yahoo's sector, from the same profile
     public var country: String?             // Yahoo's address country, only when the request asks for the profile
 
     public init() {}

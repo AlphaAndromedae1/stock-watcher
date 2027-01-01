@@ -98,8 +98,8 @@ final class NotificationManager: @unchecked Sendable {
         guard band == .fearful || band == .panic else { return }
         if let last = SettingsStore.shared.lastVixAlert,
            Date().timeIntervalSince(last) < 24 * 3600 { return }
-        await fire(title: "Market fear rising",
-                   body: "VIX is \(Fmt.number(vix.price, decimals: 1)) — market mood is \(band.label).")
+        await fire(title: vix.changePercent > 0 ? "Market fear is rising" : "Market fear is still high",
+                   body: "VIX is \(Fmt.number(vix.price, decimals: 1)) — market mood is \(band.label). \(Fmt.signedPercent(vix.changePercent)) from the close before.")
         SettingsStore.shared.lastVixAlert = Date()
     }
 

@@ -87,13 +87,15 @@ public enum PortfolioRunner {
         let fx = Currency.toCAD(currency, usdToCad: usdToCad)
 
         let closes = chart?.candles.map { $0.close } ?? []
-        let sector = TSXCatalog.all.first { $0.symbol == symbol }?.sector ?? "Other"
+        let isFund = type == "ETF" || type == "MUTUALFUND"
+        let sector = TSXCatalog.all.first { $0.symbol == symbol }?.sector
+            ?? PortfolioRisk.group(yahooSector: fundamentals.sector, isFund: isFund)
         // Yahoo's forward rate wins whenever it exists, so the history is fetched only without one.
         let trailing = fundamentals.dividendRate == nil ? await trailingDividend(symbol) : nil
         return HoldingSnapshot(holding: holding, currency: currency, price: chart?.quote.price, fxToCAD: fx,
                                maxDrawdown: QuantMetrics.maxDrawdown(closes), fundamentals: fundamentals,
                                sector: sector, trailingDividend: trailing,
-                               isFund: type == "ETF" || type == "MUTUALFUND")
+                               isFund: isFund)
     }
 
     /// Runs `fetch` for each symbol, four at a time with a pause between batches. Symbols that return nil are

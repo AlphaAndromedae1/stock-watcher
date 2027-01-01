@@ -1350,10 +1350,12 @@ struct StockDetailView: View {
     @ViewBuilder
     private var keyDates: some View {
         let f = model.fundamentals
-        if f.nextEarningsDate != nil || f.exDividendDate != nil || f.dividendRate != nil {
+        // Yahoo keeps the last report's date until the next one is set.
+        let earnings = f.nextEarningsDate.flatMap { $0 >= Calendar.current.startOfDay(for: Date()) ? $0 : nil }
+        if earnings != nil || f.exDividendDate != nil || f.dividendRate != nil {
             Divider()
             HStack(alignment: .top) {
-                if let e = f.nextEarningsDate {
+                if let e = earnings {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Next earnings").font(.caption).foregroundStyle(.soft)
                         Text(Fmt.date(e)).font(.subheadline)

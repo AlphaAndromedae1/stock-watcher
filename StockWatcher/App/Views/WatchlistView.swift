@@ -75,9 +75,7 @@ struct WatchlistView: View {
                 HStack {
                     Text("\(model.items.count) stock\(model.items.count == 1 ? "" : "s")")
                     Spacer()
-                    if let updated = model.lastUpdated {
-                        Text("Updated \(Fmt.time(updated)) · delayed")
-                    }
+                    if let updated = model.updatedText { Text(updated) }
                 }
                 .font(.footnote).foregroundStyle(.soft).textCase(nil)
             }

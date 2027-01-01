@@ -62,6 +62,26 @@ public enum PortfolioRisk {
     /// A single holding above this share of the portfolio is flagged.
     public static let positionThreshold = 0.20
 
+    /// Funds are grouped together. They hold many sectors, so the group is never flagged as one.
+    public static let funds = "ETFs and funds"
+
+    /// The group for a stock outside the app's list, from Yahoo's sector in the names the list uses.
+    public static func group(yahooSector: String?, isFund: Bool) -> String {
+        if isFund { return funds }
+        switch yahooSector {
+        case "Financial Services": return "Financials"
+        case "Basic Materials": return "Materials"
+        case "Communication Services": return "Communication"
+        case "Consumer Cyclical", "Consumer Defensive": return "Consumer"
+        case let sector? where !sector.isEmpty: return sector
+        default: return "Other"
+        }
+    }
+
+    public static func isConcentrated(_ share: SectorShare) -> Bool {
+        share.weight > sectorThreshold && share.sector != funds
+    }
+
     private struct Weighted {
         let position: RiskPosition
         let weight: Double
@@ -102,7 +122,7 @@ public enum PortfolioRisk {
             largestWeight: largest?.value ?? 0,
             drawdowns: drawdowns,
             approximateDrawdown: approximate,
-            concentratedSectors: sectors.filter { $0.weight > sectorThreshold },
+            concentratedSectors: sectors.filter(isConcentrated),
             oversizedPosition: (largest?.value ?? 0) > positionThreshold)
     }
 }

@@ -97,7 +97,7 @@ struct PortfolioView: View {
     }
 
     private func sectorBar(_ share: SectorShare) -> some View {
-        let over = share.weight > PortfolioRisk.sectorThreshold
+        let over = PortfolioRisk.isConcentrated(share)
         return VStack(spacing: 4) {
             HStack(spacing: 8) {
                 Text(share.sector)

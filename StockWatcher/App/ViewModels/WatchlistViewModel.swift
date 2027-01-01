@@ -10,6 +10,17 @@ final class WatchlistViewModel: ObservableObject {
     @Published private(set) var holdings: [String: Holding] = [:]
     @Published var isLoading = false
     @Published var lastUpdated: Date?
+    /// How many stocks the last refresh couldn't load, so any price they show is an older one.
+    @Published private var missed = 0
+    /// Whether the last refresh loaded nothing at all.
+    @Published private var refreshFailed = false
+
+    /// When the prices were loaded, and whether any are older. Nil before the first refresh ends.
+    var updatedText: String? {
+        if refreshFailed { return "Couldn't refresh · prices may be old" }
+        guard let lastUpdated else { return nil }
+        return "Updated \(Fmt.time(lastUpdated)) · \(missed > 0 ? "\(missed) didn't load" : "delayed")"
+    }
 
     /// CAD per U.S. dollar, for holdings priced in U.S. dollars.
     @Published private var usdToCad: Double?
@@ -79,6 +90,11 @@ final class WatchlistViewModel: ObservableObject {
         if !results.isEmpty {
             DataCache.shared.save(quotes, key: cacheKey)
             lastUpdated = Date()
+        }
+        // A cancelled refresh didn't fail, so it leaves the line as it was.
+        if !Task.isCancelled {
+            missed = symbols.count - results.count
+            refreshFailed = results.isEmpty
         }
         usdToCad = await rate?.usdToCad ?? usdToCad
         isLoading = false
