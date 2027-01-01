@@ -7,7 +7,7 @@ struct LearnView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Before you buy a stock, you're really asking two questions: *is this a good business*, and *is this a good price*. These are the things that matter most, roughly in order.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.soft)
                         .padding(.horizontal, 4)
 
                     // Each topic opens when tapped, so the screen reads as a short list of sections.
@@ -24,7 +24,7 @@ struct LearnView: View {
 
                     Text(LearnContent.disclaimer)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.soft)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 4)

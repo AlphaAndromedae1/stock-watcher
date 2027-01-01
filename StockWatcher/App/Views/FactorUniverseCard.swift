@@ -40,21 +40,21 @@ struct FactorUniverseCard: View {
         VStack(alignment: .leading, spacing: 6) {
             ProgressView(value: model.progress)
             Text("Scoring \(MagicFormula.universe.count) TSX names… \(Int(model.progress * 100))%")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
         }
     }
 
     private var introView: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Scores the \(MagicFormula.universe.count) non-financial TSX names on value, profitability, accruals, momentum and low volatility. Each factor is a percentile among these names, and the average is the factor score. It runs on your phone and keeps results for a day.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
             Button {
                 Task { await model.run() }
             } label: {
                 Label("Run ranking", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
         }
     }
 
@@ -62,7 +62,7 @@ struct FactorUniverseCard: View {
         let top = Array(ranking.rows.prefix(Self.topCount))
         return VStack(alignment: .leading, spacing: 10) {
             Text("Top \(top.count), strongest first. Each factor score is a percentile (100 is the best name in this universe on that factor), averaged across the factors a name has.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
             ForEach(Array(top.enumerated()), id: \.element.id) { index, row in
                 NavigationLink {
                     StockDetailView(symbol: row.symbol, name: row.name)
@@ -93,16 +93,16 @@ struct FactorUniverseCard: View {
                 Text(displaySymbol(row.symbol))
                     .font(.headline)
                 Text(row.name)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.caption).foregroundStyle(.soft).lineLimit(1)
                 Text(factorLine(row))
-                    .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.caption2).foregroundStyle(.soft).lineLimit(2)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
                 Text("Factor \(percent(row.composite))")
                     .font(.caption.bold().monospacedDigit())
                 Text(liquidityLabel(row))
-                    .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption2.monospacedDigit()).foregroundStyle(.soft)
             }
         }
         .padding(.vertical, 3)
@@ -126,7 +126,7 @@ struct FactorUniverseCard: View {
     private func footer(_ ranking: FactorRanking) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Updated \(Fmt.time(ranking.savedAt)) · \(ranking.excluded.count) of \(ranking.universeSize) excluded")
-                .font(.caption2).foregroundStyle(.tertiary)
+                .font(.caption2).foregroundStyle(.soft)
             if !ranking.excluded.isEmpty {
                 DisclosureGroup("Why some names are excluded") {
                     ForEach(ranking.excluded) { item in
@@ -135,7 +135,7 @@ struct FactorUniverseCard: View {
                                 .font(.caption.bold())
                                 .frame(width: 56, alignment: .leading)
                             Text(item.reason)
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(.soft)
                         }
                     }
                 }
@@ -147,7 +147,7 @@ struct FactorUniverseCard: View {
     private var disclaimer: some View {
         Text("The factor ranking is a screen, not advice, and it isn't part of the Stock Watcher Score. Scores are relative to this universe, not absolute. Factor tendencies have held over long periods but can lag for years.")
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.soft)
     }
 
     /// Average daily value traded, labelled with the trading currency Yahoo reports for the stock

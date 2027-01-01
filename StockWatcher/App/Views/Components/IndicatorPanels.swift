@@ -23,7 +23,7 @@ struct CandleChartView: View {
         return max(1.5, min(6, 320.0 / Double(n)))
     }
 
-    private func color(_ c: Candle) -> Color { Color.forChange(c.close >= c.open) }
+    private func color(_ c: Candle) -> Color { Color.markForChange(c.close >= c.open) }
 
     var body: some View {
         Chart {
@@ -95,11 +95,11 @@ struct RSIChartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("RSI (14)").font(.caption2).foregroundStyle(.secondary)
+            Text("RSI (14)").font(.caption2).foregroundStyle(.soft)
             Chart {
                 ForEach(points, id: \.date) { p in
                     LineMark(x: .value("Date", p.date), y: .value("RSI", p.value))
-                        .foregroundStyle(.purple)
+                        .foregroundStyle(Tone.blueLine)
                 }
                 RuleMark(y: .value("Overbought", 70))
                     .foregroundStyle(.secondary.opacity(0.35))
@@ -120,7 +120,7 @@ struct RSIChartView: View {
     }
 }
 
-/// Volume subpanel: bars colored by up/down day, with relative-volume label.
+/// Volume subpanel: plain bars, with a relative-volume label.
 struct VolumeChartView: View {
     let candles: [Candle]
     let range: ChartRange
@@ -134,20 +134,20 @@ struct VolumeChartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text("Volume").font(.caption2).foregroundStyle(.secondary)
+                Text("Volume").font(.caption2).foregroundStyle(.soft)
                 Spacer()
                 if let r = relVol {
                     let suffix = ChartTime.isIntraday(range) ? " (last full day)" : ""
                     Text(String(format: "%.1f× avg", r) + suffix)
                         .font(.caption2.monospacedDigit())
-                        .foregroundStyle(r >= 1.5 ? Color.forChange(true) : .secondary)
+                        .foregroundStyle(r >= 1.5 ? Color.forChange(true) : Tone.soft)
                 }
             }
             Chart {
                 ForEach(Array(candles.enumerated()), id: \.offset) { index, c in
                     BarMark(x: .value("Date", ChartTime.xPosition(index: index, date: c.date, range: range)),
                             y: .value("Volume", c.volume))
-                        .foregroundStyle(Color.forChange(c.close >= c.open).opacity(0.45))
+                        .foregroundStyle(Tone.blueNarrow)
                 }
             }
             .chartXAxis(.hidden)
@@ -182,23 +182,36 @@ struct MACDChartView: View {
         let (hist, macd, signal) = lines()
 
         return VStack(alignment: .leading, spacing: 2) {
-            Text("MACD (12,26,9)").font(.caption2).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Text("MACD (12,26,9)")
+                Spacer()
+                key("MACD", Tone.blueLine)
+                key("Signal", Tone.orangeLine)
+            }
+            .font(.caption2).foregroundStyle(.soft)
             Chart {
                 ForEach(hist, id: \.0) { p in
                     BarMark(x: .value("Date", p.0), y: .value("Hist", p.1))
-                        .foregroundStyle(Color.forChange(p.1 >= 0).opacity(0.5))
+                        .foregroundStyle(Color.markForChange(p.1 >= 0).opacity(0.5))
                 }
                 ForEach(macd, id: \.0) { p in
                     LineMark(x: .value("Date", p.0), y: .value("MACD", p.1), series: .value("Line", "MACD"))
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(Tone.blueLine)
                 }
                 ForEach(signal, id: \.0) { p in
                     LineMark(x: .value("Date", p.0), y: .value("Signal", p.1), series: .value("Line", "Signal"))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Tone.orangeLine)
                 }
             }
             .chartXAxis(.hidden)
             .frame(height: 80)
+        }
+    }
+
+    private func key(_ name: String, _ color: Color) -> some View {
+        HStack(spacing: 4) {
+            Capsule().fill(color).frame(width: 12, height: 2)
+            Text(name)
         }
     }
 }

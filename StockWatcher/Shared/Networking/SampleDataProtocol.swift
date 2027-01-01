@@ -24,6 +24,7 @@ final class SampleDataProtocol: URLProtocol {
         enabled = true
         URLProtocol.registerClass(SampleDataProtocol.self)
         addSampleTrades()
+        addSampleHoldings()
     }
 
     /// A made-up trade log that fills the tax checks: a superficial loss across two tickers, a split and a return of capital.
@@ -43,6 +44,14 @@ final class SampleDataProtocol: URLProtocol {
         add("SHOP", "2026-03-20", buy: true, 100, 80, fx: 1.25)
         add("SHOP", "2026-06-01", 2, 0, action: .split)
         SettingsStore.shared.tickerLinks = ["SHOP": "SHOP.TO"]
+    }
+
+    /// Made-up holdings in two currencies and two accounts, which fill the portfolio figures.
+    private static func addSampleHoldings() {
+        guard HoldingsStore.shared.all().isEmpty else { return }
+        HoldingsStore.shared.save(Holding(symbol: "RY.TO", shares: 60, costBasis: 152, account: .tfsa))
+        HoldingsStore.shared.save(Holding(symbol: "ENB.TO", shares: 100, costBasis: 50.1, account: .nonRegistered))
+        HoldingsStore.shared.save(Holding(symbol: "JNJ", shares: 30, costBasis: 90, account: .nonRegistered))
     }
 
     /// Adds the sample protocol to a session's configuration while sample data is on. Otherwise the configuration is

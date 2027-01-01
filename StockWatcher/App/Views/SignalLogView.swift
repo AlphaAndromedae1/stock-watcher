@@ -32,11 +32,11 @@ struct SignalLogView: View {
                 LabeledContent("Last automatic run",
                                value: lastAutomaticStart?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
                 if let lastAutomaticResult {
-                    Text(lastAutomaticResult).font(.caption).foregroundStyle(.secondary)
+                    Text(lastAutomaticResult).font(.caption).foregroundStyle(.soft)
                 }
                 if !refreshAllowed {
                     Text("Background App Refresh is off for this app, so automatic runs can't start. Turn it on in the iPhone's Settings.")
-                        .font(.caption).foregroundStyle(.red)
+                        .font(.caption).foregroundStyle(Tone.down)
                 }
             } footer: {
                 Text("iOS picks the exact time, usually overnight while the phone charges. Swiping the app away in the app switcher or "
@@ -56,18 +56,18 @@ struct SignalLogView: View {
                     }
                     if lastRun.stoppedOffline == true {
                         Text("The connection kept failing, so this run stopped early. Try again when you're online.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.soft)
                     }
                     if lastRun.stoppedOnRateLimit {
                         Text("Yahoo rate-limited this run, so it stopped early. The next run continues.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.soft)
                     }
                     if lastRun.cancelled {
                         Text("This run was cancelled before it finished.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.soft)
                     }
                 } else {
-                    Text("No run yet").foregroundStyle(.secondary)
+                    Text("No run yet").foregroundStyle(.soft)
                 }
                 if let lastRun, hasToken, !activity.busy {
                     LabeledContent("Uploaded", value: uploadedText(since: lastRun.finishedAt))
@@ -115,7 +115,7 @@ struct SignalLogView: View {
             Section {
                 Text("The log is kept on this phone, outside the cache, so Clear cache leaves it alone. It is lost if the app "
                      + "is deleted, so the upload and the export are your copies.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.soft)
             }
         }
         .navigationTitle("Signal log")
@@ -129,7 +129,7 @@ struct SignalLogView: View {
         if let lastUpload {
             if lastUpload.tokenRejected {
                 Text("The token was rejected, or can't write to the data repository. Paste a new one and save it.")
-                    .font(.caption).foregroundStyle(.red)
+                    .font(.caption).foregroundStyle(Tone.down)
             } else {
                 LabeledContent("Last upload", value: lastUpload.finishedAt.formatted(date: .abbreviated, time: .shortened))
                 if lastUpload.uploaded.isEmpty && lastUpload.failed.isEmpty {
@@ -140,11 +140,11 @@ struct SignalLogView: View {
                 }
                 if !lastUpload.failed.isEmpty {
                     Text("Not sent this time: \(lastUpload.failed.joined(separator: ", ")). The next run tries again.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 }
             }
         } else {
-            Text("No upload yet").foregroundStyle(.secondary)
+            Text("No upload yet").foregroundStyle(.soft)
         }
     }
 

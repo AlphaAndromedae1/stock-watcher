@@ -46,7 +46,7 @@ struct AddTradeView: View {
             if isDraft {
                 Section {
                     Text("The date is a placeholder. Replace it with the real purchase date before saving, because the tax checks use it.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 }
             }
 
@@ -128,7 +128,7 @@ struct AddTradeView: View {
                     Task { await fillBankOfCanadaRate() }
                 }
                 if let rateNote {
-                    Text(rateNote).font(.caption).foregroundStyle(.secondary)
+                    Text(rateNote).font(.caption).foregroundStyle(.soft)
                 }
             }
         } header: {

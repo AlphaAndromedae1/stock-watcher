@@ -84,6 +84,11 @@ final class PortfolioViewModel: ObservableObject {
         snapshots.filter { $0.price == nil || $0.fxToCAD == nil }.map { $0.holding.symbol }
     }
 
+    /// Value and gain in CAD, worked out the same way as on the Watchlist.
+    var summary: PortfolioSummary? {
+        PortfolioSummary.inCAD(snapshots.map { ($0.holding, $0.price, $0.fxToCAD) })
+    }
+
     var risk: RiskSummary? {
         let positions = priced.map { item -> RiskPosition in
             let value = item.holding.shares * (item.price ?? 0) * (item.fxToCAD ?? 0)
@@ -168,6 +173,13 @@ final class PortfolioViewModel: ObservableObject {
         return TradeLedger.taxLossCandidates(positions: ledger.positions, pricesCAD: prices,
                                              trades: taxTrades, now: Date())
     }
+
+    /// How many things on the Tax checks page need a look.
+    var taxReviewCount: Int {
+        foreignPeaks.values.filter { $0 > TradeLedger.t1135Threshold }.count + superficial.count + taxLoss.count
+    }
+
+    var tradingPatterns: [AccountPattern] { TradingPattern.summarize(trades: trades, now: Date()) }
 
     var currentYear: Int {
         TradeLedger.year(of: Date())

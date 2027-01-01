@@ -17,6 +17,7 @@ struct StockDetailView: View {
     @State private var showSizer = false
     @State private var planRevision = 0
     @State private var showFullSummary = false
+    @ScaledMetric(relativeTo: .largeTitle) private var priceSize: CGFloat = 40
 
     init(symbol: String, name: String) {
         _model = StateObject(wrappedValue: StockDetailViewModel(symbol: symbol, name: name))
@@ -37,11 +38,15 @@ struct StockDetailView: View {
                     if model.composite != nil { scoreCard }
                     ratingCard
                     chartCard
-                    chartSignalsCard
                     positionCard
-                    planCard
-                    alertsCard
                 }
+                if !model.chartSignals.isEmpty {
+                    collapsedGroup("Chart Signals") { chartSignalsCard }
+                }
+                collapsedGroup("Plan & Sizing", detail: TradePlanStore.shared.plan(for: model.symbol) == nil ? "Not set" : nil) {
+                    planCard
+                }
+                collapsedGroup("Alerts", detail: SettingsStore.shared.alertsEnabled ? nil : "Off") { alertsCard }
                 if let rating = model.rating {
                     collapsedGroup("All \(rating.allResults.count) indicators") {
                         breakdownCard(title: "Oscillators", group: rating.oscillators)
@@ -68,6 +73,7 @@ struct StockDetailView: View {
             }
             .padding()
         }
+        .background(Color(.systemGroupedBackground))
         .navigationTitle(displaySymbol)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -138,16 +144,9 @@ struct StockDetailView: View {
     private var alertsCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Alerts").font(.headline)
-                    Spacer()
-                    if !SettingsStore.shared.alertsEnabled {
-                        Text("Off").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
                 if !SettingsStore.shared.alertsEnabled {
                     Text("Turn on notifications in Settings for these to fire.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 }
 
                 Toggle("Notify when in an uptrend", isOn: ratingBinding(.ratingBuy))
@@ -162,7 +161,7 @@ struct StockDetailView: View {
                         HStack {
                             Image(systemName: a.kind == .priceAbove ? "arrow.up.circle"
                                 : (a.kind == .drawdownBelow ? "chart.line.downtrend.xyaxis" : "arrow.down.circle"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.soft)
                             Text(a.describe).font(.subheadline)
                             Spacer()
                             Button(role: .destructive) {
@@ -220,7 +219,7 @@ struct StockDetailView: View {
         return Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Plan & Sizing").font(.headline)
+                    Text("Target and stop").font(.subheadline.weight(.medium))
                     Spacer()
                     Button(plan == nil ? "Set plan" : "Edit") { showPlanEditor = true }
                         .font(.subheadline)
@@ -236,7 +235,7 @@ struct StockDetailView: View {
                     }
                 } else {
                     Text("Set a target and a stop to see reward:risk — and the odds of hitting each in Possible Outcomes.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 }
                 Divider()
                 Button { showSizer = true } label: {
@@ -250,7 +249,7 @@ struct StockDetailView: View {
 
     private func planStat(_ label: String, _ value: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(.caption2).foregroundStyle(.soft)
             Text(value).font(.subheadline.monospacedDigit().bold()).foregroundStyle(color)
         }
     }
@@ -278,31 +277,30 @@ struct StockDetailView: View {
                             Text(row.account?.title ?? "Account not set").font(.subheadline)
                             Spacer()
                             Text("\(Fmt.number(row.shares, decimals: row.shares.rounded() == row.shares ? 0 : 2)) shares · avg \(Fmt.price(row.costBasis))")
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                .font(.caption.monospacedDigit()).foregroundStyle(.soft)
                         }
                     }
                     .buttonStyle(.plain)
                 }
                 if let h = model.holding, let price = model.quote?.price {
                     let gain = h.gain(at: price)
-                    let up = gain >= 0
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        stat("Shares", Fmt.number(h.shares, decimals: h.shares.rounded() == h.shares ? 0 : 2))
-                        stat("Avg cost", Fmt.price(h.costBasis))
-                        stat("Market value", Fmt.price(h.marketValue(at: price)))
-                        stat("Cost basis", Fmt.price(h.cost))
-                    }
+                    let currency = model.quote?.currency
                     Divider()
+                    FigureRow("Shares", Fmt.number(h.shares, decimals: h.shares.rounded() == h.shares ? 0 : 2))
+                    FigureRow("Average cost", Fmt.price(h.costBasis))
+                    FigureRow("Market value", Fmt.money(h.marketValue(at: price), currency: currency))
+                    FigureRow("Cost basis", Fmt.money(h.cost, currency: currency))
                     HStack {
-                        Text("Total return").font(.subheadline.weight(.medium))
+                        Text("Total return").foregroundStyle(.soft)
                         Spacer()
-                        Text("\(Fmt.signedMoney(gain))  (\(Fmt.signedPercent(h.gainPercent(at: price))))")
-                            .font(.subheadline.monospacedDigit().bold())
-                            .foregroundStyle(Color.forChange(up))
+                        ChangeText(text: "\(Fmt.signedMoney(gain, currency: currency)) (\(Fmt.signedPercent(h.gainPercent(at: price))))",
+                                   up: gain >= 0)
+                            .fontWeight(.semibold)
                     }
+                    .font(.subheadline)
                 } else {
                     Text("Add your shares and average cost to track gains/losses here and on your watchlist.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 }
             }
         }
@@ -316,26 +314,22 @@ struct StockDetailView: View {
     // MARK: Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(model.quote?.shortName ?? model.name)
-                .font(.title3.bold())
+                .font(.subheadline)
+                .foregroundStyle(.soft)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(Fmt.price(model.quote?.price))
-                    .font(.largeTitle.bold().monospacedDigit())
-                if let q = model.quote {
-                    HStack(spacing: 4) {
-                        Image(systemName: q.isUp ? "arrow.up" : "arrow.down").font(.caption.bold())
-                        Text("\(Fmt.signed(q.change))  (\(Fmt.signedPercent(q.changePercent)))")
-                            .font(.subheadline.monospacedDigit())
-                    }
-                    .foregroundStyle(Color.forChange(q.isUp))
-                }
+            Text(Fmt.price(model.quote?.price))
+                .font(.system(size: priceSize, weight: .bold).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
+            if let q = model.quote {
+                ChangeText(text: "\(Fmt.signed(q.change)) (\(Fmt.signedPercent(q.changePercent)))", up: q.isUp)
+                    .font(.body.weight(.semibold))
             }
             if let q = model.quote {
                 Text("\(q.exchange ?? "TSX") • \(q.currency ?? "CAD") • \(q.asOf.formatted(date: .abbreviated, time: .shortened)), may be delayed")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.soft)
             }
         }
     }
@@ -362,49 +356,46 @@ struct StockDetailView: View {
                 if let s = model.sim {
                     let plan = TradePlanStore.shared.plan(for: model.symbol)
                     FanChartView(result: s, target: plan?.target, stop: plan?.stop)
-                    oddsStats(s)
+                    // With a target or stop, the chart's axis is plain and doesn't name the ranges, so they're listed here.
+                    oddsStats(s, listRanges: plan?.target != nil || plan?.stop != nil)
                 } else if !model.isLoadingRating && model.ratingCandles.count <= 30 {
                     // MonteCarlo needs more than 30 closes, so there's no result to wait for.
                     Text(model.ratingCandles.isEmpty ? "Price history didn't load." : "Not enough price history yet.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).frame(height: 150)
                 }
-                Text("Simulated from this stock's own ~1-year daily history (2,500 paths). The centre assumes no trend, so the median starts at today's price. The dashed line carries the past year's trend forward. Trade-plan odds use no trend. A range of outcomes, not a prediction — it can't foresee earnings, gaps or news. In a 20-year test, the 90% range held about 9 times in 10.")
-                    .font(.caption2).foregroundStyle(.secondary)
+                Text("A range of outcomes, not a prediction. It can't foresee earnings, gaps or news.").font(.footnote)
+                MoreInfo(title: "How this is worked out") {
+                    Text("Simulated from this stock's own ~1-year daily history (2,500 paths). The centre assumes no trend, so the median starts at today's price. The dashed line carries the past year's trend forward. Trade-plan odds use no trend. In a 20-year test, the 90% range held about 9 times in 10.")
+                        .font(.footnote).foregroundStyle(.soft)
+                }
             }
         }
     }
 
-    private func oddsStats(_ s: MonteCarloResult) -> some View {
+    private func oddsStats(_ s: MonteCarloResult, listRanges: Bool) -> some View {
         func chg(_ v: Double) -> String { Fmt.signedPercent((v / s.startPrice - 1) * 100) }
         let trend = s.trendMedian.last ?? s.p50
-        return LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
-                                   GridItem(.flexible(), alignment: .leading)], spacing: 10) {
-            oddsCell("Median, no trend", "\(Fmt.price(s.p50)) (\(chg(s.p50)))")
-            oddsCell("Median, past-year trend", "\(Fmt.price(trend)) (\(chg(trend)))")
-            oddsCell("Likely (50%)", "\(Fmt.price(s.p25)) – \(Fmt.price(s.p75))")
-            oddsCell("Range (90%)", "\(Fmt.price(s.p5)) – \(Fmt.price(s.p95))")
+        return VStack(spacing: 8) {
+            FigureRow("Median, no trend", "\(Fmt.price(s.p50)) (\(chg(s.p50)))")
+            FigureRow("Median, past-year trend", "\(Fmt.price(trend)) (\(chg(trend)))")
+            if listRanges {
+                FigureRow("Likely (50%)", "\(Fmt.price(s.p25)) – \(Fmt.price(s.p75))")
+                FigureRow("Range (90%)", "\(Fmt.price(s.p5)) – \(Fmt.price(s.p95))")
+            }
             // In the 20-year test, 3-month losses this size followed about 7% of readings under 5%, so a small figure
             // would claim more than the test supports.
-            oddsCell("Ends 10%+ lower", model.simHorizon == 63 && s.probDownTenPct < 0.10
-                     ? "under 10%" : Fmt.percentFromFraction(s.probDownTenPct))
-            oddsCell("Ends 10%+ higher", Fmt.percentFromFraction(s.probUpTenPct))
-            if let pt = s.probTarget {
-                oddsCell("Target hit first", Fmt.percentFromFraction(pt))
+            FigureRow("Ends 10%+ lower", model.simHorizon == 63 && s.probDownTenPct < 0.10
+                      ? "under 10%" : Fmt.percentFromFraction(s.probDownTenPct))
+            FigureRow("Ends 10%+ higher", Fmt.percentFromFraction(s.probUpTenPct))
+            if let target = s.probTarget {
+                FigureRow("Target hit first", Fmt.percentFromFraction(target))
             }
-            if let ps = s.probStop {
-                oddsCell("Stop hit first", Fmt.percentFromFraction(ps))
+            if let stop = s.probStop {
+                FigureRow("Stop hit first", Fmt.percentFromFraction(stop))
             }
         }
-    }
-
-    private func oddsCell(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.monospacedDigit().weight(.medium))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Stock Watcher Score (custom composite)
@@ -412,49 +403,47 @@ struct StockDetailView: View {
     private var scoreCard: some View {
         Card {
             if let c = model.composite {
-                VStack(spacing: 14) {
-                    HStack {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
                         Text("Stock Watcher Score").font(.headline)
                         Spacer()
-                        Text(c.band.label)
-                            .font(.subheadline.bold())
-                            .foregroundStyle(c.band.color)
+                        Text("\(c.score)").font(.headline.monospacedDigit())
+                            + Text("/100").font(.footnote).foregroundColor(Tone.soft)
+                            + Text(" \(c.band.label)")
                     }
-                    HStack(alignment: .center, spacing: 18) {
-                        ScoreRing(score: c.score, color: c.band.color)
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(c.components) { comp in
-                                componentBar(comp, tint: c.band.color)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Stock Watcher Score \(c.score) out of 100, \(c.band.label)")
+                    ProgressView(value: Double(c.score), total: 100).tint(Tone.blueLine).accessibilityHidden(true)
+                    Text("Research aid, not advice. The full score hasn't been tested against past returns.")
+                        .font(.caption).foregroundStyle(.soft)
+                    MoreInfo(title: "What's in the score") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("A weighted blend of these signals.").font(.footnote).foregroundStyle(.soft)
+                            ForEach(c.components) { componentBar($0) }
+                            if !c.components.contains(where: { $0.label == "Fundamentals" }) {
+                                Text(model.hasNoCompanyFundamentals
+                                     ? "ETFs and funds don't have company fundamentals, so this is a technical rating only."
+                                     : "Fundamentals aren't available right now, so this is a technical rating only.")
+                                    .font(.footnote).foregroundStyle(.soft)
                             }
+                            scoreTrend
                         }
                     }
-                    if !c.components.contains(where: { $0.label == "Fundamentals" }) {
-                        Text(model.hasNoCompanyFundamentals
-                             ? "ETFs and funds don't have company fundamentals, so this is a technical rating only."
-                             : "Fundamentals aren't available right now, so this is a technical rating only.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    scoreTrend(c.band.color)
-                    Text("A weighted blend of the signals below — research aid, not advice. The full score hasn't been tested against past returns.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func scoreTrend(_ color: Color) -> some View {
+    private var scoreTrend: some View {
         if model.scoreHistory.count >= 2 {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Score trend").font(.caption2).foregroundStyle(.secondary)
+                Text("Score trend").font(.caption2).foregroundStyle(.soft)
                 Chart(model.scoreHistory) { sample in
                     LineMark(x: .value("Date", sample.date),
                              y: .value("Score", sample.score))
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(color)
+                        .foregroundStyle(Tone.blueLine)
                 }
                 .chartYScale(domain: 0...100)
                 .chartXAxis(.hidden)
@@ -464,18 +453,18 @@ struct StockDetailView: View {
         }
     }
 
-    private func componentBar(_ comp: CompositeEvaluator.Component, tint: Color) -> some View {
+    private func componentBar(_ comp: CompositeEvaluator.Component) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(comp.label).font(.caption.weight(.medium))
                 Spacer()
-                Text(comp.detail).font(.caption2).foregroundStyle(.secondary)
+                Text(comp.detail).font(.caption2).foregroundStyle(.soft)
                 Text("\(Int(comp.score))")
                     .font(.caption.monospacedDigit().bold())
                     .frame(minWidth: 26, alignment: .trailing)
             }
             ProgressView(value: comp.score, total: 100)
-                .tint(tint)
+                .tint(Tone.blueLine)
         }
     }
 
@@ -485,10 +474,7 @@ struct StockDetailView: View {
         Card {
             if let rating = model.rating {
                 VStack(spacing: 14) {
-                    Text("Technical Rating")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    RatingGaugeView(average: rating.summaryAverage, recommendation: rating.summary)
+                    RatingBarView(recommendation: rating.summary)
                     Divider()
                     if let short = model.shortTrend, let long = model.longTrend {
                         HStack(spacing: 12) {
@@ -501,7 +487,7 @@ struct StockDetailView: View {
                     HStack(spacing: 12) {
                         subRating("Oscillators", rating.oscillators)
                         Divider().frame(height: 42)
-                        subRating("Moving Avgs", rating.movingAverages)
+                        subRating("Moving averages", rating.movingAverages)
                     }
                     HStack(spacing: 6) {
                         Image(systemName: rating.flow.systemImage).foregroundStyle(rating.flow.color)
@@ -510,14 +496,14 @@ struct StockDetailView: View {
                     }
                     Text("Based on \(rating.allResults.count) indicators on daily data. Describes the recent trend, not what comes next.")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.soft)
                 }
             } else if model.isLoadingRating {
                 ProgressView("Analyzing…").frame(maxWidth: .infinity).padding(.vertical, 30)
             } else {
                 Text(!model.ratingCandles.isEmpty && model.ratingCandles.count < TechnicalAnalyzer.minimumBars
                      ? "Not enough price history to rate yet." : "Rating unavailable.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.soft)
                     .frame(maxWidth: .infinity).padding(.vertical, 20)
             }
         }
@@ -530,9 +516,9 @@ struct StockDetailView: View {
         case .neutral: ("Mixed", "arrow.left.and.right")
         }
         return VStack(spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(.soft)
             Label(word, systemImage: icon).font(.subheadline.bold()).foregroundStyle(trend.color)
-            Text("vs \(basis)").font(.caption2).foregroundStyle(.secondary)
+            Text("vs \(basis)").font(.caption2).foregroundStyle(.soft)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -540,14 +526,14 @@ struct StockDetailView: View {
 
     private func subRating(_ title: String, _ group: RatingGroup) -> some View {
         VStack(spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(.soft)
             Text(group.recommendation.leanLabel)
                 .font(.subheadline.bold())
                 .foregroundStyle(group.recommendation.color)
             Text("\(group.buyCount) up · \(group.neutralCount) neutral · \(group.sellCount) down")
                 .font(.caption2.monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.soft)
         }
         .frame(maxWidth: .infinity)
     }
@@ -557,6 +543,43 @@ struct StockDetailView: View {
     private var chartCard: some View {
         Card {
             VStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("Price").font(.headline)
+                        Spacer()
+                        Picker("Chart style", selection: $chartStyle) {
+                            ForEach(ChartStyleKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                    }
+                    if let change = rangeChange {
+                        HStack(spacing: 5) {
+                            ChangeText(text: Fmt.signedPercent(change), up: change >= 0)
+                            Text(rangeName).foregroundStyle(.soft)
+                        }
+                        .font(.footnote)
+                    }
+                }
+                if model.chartCandles.isEmpty {
+                    if model.isLoadingChart {
+                        ProgressView().frame(height: 200)
+                    } else {
+                        Text("No chart data.").foregroundStyle(.soft).frame(height: 200)
+                    }
+                } else {
+                    Group {
+                        if chartStyle == .line {
+                            PriceChartView(candles: model.chartCandles, range: model.range, up: (rangeChange ?? 0) >= 0)
+                        } else {
+                            CandleChartView(candles: model.chartCandles, range: model.range)
+                        }
+                    }
+                    .opacity(model.isLoadingChart ? 0.4 : 1)
+
+                    VolumeChartView(candles: model.chartCandles, range: model.range, history: model.ratingCandles)
+                }
+
                 Picker("Range", selection: Binding(
                     get: { model.range },
                     set: { model.setRange($0) }
@@ -567,37 +590,35 @@ struct StockDetailView: View {
                 }
                 .pickerStyle(.segmented)
 
-                Picker("Style", selection: $chartStyle) {
-                    ForEach(ChartStyleKind.allCases, id: \.self) { s in
-                        Text(s.rawValue).tag(s)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                if model.chartCandles.isEmpty {
-                    if model.isLoadingChart {
-                        ProgressView().frame(height: 200)
-                    } else {
-                        Text("No chart data.").foregroundStyle(.secondary).frame(height: 200)
-                    }
-                } else {
-                    Group {
-                        if chartStyle == .line {
-                            PriceChartView(candles: model.chartCandles, range: model.range)
-                        } else {
-                            CandleChartView(candles: model.chartCandles, range: model.range)
+                if !model.chartCandles.isEmpty {
+                    MoreInfo(title: "Show RSI and MACD") {
+                        VStack(spacing: 12) {
+                            RSIChartView(candles: model.chartCandles, history: model.ratingCandles,
+                                         useHistory: model.usesDailyIndicators)
+                            MACDChartView(candles: model.chartCandles, history: model.ratingCandles,
+                                          useHistory: model.usesDailyIndicators)
                         }
                     }
-                    .opacity(model.isLoadingChart ? 0.4 : 1)
-
-                    Divider()
-                    VolumeChartView(candles: model.chartCandles, range: model.range, history: model.ratingCandles)
-                    RSIChartView(candles: model.chartCandles, history: model.ratingCandles,
-                                 useHistory: model.usesDailyIndicators)
-                    MACDChartView(candles: model.chartCandles, history: model.ratingCandles,
-                                  useHistory: model.usesDailyIndicators)
                 }
             }
+        }
+    }
+
+    /// The change over the chart's range. A day runs from the last close, as in the header, not from the first bar.
+    private var rangeChange: Double? {
+        if model.range == .oneDay { return model.quote?.changePercent }
+        guard let first = model.chartCandles.first?.close, let last = model.chartCandles.last?.close, first > 0 else { return nil }
+        return (last / first - 1) * 100
+    }
+
+    private var rangeName: String {
+        switch model.range {
+        case .oneDay:    return "on the day"
+        case .fiveDay:   return "over 5 days"
+        case .oneMonth:  return "over 1 month"
+        case .sixMonth:  return "over 6 months"
+        case .oneYear:   return "over 1 year"
+        case .fiveYear:  return "over 5 years"
         }
     }
 
@@ -625,33 +646,25 @@ struct StockDetailView: View {
 
     // MARK: Shared tints
 
-    private var gainColor: Color { Pantone.emerald }
-    private var lossColor: Color { Pantone.livingCoral }
+    private var gainColor: Color { Tone.up }
+    private var lossColor: Color { Tone.down }
 
     // MARK: Chart Signals (objective, rule-based)
 
-    @ViewBuilder
     private var chartSignalsCard: some View {
-        if !model.chartSignals.isEmpty {
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Chart Signals").font(.headline)
-                        Spacer()
-                        Text("informational").font(.caption2).foregroundStyle(.secondary)
-                    }
-                    Text("Objective, rule-based readings from price & volume — not chart-pattern guesses, and never part of the Score.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    ForEach(model.chartSignals) { sig in
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: sig.systemImage)
-                                .font(.subheadline)
-                                .foregroundStyle(sig.bias.color)
-                                .frame(width: 22)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(sig.title).font(.subheadline.bold())
-                                Text(sig.detail).font(.caption).foregroundStyle(.secondary)
-                            }
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Objective, rule-based readings from price & volume — not chart-pattern guesses, and never part of the Score.")
+                    .font(.caption).foregroundStyle(.soft)
+                ForEach(model.chartSignals) { sig in
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: sig.systemImage)
+                            .font(.subheadline)
+                            .foregroundStyle(sig.bias.color)
+                            .frame(width: 22)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(sig.title).font(.subheadline.bold())
+                            Text(sig.detail).font(.caption).foregroundStyle(.soft)
                         }
                     }
                 }
@@ -669,7 +682,7 @@ struct StockDetailView: View {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Piotroski F-Score").font(.headline)
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(.caption).foregroundStyle(.soft)
                 }
             }
         }
@@ -685,12 +698,12 @@ struct StockDetailView: View {
                     .foregroundStyle(piotroskiColor(p))
             }
             Text(piotroskiSummary(p))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
             ForEach(p.tests) { t in
                 piotroskiRow(t)
             }
             Text("Compares \(p.latestYear) with the years before it. Informational only, and not part of the Stock Watcher Score.")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(.soft)
         }
     }
 
@@ -706,7 +719,7 @@ struct StockDetailView: View {
         guard p.computable == 9 else { return Color.primary }
         if p.score >= 8 { return gainColor }
         if p.score <= 2 { return lossColor }
-        return Pantone.ultimateGray
+        return Tone.soft
     }
 
     private func piotroskiRow(_ t: PiotroskiTest) -> some View {
@@ -716,7 +729,7 @@ struct StockDetailView: View {
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(t.title).font(.subheadline)
-                Text(t.detail).font(.caption2).foregroundStyle(.secondary)
+                Text(t.detail).font(.caption2).foregroundStyle(.soft)
             }
         }
     }
@@ -747,7 +760,7 @@ struct StockDetailView: View {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Altman Z″ score").font(.headline)
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(.caption).foregroundStyle(.soft)
                 }
             }
         }
@@ -763,7 +776,7 @@ struct StockDetailView: View {
                     .foregroundStyle(altmanColor(z.zone))
             }
             Text("\(z.zone.title). Above 2.6 is safe, 1.1 to 2.6 is grey, and below 1.1 is distress. Built for non-manufacturers, and a distress reading is a prompt to look closer, not a forecast.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
             altmanRow("Working capital ÷ assets", ratio: z.x1, weight: 6.56)
             altmanRow("Retained earnings ÷ assets", ratio: z.x2, weight: 3.26)
             altmanRow("EBIT ÷ assets", ratio: z.x3, weight: 6.72)
@@ -774,10 +787,10 @@ struct StockDetailView: View {
             }
             if z.ebitEstimated {
                 Text("A reported interest figure is missing, so EBIT is estimated from net interest income.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.soft)
             }
             Text("Year-end \(z.latestYear). EBIT is pre-tax income plus interest expense, less interest income. Informational only, and not part of the Stock Watcher Score.")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(.soft)
         }
     }
 
@@ -786,14 +799,14 @@ struct StockDetailView: View {
             Text(title).font(.subheadline)
             Spacer()
             Text("\(Fmt.percentFromFraction(ratio, decimals: 1)) → \(Fmt.number(weight * ratio))")
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.caption.monospacedDigit()).foregroundStyle(.soft)
         }
     }
 
     private func altmanColor(_ zone: AltmanZone) -> Color {
         switch zone {
         case .safe: return gainColor
-        case .grey: return Pantone.ultimateGray
+        case .grey: return Tone.soft
         case .distress: return lossColor
         }
     }
@@ -808,7 +821,7 @@ struct StockDetailView: View {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Cash yields").font(.headline)
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(.caption).foregroundStyle(.soft)
                 }
             }
         }
@@ -820,7 +833,7 @@ struct StockDetailView: View {
             HStack {
                 Text("Cash yields").font(.headline)
                 Spacer()
-                Text("Year-end \(c.latestYear)").font(.caption2).foregroundStyle(.secondary)
+                Text("Year-end \(c.latestYear)").font(.caption2).foregroundStyle(.soft)
             }
             if let fcfYield = c.freeCashFlowYield {
                 cashRow("Free cash flow yield",
@@ -831,7 +844,7 @@ struct StockDetailView: View {
                     value: Fmt.percentFromFraction(c.shareholderYield, decimals: 1),
                     detail: "Dividends \(Fmt.bigNumber(c.dividends)) and buybacks \(Fmt.bigNumber(c.buybacks))\(unit), over a market value of \(Fmt.bigNumber(c.marketCap))\(unit)")
             Text("Built from cash flow and share data, so it doesn't depend on how EBIT is defined. It covers the last full fiscal year, so later quarters can differ a lot. Informational only, and not part of the Stock Watcher Score.")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(.soft)
         }
     }
 
@@ -842,7 +855,7 @@ struct StockDetailView: View {
                 Spacer()
                 Text(value).font(.subheadline.monospacedDigit().bold())
             }
-            Text(detail).font(.caption2).foregroundStyle(.secondary)
+            Text(detail).font(.caption2).foregroundStyle(.soft)
         }
     }
 
@@ -856,7 +869,7 @@ struct StockDetailView: View {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Factor profile").font(.headline)
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(.caption).foregroundStyle(.soft)
                 }
             }
         }
@@ -867,7 +880,7 @@ struct StockDetailView: View {
             HStack {
                 Text("Factor profile").font(.headline)
                 Spacer()
-                Text("Year-end \(f.latestYear)").font(.caption2).foregroundStyle(.secondary)
+                Text("Year-end \(f.latestYear)").font(.caption2).foregroundStyle(.soft)
             }
             factorRow("Value: book-to-market",
                       value: Fmt.number(f.bookToMarket, decimals: 2),
@@ -887,7 +900,7 @@ struct StockDetailView: View {
                           detail: "Typical yearly swing. Lower is steadier.")
             }
             Text("These are raw values for this one stock. The Factor ranking on the Ideas tab scores them against the TSX universe. Informational only, and not part of the Stock Watcher Score.")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(.soft)
         }
     }
 
@@ -898,7 +911,7 @@ struct StockDetailView: View {
                 Spacer()
                 Text(value).font(.subheadline.monospacedDigit().bold())
             }
-            Text(detail).font(.caption2).foregroundStyle(.secondary)
+            Text(detail).font(.caption2).foregroundStyle(.soft)
         }
     }
 
@@ -919,10 +932,10 @@ struct StockDetailView: View {
                     HStack {
                         Text("Quant Checks").font(.headline)
                         Spacer()
-                        Text("informational").font(.caption2).foregroundStyle(.secondary)
+                        Text("informational").font(.caption2).foregroundStyle(.soft)
                     }
                     Text("Simple measures from price, volume and valuation. Never part of the Score.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                     Group {
                         if let g = q.graham {
                             quantRow("Graham Number", value: Fmt.number(g.value),
@@ -973,7 +986,7 @@ struct StockDetailView: View {
                     .font(.subheadline.monospacedDigit().bold())
                     .foregroundStyle(tint ?? Color.primary)
             }
-            Text(detail).font(.caption).foregroundStyle(.secondary)
+            Text(detail).font(.caption).foregroundStyle(.soft)
         }
     }
 
@@ -1027,12 +1040,10 @@ struct StockDetailView: View {
                         Text("Relative Strength").font(.headline)
                         Spacer()
                         Text(rs.verdict.title)
-                            .font(.caption.bold()).foregroundStyle(.white)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(rsVerdictColor(rs.verdict).gradient, in: Capsule())
+                            .font(.subheadline.bold()).foregroundStyle(rsVerdictColor(rs.verdict))
                     }
                     Text("Return vs the \(rs.benchmarkName). Positive means the stock is outpacing the market over that window.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                     ForEach(rs.windows) { w in rsRow(w) }
                 }
             }
@@ -1042,7 +1053,7 @@ struct StockDetailView: View {
     private func rsVerdictColor(_ v: RelativeStrength.Verdict) -> Color {
         switch v {
         case .leading: return gainColor
-        case .inLine:  return Pantone.ultimateGray
+        case .inLine:  return Tone.soft
         case .lagging: return lossColor
         }
     }
@@ -1055,7 +1066,7 @@ struct StockDetailView: View {
                 Text("Stock \(Fmt.signedPercent(w.stockReturn * 100))")
                     .font(.caption.monospacedDigit())
                 Text("Index \(Fmt.signedPercent(w.indexReturn * 100))")
-                    .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption2.monospacedDigit()).foregroundStyle(.soft)
             }
             Spacer()
             HStack(spacing: 3) {
@@ -1081,15 +1092,15 @@ struct StockDetailView: View {
                         if let g = model.fundamentals.revenueGrowth { trendBadge("Revenue, yearly", g) }
                     }
                     Text("Last \(e.quarters.count) reported quarters\(model.fundamentals.financialCurrency.map { ", in \($0)" } ?? ""). Yearly compares the latest quarter with the same one a year earlier.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
 
                     if e.quarters.contains(where: { $0.revenue != nil }) {
-                        Text("Revenue").font(.caption.bold()).foregroundStyle(.secondary)
+                        Text("Revenue").font(.caption.bold()).foregroundStyle(.soft)
                         Chart(e.quarters) { q in
                             if let rev = q.revenue {
                                 BarMark(x: .value("Quarter", q.label),
                                         y: .value("Revenue", rev))
-                                    .foregroundStyle(Color.accentColor.gradient)
+                                    .foregroundStyle(Tone.blueLine)
                                     .cornerRadius(3)
                             }
                         }
@@ -1107,7 +1118,7 @@ struct StockDetailView: View {
                     if e.quarters.contains(where: { $0.epsActual != nil || $0.epsEstimate != nil }) {
                         Divider()
                         HStack {
-                            Text("EPS (actual vs est.)").font(.caption.bold()).foregroundStyle(.secondary)
+                            Text("EPS (actual vs est.)").font(.caption.bold()).foregroundStyle(.soft)
                             Spacer()
                         }
                         ForEach(e.quarters.reversed()) { q in
@@ -1131,10 +1142,10 @@ struct StockDetailView: View {
     private func epsRow(_ q: EarningsHistory.Quarter) -> some View {
         HStack(spacing: 8) {
             Text(q.label).font(.caption.monospacedDigit())
-                .frame(width: 58, alignment: .leading).foregroundStyle(.secondary)
+                .frame(width: 58, alignment: .leading).foregroundStyle(.soft)
             Spacer()
             if let est = q.epsEstimate {
-                Text("est \(Fmt.number(est))").font(.caption2.monospacedDigit()).foregroundStyle(.tertiary)
+                Text("est \(Fmt.number(est))").font(.caption2.monospacedDigit()).foregroundStyle(.soft)
             }
             if let act = q.epsActual {
                 // No estimate means nothing to beat, so no mark.
@@ -1192,7 +1203,7 @@ struct StockDetailView: View {
             if let c = p.country { aboutRow("Country", c) }
             if let e = p.employees { aboutRow("Employees", Fmt.bigNumber(Double(e))) }
             if let sum = p.summary, !sum.isEmpty {
-                Text(sum).font(.caption).foregroundStyle(.secondary)
+                Text(sum).font(.caption).foregroundStyle(.soft)
                     .lineLimit(showFullSummary ? nil : 6)
                 // Only a description long enough to be cut off gets the button.
                 if sum.count > 300 {
@@ -1214,26 +1225,26 @@ struct StockDetailView: View {
 
             if p.stockPct != nil || p.bondPct != nil || p.cashPct != nil || p.otherPct != nil {
                 Divider()
-                Text("Asset mix").font(.caption).foregroundStyle(.secondary)
+                Text("Asset mix").font(.caption).foregroundStyle(.soft)
                 let stock = p.stockPct ?? 0
                 let bond = p.bondPct ?? 0
                 let other = p.otherPct ?? 0
                 let cash = p.cashPct ?? max(0, 1 - stock - bond - other)
-                allocRow("Stocks", stock, Pantone.emerald)
-                if bond > 0.0001 { allocRow("Bonds", bond, Pantone.classicBlue) }
-                if cash > 0.0001 { allocRow("Cash", cash, Pantone.ultimateGray) }
-                if other > 0.0001 { allocRow("Other", other, Pantone.marigold) }
+                allocRow("Stocks", stock, Tone.blueLine)
+                if bond > 0.0001 { allocRow("Bonds", bond, Tone.orangeLine) }
+                if cash > 0.0001 { allocRow("Cash", cash, Tone.soft) }
+                if other > 0.0001 { allocRow("Other", other, Tone.cautionMark) }
             }
 
             if !p.sectorWeights.isEmpty {
                 Divider()
-                Text("Top sectors").font(.caption).foregroundStyle(.secondary)
+                Text("Top sectors").font(.caption).foregroundStyle(.soft)
                 ForEach(p.sectorWeights.prefix(5)) { w in weightRow(w) }
             }
 
             if !p.topHoldings.isEmpty {
                 Divider()
-                Text("Top holdings").font(.caption).foregroundStyle(.secondary)
+                Text("Top holdings").font(.caption).foregroundStyle(.soft)
                 ForEach(p.topHoldings.prefix(6)) { w in weightRow(w) }
             }
         }
@@ -1241,7 +1252,7 @@ struct StockDetailView: View {
 
     private func aboutRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .top) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(.soft)
             Spacer()
             Text(value).font(.subheadline).multilineTextAlignment(.trailing).lineLimit(2)
         }
@@ -1261,7 +1272,7 @@ struct StockDetailView: View {
             Text(w.name).font(.subheadline).lineLimit(1)
             Spacer()
             Text(Fmt.percentFromFraction(w.pct, decimals: 1))
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.caption.monospacedDigit()).foregroundStyle(.soft)
         }
     }
 
@@ -1286,16 +1297,16 @@ struct StockDetailView: View {
                          ? "ETFs and funds don’t have company fundamentals. The technical rating above is the only input here."
                          : "Fundamental data isn’t available right now (Yahoo throttles this endpoint). Pull to refresh later — the technical rating above doesn’t depend on it.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.soft)
                 } else {
                     if model.hasNoCompanyFundamentals {
                         Text("ETFs and funds don’t have company fundamentals. The technical rating above is the only input here.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.soft)
                     }
                     if let quarter = model.fundamentals.mostRecentQuarter {
                         Text("Company figures to \(Fmt.date(quarter))\(model.fundamentals.financialCurrency.map { ", reported in \($0)" } ?? "").")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.soft)
                     }
                     keyStats
                     keyDates
@@ -1308,7 +1319,7 @@ struct StockDetailView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(check.scored ? check.title : "\(check.title) (context only)")
                                         .font(.subheadline.weight(.medium))
-                                    Text(check.detail).font(.caption).foregroundStyle(.secondary)
+                                    Text(check.detail).font(.caption).foregroundStyle(.soft)
                                 }
                             }
                         }
@@ -1327,17 +1338,17 @@ struct StockDetailView: View {
             HStack(alignment: .top) {
                 if let e = f.nextEarningsDate {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Next earnings").font(.caption).foregroundStyle(.secondary)
+                        Text("Next earnings").font(.caption).foregroundStyle(.soft)
                         Text(Fmt.date(e)).font(.subheadline)
                     }
                 }
                 Spacer()
                 if let x = f.exDividendDate {
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text("Ex-dividend").font(.caption).foregroundStyle(.secondary)
+                        Text("Ex-dividend").font(.caption).foregroundStyle(.soft)
                         Text(Fmt.date(x)).font(.subheadline)
                         if let rate = f.dividendRate {
-                            Text("\(Fmt.price(rate))/yr").font(.caption2).foregroundStyle(.secondary)
+                            Text("\(Fmt.price(rate))/yr").font(.caption2).foregroundStyle(.soft)
                         }
                     }
                 }
@@ -1369,27 +1380,27 @@ struct StockDetailView: View {
             Divider()
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Analyst consensus").font(.caption).foregroundStyle(.secondary)
+                    Text("Analyst consensus").font(.caption).foregroundStyle(.soft)
                     Text((f.recommendationKey ?? "—").replacingOccurrences(of: "_", with: " ").capitalized)
                         .font(.subheadline.bold())
                 }
                 Spacer()
                 if let t = f.targetMeanPrice {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Mean target").font(.caption).foregroundStyle(.secondary)
+                        Text("Mean target").font(.caption).foregroundStyle(.soft)
                         Text(Fmt.price(t)).font(.subheadline.bold().monospacedDigit())
                     }
                 }
             }
             if let n = f.numberOfAnalysts {
-                Text("From \(n) analysts").font(.caption2).foregroundStyle(.secondary)
+                Text("From \(n) analysts").font(.caption2).foregroundStyle(.soft)
             }
         }
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(.soft)
             Spacer()
             Text(value).font(.subheadline.monospacedDigit())
         }
@@ -1407,7 +1418,7 @@ struct StockDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if model.news.isEmpty {
                         Text("No recent headlines name this company.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.soft)
                     }
                     ForEach(model.news) { item in
                         if let url = item.link {
@@ -1419,7 +1430,7 @@ struct StockDetailView: View {
                         if item.id != model.news.last?.id { Divider().opacity(0.4) }
                     }
                     Text("Source: Yahoo Finance. Only headlines that name the company are shown.")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(.soft)
                 }
             }
         }
@@ -1431,12 +1442,12 @@ struct StockDetailView: View {
                 Text(item.title).font(.subheadline).lineLimit(3)
                 if let d = item.date {
                     Text(d, format: .relative(presentation: .named))
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(.soft)
                 }
             }
             Spacer(minLength: 4)
             Image(systemName: "arrow.up.right.square")
-                .font(.caption).foregroundStyle(.tertiary)
+                .font(.caption).foregroundStyle(.soft)
         }
         .contentShape(Rectangle())
     }
@@ -1447,19 +1458,19 @@ struct StockDetailView: View {
         Card {
             Label(message, systemImage: "wifi.exclamationmark")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.soft)
         }
     }
 
     /// A group of reference cards, closed by default, so the verdict and chart come first.
-    private func collapsedGroup<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        CollapsibleBubble(title: title, content: content())
+    private func collapsedGroup<Content: View>(_ title: String, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+        CollapsibleBubble(title: title, detail: detail, content: content())
     }
 
     private var disclaimer: some View {
         Text("For research and education only — not financial advice. Ratings are algorithmic signals derived from price data (methodology mirrors TradingView). Market data may be delayed. Always do your own research.")
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.soft)
             .multilineTextAlignment(.center)
             .padding(.horizontal)
             .padding(.top, 4)
@@ -1495,6 +1506,7 @@ struct Card<Content: View>: View {
 /// A reference group shown as a bubble, like the topics on the Learn tab. Tapping the bubble opens or closes the cards below it.
 struct CollapsibleBubble<Content: View>: View {
     let title: String
+    var detail: String?
     let content: Content
     @State private var isOpen = false
 
@@ -1508,9 +1520,10 @@ struct CollapsibleBubble<Content: View>: View {
                         .font(.headline)
                         .foregroundStyle(.primary)
                     Spacer()
+                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.soft) }
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.soft)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
                 .padding(16)
@@ -1597,7 +1610,7 @@ struct PositionEditor: View {
                 } footer: {
                     if conflicts {
                         Text("\(symbol) is already held in this account. Edit that position instead.")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Tone.caution)
                     } else {
                         Text("The account lets the Portfolio screen show withholding and placement notes for this holding.")
                     }
@@ -1741,7 +1754,7 @@ struct PositionSizerSheet: View {
                     row("Risk at stop", Fmt.price(r.dollarRisk))
                     if let rr = r.rewardRisk { row("Reward : Risk", String(format: "%.1f : 1", rr)) }
                     if let note = r.note {
-                        Text(note).font(.caption).foregroundStyle(.orange)
+                        Text(note).font(.caption).foregroundStyle(Tone.caution)
                     }
                 } header: {
                     Text("Result")

@@ -40,21 +40,21 @@ struct MagicFormulaCard: View {
         VStack(alignment: .leading, spacing: 6) {
             ProgressView(value: model.progress)
             Text("Ranking \(MagicFormula.universe.count) TSX names… \(Int(model.progress * 100))%")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
         }
     }
 
     private var introView: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ranks the \(MagicFormula.universe.count) non-financial TSX names by earnings yield and return on capital, using annual statements and today's price. It runs on your phone, takes under a minute, and keeps results for a day.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
             Button {
                 Task { await model.run() }
             } label: {
                 Label("Run ranking", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
         }
     }
 
@@ -62,10 +62,10 @@ struct MagicFormulaCard: View {
         let top = Array(ranking.rows.prefix(Self.topCount))
         return VStack(alignment: .leading, spacing: 10) {
             Text("Top \(top.count), best first. The combined rank adds the earnings-yield rank and the return-on-capital rank.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.soft)
             if top.contains(where: { MagicFormula.isGoldMiner($0.symbol) }) {
                 Text("Gold miners' earnings move with the gold price, so they rank high after gold has been strong and can drop back with it.")
-                    .font(.caption).foregroundStyle(Pantone.marigold)
+                    .font(.caption).foregroundStyle(Tone.caution)
             }
             ForEach(Array(top.enumerated()), id: \.element.id) { index, row in
                 NavigationLink {
@@ -97,14 +97,14 @@ struct MagicFormulaCard: View {
                 Text(displaySymbol(row.symbol))
                     .font(.headline)
                 Text(row.name)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.caption).foregroundStyle(.soft).lineLimit(1)
                 if MagicFormula.isGoldMiner(row.symbol) {
                     Text("Gold miner: earnings move with the gold price")
-                        .font(.caption2).foregroundStyle(Pantone.marigold)
+                        .font(.caption2).foregroundStyle(Tone.caution)
                 }
                 if row.ebitEstimated == true {
                     Text("A reported interest figure is missing, so EBIT is estimated from net interest income.")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(.soft)
                 }
             }
             Spacer(minLength: 4)
@@ -112,7 +112,7 @@ struct MagicFormulaCard: View {
                 Text("Yield \(Fmt.percentFromFraction(row.earningsYield, decimals: 1))")
                     .font(.caption.monospacedDigit())
                 Text("Return \(Fmt.percentFromFraction(row.returnOnCapital, decimals: 0))")
-                    .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption2.monospacedDigit()).foregroundStyle(.soft)
             }
         }
         .padding(.vertical, 3)
@@ -122,7 +122,7 @@ struct MagicFormulaCard: View {
     private func footer(_ ranking: MagicRanking) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Updated \(Fmt.time(ranking.savedAt)) · \(ranking.excluded.count) of \(ranking.universeSize) excluded")
-                .font(.caption2).foregroundStyle(.tertiary)
+                .font(.caption2).foregroundStyle(.soft)
             if !ranking.excluded.isEmpty {
                 DisclosureGroup("Why some names are excluded") {
                     ForEach(ranking.excluded) { item in
@@ -131,7 +131,7 @@ struct MagicFormulaCard: View {
                                 .font(.caption.bold())
                                 .frame(width: 56, alignment: .leading)
                             Text(item.reason)
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(.soft)
                         }
                     }
                 }
@@ -143,7 +143,7 @@ struct MagicFormulaCard: View {
     private var disclaimer: some View {
         Text("Magic Formula ranks cheap, productive companies as a screen, not advice, and it isn't part of the Stock Watcher Score. Greenblatt tested it on U.S. large caps, so treat a TSX ranking as a starting point.")
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.soft)
     }
 
     private func displaySymbol(_ symbol: String) -> String {

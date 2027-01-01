@@ -2,14 +2,6 @@ import Foundation
 import Combine
 import WidgetKit
 
-struct PortfolioSummary {
-    let marketValue: Double
-    let cost: Double
-    let count: Int
-    var gain: Double { marketValue - cost }
-    var gainPercent: Double { cost > 0 ? gain / cost * 100 : 0 }
-}
-
 @MainActor
 final class WatchlistViewModel: ObservableObject {
     @Published var items: [WatchItem] = []
@@ -19,21 +11,16 @@ final class WatchlistViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var lastUpdated: Date?
 
-    /// Combined gain/loss across holdings that currently have a quote. Reads the
+    /// CAD per U.S. dollar, for holdings priced in U.S. dollars.
+    @Published private var usdToCad: Double?
+
+    /// Value and gain in CAD across the holdings that have a quote, on the watchlist or not. Reads the
     /// cached `holdings` snapshot (no per-render disk decode).
     var portfolio: PortfolioSummary? {
-        guard !holdings.isEmpty else { return nil }
-        var marketValue = 0.0
-        var cost = 0.0
-        var count = 0
-        for h in holdings.values {
-            guard let q = quotes[h.symbol], q.price > 0 else { continue }
-            marketValue += h.marketValue(at: q.price)
-            cost += h.cost
-            count += 1
-        }
-        guard count > 0, cost > 0 else { return nil }
-        return PortfolioSummary(marketValue: marketValue, cost: cost, count: count)
+        PortfolioSummary.inCAD(holdings.values.map { holding in
+            let quote = quotes[holding.symbol]
+            return (holding, quote?.price, Currency.toCAD(quote?.currency, usdToCad: usdToCad))
+        })
     }
 
     /// Refresh the holdings cache from the store (cheap; call on appear/refresh).
@@ -62,13 +49,14 @@ final class WatchlistViewModel: ObservableObject {
     func refresh() async {
         items = store.load()
         refreshHoldings()
-        guard !items.isEmpty else { quotes = [:]; sparks = [:]; return }
+        let symbols = Array(Set(items.map(\.symbol) + holdings.keys))
+        guard !symbols.isEmpty else { quotes = [:]; sparks = [:]; return }
         isLoading = true
+        async let rate = BankOfCanadaFX.latest()
 
         // One intraday request per symbol gives both an accurate *daily* quote
         // and the closes for the row's sparkline (so the app matches the widget).
         let service = self.service
-        let symbols = items.map(\.symbol)
         let results = await withTaskGroup(of: (String, Quote, [Double])?.self) { group -> [(String, Quote, [Double])] in
             for symbol in symbols {
                 group.addTask {
@@ -92,6 +80,7 @@ final class WatchlistViewModel: ObservableObject {
             DataCache.shared.save(quotes, key: cacheKey)
             lastUpdated = Date()
         }
+        usdToCad = await rate?.usdToCad ?? usdToCad
         isLoading = false
     }
 
@@ -107,13 +96,12 @@ final class WatchlistViewModel: ObservableObject {
 
     func remove(atOffsets offsets: IndexSet) {
         let symbols = offsets.map { items[$0].symbol }
-        for s in symbols { items = store.remove(symbol: s); quotes[s] = nil }
+        for s in symbols { items = store.remove(symbol: s) }  // its quote stays: the portfolio total may use it
         reloadWidgets()
     }
 
     func remove(symbol: String) {
         items = store.remove(symbol: symbol)
-        quotes[symbol] = nil
         reloadWidgets()
     }
 

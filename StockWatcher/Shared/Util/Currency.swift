@@ -20,4 +20,13 @@ public enum Currency {
         }
         return (1, false)
     }
+
+    /// CAD per one unit of a listing currency, or nil when it's missing or can't be converted.
+    public static func toCAD(_ currency: String?, usdToCad: Double?) -> Double? {
+        let code = currency?.uppercased() ?? ""
+        if code == "CAD" { return 1 }
+        guard !code.isEmpty else { return nil }
+        let result = conversion(from: code, to: "CAD", usdToCad: usdToCad)
+        return result.converted ? result.factor : nil
+    }
 }

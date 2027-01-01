@@ -80,15 +80,7 @@ public enum PortfolioRunner {
         }
         let currency = chart?.quote.currency?.uppercased() ?? ""
 
-        let fx: Double?
-        if currency == "CAD" {
-            fx = 1
-        } else if !currency.isEmpty {
-            let conversion = Currency.conversion(from: currency, to: "CAD", usdToCad: usdToCad)
-            fx = conversion.converted ? conversion.factor : nil
-        } else {
-            fx = nil
-        }
+        let fx = Currency.toCAD(currency, usdToCad: usdToCad)
 
         let closes = chart?.candles.map { $0.close } ?? []
         let sector = TSXCatalog.all.first { $0.symbol == symbol }?.sector ?? "Other"

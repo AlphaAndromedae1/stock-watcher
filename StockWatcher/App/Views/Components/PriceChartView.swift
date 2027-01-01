@@ -4,11 +4,8 @@ import Charts
 struct PriceChartView: View {
     let candles: [Candle]
     let range: ChartRange
-
-    private var trendUp: Bool {
-        guard let first = candles.first?.close, let last = candles.last?.close else { return true }
-        return last >= first
-    }
+    /// Whether the price rose over the range, which colours the line.
+    let up: Bool
 
     private var yDomain: ClosedRange<Double> {
         let lows = candles.map(\.low)
@@ -21,7 +18,7 @@ struct PriceChartView: View {
     }
 
     var body: some View {
-        let color = Color.forChange(trendUp)
+        let color = Color.markForChange(up)
         Chart {
             ForEach(Array(candles.enumerated()), id: \.offset) { index, candle in
                 let x = ChartTime.xPosition(index: index, date: candle.date, range: range)
@@ -32,8 +29,7 @@ struct PriceChartView: View {
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(
-                    LinearGradient(colors: [color.opacity(0.28), color.opacity(0.01)],
-                                   startPoint: .top, endPoint: .bottom)
+                    color.opacity(0.11)
                 )
 
                 LineMark(

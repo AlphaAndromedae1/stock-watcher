@@ -9,7 +9,7 @@ struct TaxListingsView: View {
         List {
             if model.taxSymbols.isEmpty {
                 Text("Stocks appear here once they're in your trade log or holdings.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.soft)
             }
             ForEach(model.taxSymbols, id: \.self) { symbol in
                 Section(symbol) {
@@ -34,7 +34,7 @@ struct TaxListingsView: View {
                 Text("**Same stock as:** use this when you hold one stock under two tickers, such as SHOP and SHOP.TO. The tax checks then share one cost between them.")
                 Text("**Counts as:** Form T1135 and U.S. withholding depend on where the company is resident, not where it trades. Choose Canadian company for a Canadian stock bought in the U.S., and Foreign property for a foreign company that trades in Canada or shares held outside Canada. That includes Canadian Depositary Receipts (CDRs): CIBC says its own are foreign property, and other issuers' are probably the same. The dividend estimates on the Portfolio screen use this choice, and assume a U.S. ticker is a U.S. company until you set it.")
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(.soft)
         }
         .navigationTitle("Tickers and residency")
         .navigationBarTitleDisplayMode(.inline)

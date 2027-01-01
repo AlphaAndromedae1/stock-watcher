@@ -23,26 +23,26 @@ struct DebugView: View {
                         .foregroundStyle(appGroupActive ? .green : .orange)
                     Spacer()
                     Text(appGroupActive ? "Active" : "Not shared")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.soft)
                 }
                 Text(appGroupActive
                      ? "The App Group is provisioned, so the widget shows your watchlist."
                      : "The App Group isn’t provisioned (common on sideloaded builds). The app works fully; the widget falls back to a default TSX list. In Sideloadly, keep the App Groups option enabled.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.soft)
             } header: {
                 Text("App Group")
             }
 
             Section("Watchlist") {
                 let items = WatchlistStore.shared.load()
-                HStack { Text("Symbols"); Spacer(); Text("\(items.count)").foregroundStyle(.secondary) }
+                HStack { Text("Symbols"); Spacer(); Text("\(items.count)").foregroundStyle(.soft) }
                 Text(items.map(\.symbol).joined(separator: ", "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.soft)
             }
 
             Section("Cache") {
-                HStack { Text("Location"); Spacer(); Text(DataCache.shared.locationDescription).font(.caption).foregroundStyle(.secondary) }
-                HStack { Text("Files"); Spacer(); Text("\(DataCache.shared.fileCount())").foregroundStyle(.secondary) }
+                HStack { Text("Location"); Spacer(); Text(DataCache.shared.locationDescription).font(.caption).foregroundStyle(.soft) }
+                HStack { Text("Files"); Spacer(); Text("\(DataCache.shared.fileCount())").foregroundStyle(.soft) }
             }
 
             Section("Connectivity test") {
@@ -57,7 +57,7 @@ struct DebugView: View {
                 }
                 .disabled(testing)
                 if let out = testOutput {
-                    Text(out).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(out).font(.caption.monospaced()).foregroundStyle(.soft)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -74,7 +74,7 @@ struct DebugView: View {
                 }
                 .disabled(probing)
                 if let out = probeOutput {
-                    Text(out).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                    Text(out).font(.caption2.monospaced()).foregroundStyle(.soft)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                 }
@@ -97,7 +97,7 @@ struct DebugView: View {
     }
 
     private func row(_ label: String, _ value: String) -> some View {
-        HStack { Text(label); Spacer(); Text(value).foregroundStyle(.secondary) }
+        HStack { Text(label); Spacer(); Text(value).foregroundStyle(.soft) }
     }
 
     private func runStatementProbe() async {

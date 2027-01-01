@@ -100,14 +100,14 @@ struct SearchView: View {
                     .font(.headline)
                 Text(entry.name)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.soft)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
             if let tag = exchangeTag(entry) {
                 Text(tag)
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.soft)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(.quaternary, in: Capsule())
             }

@@ -119,12 +119,12 @@ struct SettingsView: View {
                         Text("Storage")
                         Spacer()
                         Text(DataCache.shared.locationDescription)
-                            .foregroundStyle(.secondary).font(.caption)
+                            .foregroundStyle(.soft).font(.caption)
                     }
                     HStack {
                         Text("Cached files")
                         Spacer()
-                        Text("\(DataCache.shared.fileCount())").foregroundStyle(.secondary)
+                        Text("\(DataCache.shared.fileCount())").foregroundStyle(.soft)
                     }
                     Button("Clear cache") {
                         DataCache.shared.clearAll()
@@ -169,10 +169,10 @@ struct SettingsView: View {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text(Self.versionString).foregroundStyle(.secondary)
+                        Text(Self.versionString).foregroundStyle(.soft)
                     }
                     Text("Market data is delayed. Research/education only — not financial advice.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 }
             }
             .navigationTitle("Settings")
@@ -188,7 +188,7 @@ struct SettingsView: View {
                 Text(label).font(.subheadline)
                 Spacer()
                 Text("\(Int((value.wrappedValue / weightTotal) * 100))%")
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption.monospacedDigit()).foregroundStyle(.soft)
             }
             Slider(value: value, in: 0...1, step: 0.05)
                 .onChange(of: value.wrappedValue) { _, _ in saveWeights() }
@@ -232,7 +232,7 @@ struct AlertsListView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(a.symbolDisplay).font(.headline)
-                            Text(a.describe).font(.caption).foregroundStyle(.secondary)
+                            Text(a.describe).font(.caption).foregroundStyle(.soft)
                         }
                         Spacer()
                         Toggle("", isOn: enabledBinding(a)).labelsHidden()

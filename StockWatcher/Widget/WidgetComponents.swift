@@ -1,11 +1,6 @@
 import SwiftUI
 
-private let upColor = Pantone.emerald
-private let downColor = Pantone.livingCoral
-
-/// A monogram "logo" badge: ticker initials in a PANTONE-colored circle, with a
-/// soft drop shadow for a little depth. (Real brand logos have no reliable free
-/// source for TSX names / ETFs.)
+/// A badge with the ticker's initials. Real brand logos have no reliable free source for TSX names and ETFs.
 struct LogoBadge: View {
     let symbol: String
     var size: CGFloat = 26
@@ -14,25 +9,41 @@ struct LogoBadge: View {
         symbol.hasPrefix("Gold") ? "AU" : String(symbol.prefix(2)).uppercased()
     }
 
-    private var color: Color {
-        if symbol.hasPrefix("Gold") { return Pantone.marigold }
-        let palette: [Color] = [
-            Pantone.classicBlue, Pantone.emerald, Pantone.aquaSky, Pantone.tangerine,
-            Pantone.vivaMagenta, Pantone.greenery, Pantone.illuminating
-        ]
-        var hash = 0
-        for scalar in symbol.unicodeScalars { hash = hash &* 31 &+ Int(scalar.value) }
-        return palette[abs(hash) % palette.count]
-    }
-
     var body: some View {
         Text(initials)
             .font(.system(size: size * 0.42, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(.systemBackground))
             .frame(width: size, height: size)
-            .background(color.gradient, in: Circle())
-            .overlay(Circle().strokeBorder(.white.opacity(0.28), lineWidth: 0.5))
-            .shadow(color: color.opacity(0.45), radius: 2.5, x: 0, y: 1.5)
+            .background(Tone.blueLine, in: Circle())
+    }
+}
+
+/// The score and its band, such as "25 Weak". The dot is hollow when the score has no fundamentals in it.
+struct ScoreLabel: View {
+    let score: Int?
+    let band: CompositeEvaluator.Band?
+    let isTechnicalOnly: Bool
+
+    var body: some View {
+        if let score, let band {
+            HStack(spacing: 4) {
+                Group {
+                    if isTechnicalOnly {
+                        Circle().strokeBorder(band.mark, lineWidth: 1.5)
+                    } else {
+                        Circle().fill(band.mark)
+                    }
+                }
+                .frame(width: 8, height: 8)
+                Text("\(score) \(band.label)")
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(isTechnicalOnly ? "Technical rating \(score), \(band.label), no fundamentals"
+                                                : "Score \(score), \(band.label)")
+        }
     }
 }
 
@@ -52,33 +63,8 @@ struct MiniMACD: View {
                 let rect: CGRect = v >= 0
                     ? CGRect(x: x, y: mid - h, width: max(barWidth - 1, 1), height: max(h, 0.5))
                     : CGRect(x: x, y: mid, width: max(barWidth - 1, 1), height: max(h, 0.5))
-                context.fill(Path(rect), with: .color(v >= 0 ? upColor : downColor))
+                context.fill(Path(rect), with: .color(Color.markForChange(v >= 0)))
             }
-        }
-    }
-}
-
-/// Frosted background for the stock widgets: system material, a PANTONE tint, a sheen, and a rim that catches
-/// light at the top-left. Used as the container background, so the rim follows the widget's corner shape.
-struct WidgetGlassBackground: View {
-    var body: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial)
-            LinearGradient(colors: [Pantone.classicBlue.opacity(0.20), Color.clear, Pantone.emerald.opacity(0.12)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            LinearGradient(colors: [Color.white.opacity(0.10), Color.clear, Color.black.opacity(0.16)],
-                           startPoint: .top, endPoint: .bottom)
-            LinearGradient(stops: [.init(color: .white.opacity(0.24), location: 0),
-                                   .init(color: .clear, location: 0.42)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            // Only the inner half of the stroke shows, because the container clips the outer half.
-            ContainerRelativeShape()
-                .stroke(LinearGradient(stops: [.init(color: .white.opacity(0.85), location: 0),
-                                               .init(color: .white.opacity(0.08), location: 0.4),
-                                               .init(color: .white.opacity(0.05), location: 0.6),
-                                               .init(color: .white.opacity(0.4), location: 1)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 2)
         }
     }
 }

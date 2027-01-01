@@ -113,7 +113,7 @@ struct SingleStockWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: TopPickProvider()) { entry in
             SingleStockWidgetView(entry: entry)
-                .containerBackground(for: .widget) { WidgetGlassBackground() }
+                .containerBackground(for: .widget) { Color(.secondarySystemGroupedBackground) }
         }
         .configurationDisplayName("Featured Stock")
         .description("Shows the stock you choose in the app, or the highest Stock Watcher Score.")
@@ -126,61 +126,31 @@ struct SingleStockWidget: Widget {
 struct SingleStockWidgetView: View {
     let entry: SingleStockEntry
 
-    private func bandColor(_ b: CompositeEvaluator.Band) -> Color {
-        switch b {
-        case .veryBullish: return Pantone.emerald
-        case .bullish:     return Pantone.greenery
-        case .mixed:       return Pantone.ultimateGray
-        case .bearish:     return Pantone.tangerine
-        case .veryBearish: return Pantone.flameScarlet
-        }
-    }
-
-    private var changeColor: Color {
-        entry.isUp ? Pantone.emerald : Pantone.livingCoral
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 8) {
                 LogoBadge(symbol: entry.symbol, size: 26)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("FEATURED").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
+                    Text("FEATURED").font(.system(size: 9, weight: .bold)).foregroundStyle(.soft)
                     Text(entry.symbol).font(.title3.bold())
-                    Text(entry.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text(entry.name).font(.caption2).foregroundStyle(.soft).lineLimit(1)
                 }
                 Spacer()
-                if let score = entry.score, let band = entry.band {
-                    Text("\(score)")
-                        .font(.subheadline.monospacedDigit().bold())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(bandColor(band).gradient, in: Capsule())
-                        .overlay(Capsule().strokeBorder(.white.opacity(entry.isTechnicalOnly ? 0.8 : 0.35),
-                                                        style: StrokeStyle(lineWidth: 0.5, dash: entry.isTechnicalOnly ? [2, 2] : [])))
-                        .shadow(color: bandColor(band).opacity(0.5), radius: 2.5, x: 0, y: 1.5)
-                        .accessibilityLabel(entry.isTechnicalOnly ? "Technical rating \(score), \(band.label), no fundamentals"
-                                                                  : "Score \(score), \(band.label)")
-                }
+                ScoreLabel(score: entry.score, band: entry.band, isTechnicalOnly: entry.isTechnicalOnly)
             }
 
             if entry.hasData {
                 Text(Fmt.number(entry.price))
                     .font(.title2.monospacedDigit().bold())
-                HStack(spacing: 3) {
-                    Image(systemName: entry.isUp ? "arrow.up" : "arrow.down").font(.caption2.bold())
-                    Text("\(Fmt.signed(entry.change)) (\(Fmt.signedPercent(entry.changePercent)))")
-                        .font(.caption.monospacedDigit().bold())
-                }
-                .foregroundStyle(changeColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                ChangeText(text: "\(Fmt.signed(entry.change)) (\(Fmt.signedPercent(entry.changePercent)))", up: entry.isUp)
+                    .font(.caption.bold())
+                    .minimumScaleFactor(0.8)
             } else {
-                Text("Add stocks in the app").font(.caption).foregroundStyle(.secondary)
+                Text("Add stocks in the app").font(.caption).foregroundStyle(.soft)
             }
 
             Spacer(minLength: 2)
-            Text("MACD").font(.system(size: 9, weight: .semibold)).foregroundStyle(.tertiary)
+            Text("MACD").font(.system(size: 9, weight: .semibold)).foregroundStyle(.soft)
             MiniMACD(values: entry.macd)
                 .frame(height: 26)
         }

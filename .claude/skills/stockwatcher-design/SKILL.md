@@ -6,19 +6,21 @@ description: StockWatcher app design work - where colors and styles live, how to
 # StockWatcher design
 
 ## Where the design lives
-- Named PANTONE palette: `StockWatcher/Common/Pantone.swift` (sRGB approximations). Used for widget accents and the up/down colors.
+- Colors: `StockWatcher/Common/Tone.swift`, for the app and the widgets, each with a light and a dark value. Text colors (`up`, `down`, `caution`, `soft`) read at 4.5:1 or better on a card. Mark colors (`upMark`, `downMark`, `cautionMark`, the blues) are only for lines, bars and dots.
+- Use `.soft` for secondary text, `ChangeText` for a change with its direction, `Fmt.money` for amounts, and `CautionNote`, `MoreInfo` and `FigureRow` (`App/Theme.swift`) in cards.
 - Accent color: `StockWatcher/App/Assets.xcassets/AccentColor.colorset`.
-- Most screens use system colors (`.secondary`, `.primary`, `.orange`, `.red`, `.green`, `Color(.secondarySystemGroupedBackground)`) and `Color.forChange`.
+- Backgrounds and plain text use system colors (`.primary`, `Color(.systemGroupedBackground)`, `Color(.secondarySystemGroupedBackground)`).
+- No shadows, gradients or glow in lists: they made scrolling stutter.
 
 ## Charts: check the palette before using it
 Run the `dataviz` skill's validator on any categorical palette before a chart ships. Do not judge colorblind safety by eye.
 
-The Pantone set below fails as a categorical chart palette (checked 2026-12-09):
+The PANTONE set below, which the app used before `Tone`, fails as a categorical chart palette (checked 2026-12-09):
 classicBlue `#0F4C81`, marigold `#FDAC53`, aquaSky `#7BC4CF`, vivaMagenta `#BE3455`, greenery `#88B04B`.
 - Light (white surface): Classic Blue and Marigold are outside the lightness band, Aqua Sky is below the chroma floor (reads gray), and three colors are below 3:1 contrast.
 - Dark (`#191919`): Classic Blue is below 3:1, and four colors are outside the lightness band.
 
-For series colors, use the dataviz reference palette (`references/palette.md` in that skill), which passes the validator. Keep the Pantone colors for widget accents. Up and down (emerald and living coral) are a diverging pair, not a categorical set, so don't validate them as one.
+For series colors, use the dataviz reference palette (`references/palette.md` in that skill), which passes the validator. Up and down (green and coral) are a diverging pair, not a categorical set, so don't validate them as one.
 
 ## Verifying UI changes
 - The container has no iOS simulator (it needs macOS). The visual check is CI: `.github/workflows/ios.yml` runs `StockWatcher/UITests/ScreenshotTests.swift` and publishes the screenshots to the `ci-screenshots` branch.

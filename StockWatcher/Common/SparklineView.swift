@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// A compact daily price sparkline — line + soft area fill with a dashed
-/// baseline at the session open, like the Apple Stocks widget. Colored green
-/// (up) or coral (down) from the day's net direction, with a soft glow. Shared
-/// by the widget rows and the in-app watchlist so the two match.
+/// A small daily price line, green or coral by the day's direction. Shared by the widget rows and the watchlist.
+/// A plain line: a fill and a glow on every row made the list stutter on scroll.
 struct MiniSparkline: View {
     let values: [Double]
     let up: Bool
@@ -12,44 +10,16 @@ struct MiniSparkline: View {
         Canvas { ctx, size in
             guard values.count > 1 else { return }
             let lo = values.min() ?? 0
-            let hi = values.max() ?? 1
-            let range = max(hi - lo, 0.0001)
+            let range = max((values.max() ?? 1) - lo, 0.0001)
             let dx = size.width / CGFloat(values.count - 1)
-            func point(_ i: Int) -> CGPoint {
-                CGPoint(x: CGFloat(i) * dx,
-                        y: size.height - CGFloat((values[i] - lo) / range) * size.height)
-            }
-
             var line = Path()
-            line.move(to: point(0))
-            for i in 1..<values.count { line.addLine(to: point(i)) }
-
-            var area = line
-            area.addLine(to: CGPoint(x: size.width, y: size.height))
-            area.addLine(to: CGPoint(x: 0, y: size.height))
-            area.closeSubpath()
-
-            let color = up ? Pantone.emerald : Pantone.livingCoral
-
-            // Area fill (fades downward).
-            ctx.fill(area, with: .linearGradient(
-                Gradient(colors: [color.opacity(0.32), color.opacity(0.02)]),
-                startPoint: CGPoint(x: size.width / 2, y: 0),
-                endPoint: CGPoint(x: size.width / 2, y: size.height)))
-
-            // Dashed baseline at the session open.
-            let baseY = size.height - CGFloat((values[0] - lo) / range) * size.height
-            var base = Path()
-            base.move(to: CGPoint(x: 0, y: baseY))
-            base.addLine(to: CGPoint(x: size.width, y: baseY))
-            ctx.stroke(base, with: .color(Pantone.ultimateGray.opacity(0.5)),
-                       style: StrokeStyle(lineWidth: 0.8, dash: [3, 3]))
-
-            // Line, with a soft glow for depth.
-            var glow = ctx
-            glow.addFilter(.shadow(color: color.opacity(0.5), radius: 2, x: 0, y: 1))
-            glow.stroke(line, with: .color(color),
-                        style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+            for (i, value) in values.enumerated() {
+                let point = CGPoint(x: CGFloat(i) * dx, y: 1 + (1 - CGFloat((value - lo) / range)) * (size.height - 2))
+                if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
+            }
+            ctx.stroke(line, with: .color(Color.markForChange(up)),
+                       style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
         }
+        .accessibilityHidden(true)
     }
 }

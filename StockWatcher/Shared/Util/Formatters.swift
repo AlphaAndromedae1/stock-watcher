@@ -80,9 +80,26 @@ public enum Fmt {
         return f.string(from: date)
     }
 
-    /// Signed currency amount, e.g. "+1,250.40".
-    public static func signedMoney(_ v: Double?) -> String {
+    /// An amount of money, e.g. "$1,250.40" or "-$33.23". U.S. dollars read "US$", and any other currency is named after
+    /// the amount. Prices per share stay plain, with `price`.
+    public static func money(_ v: Double?, currency: String? = "CAD") -> String {
         guard let v, v.isFinite else { return "—" }
-        return String(format: "%@%.2f", v >= 0 ? "+" : "-", abs(v))
+        return (v < 0 ? "-" : "") + amount(v, currency: currency)
+    }
+
+    /// The same with a plus or minus, e.g. "+$1,250.40".
+    public static func signedMoney(_ v: Double?, currency: String? = "CAD") -> String {
+        guard let v, v.isFinite else { return "—" }
+        return (v < 0 ? "-" : "+") + amount(v, currency: currency)
+    }
+
+    private static func amount(_ v: Double, currency: String?) -> String {
+        let text = abs(v).formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "en_CA")))
+        switch currency?.uppercased() {
+        case "CAD": return "$" + text
+        case "USD": return "US$" + text
+        case let code?: return "\(text) \(code)"
+        case nil: return text
+        }
     }
 }

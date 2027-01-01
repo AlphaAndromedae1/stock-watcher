@@ -10,7 +10,7 @@ struct DebugLogView: View {
         List {
             if entries.isEmpty {
                 Text("No problems recorded.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.soft)
             }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 3) {
@@ -20,12 +20,12 @@ struct DebugLogView: View {
                             .foregroundStyle(color(for: entry.level))
                         Text(entry.category)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.soft)
                         Spacer()
                         if let date = entry.date {
                             Text(date, format: .dateTime.month().day().hour().minute().second())
                                 .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.soft)
                         }
                     }
                     Text(entry.message)

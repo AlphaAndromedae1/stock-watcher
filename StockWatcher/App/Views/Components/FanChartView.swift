@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 /// Percentile "fan" of simulated price paths: the 5–95% band and the 25–75% band, the no-trend median,
-/// a dashed line for the past year's trend, today's price, and optional target/stop lines.
+/// a dashed line for the past year's trend, and optional target/stop lines.
 /// The bands match the ranges quoted on the card.
 struct FanChartView: View {
     let result: MonteCarloResult
@@ -22,34 +22,30 @@ struct FanChartView: View {
         return (low - pad)...(high + pad)
     }
 
-    /// A key for the chart: the solid and dashed lines, and the two bands.
+    /// A key for the chart: the two bands, and the solid and dashed lines.
     private var legend: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                Capsule().fill(Color.accentColor).frame(width: 14, height: 2)
-                Text("No trend").font(.caption2).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 4) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 4) {
+            key("Likely 50%") { RoundedRectangle(cornerRadius: 2).fill(Tone.blueNarrow).frame(width: 12, height: 9) }
+            key("Range 90%") { RoundedRectangle(cornerRadius: 2).fill(Tone.blueWide).frame(width: 12, height: 9) }
+            key("No trend") { Capsule().fill(Tone.blueLine).frame(width: 14, height: 2) }
+            key("Past-year trend") {
                 HStack(spacing: 2) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        Capsule().fill(Color.secondary).frame(width: 3, height: 1.5)
-                    }
+                    ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color.primary).frame(width: 3, height: 1.5) }
                 }
-                Text("Past-year trend").font(.caption2).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 2).fill(Color.accentColor.opacity(0.36)).frame(width: 12, height: 9)
-                Text("25–75%").font(.caption2).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 2).fill(Color.accentColor.opacity(0.19)).frame(width: 12, height: 9)
-                Text("5–95%").font(.caption2).foregroundStyle(.secondary)
             }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
         .accessibilityHidden(true)
     }
+
+    private func key(_ name: String, @ViewBuilder mark: () -> some View) -> some View {
+        HStack(spacing: 5) {
+            mark()
+            Text(name).font(.caption).foregroundStyle(.soft).lineLimit(1)
+        }
+    }
+
+    /// The five percentiles at the end of the horizon, which label the y-axis.
+    private var percentiles: [Double] { [result.p5, result.p25, result.p50, result.p75, result.p95] }
 
     /// The x-axis ticks: today, the middle of the horizon, and its end.
     private var xTicks: [Int] {
@@ -102,7 +98,7 @@ struct FanChartView: View {
                     yEnd: .value("95th percentile", item.band[4]), series: .value("Band", "5th to 95th percentile")
                 )
                 .interpolationMethod(.monotone)
-                .foregroundStyle(Color.accentColor.opacity(0.19))
+                .foregroundStyle(Tone.blueWide)
             }
             ForEach(steps, id: \.offset) { item in
                 AreaMark(
@@ -111,7 +107,7 @@ struct FanChartView: View {
                     yEnd: .value("75th percentile", item.band[3]), series: .value("Band", "25th to 75th percentile")
                 )
                 .interpolationMethod(.monotone)
-                .foregroundStyle(Color.accentColor.opacity(0.36))
+                .foregroundStyle(Tone.blueNarrow)
             }
             ForEach(steps, id: \.offset) { item in
                 LineMark(
@@ -119,7 +115,7 @@ struct FanChartView: View {
                     y: .value("Median, no trend", item.band[2]), series: .value("Line", "No trend")
                 )
                 .interpolationMethod(.monotone)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Tone.blueLine)
             }
             ForEach(Array(result.trendMedian.enumerated()), id: \.offset) { item in
                 LineMark(
@@ -127,33 +123,23 @@ struct FanChartView: View {
                     y: .value("Median, past-year trend", item.element), series: .value("Line", "Past-year trend")
                 )
                 .interpolationMethod(.monotone)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
-            // The label sits above the rule, four-fifths of the way along the horizon. At the left end the trend and median
-            // lines start from this same price, so a label there ran over them. At the right end it ran past the chart's edge.
-            PointMark(x: .value("Day", result.horizonDays * 4 / 5), y: .value("Now label", result.startPrice))
-                .symbolSize(0)
-                .annotation(position: .top) {
-                    Text("Now \(Fmt.price(result.startPrice))").font(.caption2).foregroundStyle(.secondary)
-                }
-            RuleMark(y: .value("Now", result.startPrice))
-                .foregroundStyle(.secondary.opacity(0.5))
-                .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [4]))
             if let target {
                 RuleMark(y: .value("Target", target))
                     .annotation(position: .topLeading, alignment: .leading) {
-                        Text("Target").font(.caption2).foregroundStyle(Pantone.emerald)
+                        Text("Target").font(.caption2).foregroundStyle(Tone.up)
                     }
-                    .foregroundStyle(Pantone.emerald.opacity(0.6))
+                    .foregroundStyle(Tone.upMark)
                     .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [3]))
             }
             if let stop {
                 RuleMark(y: .value("Stop", stop))
                     .annotation(position: .topLeading, alignment: .leading) {
-                        Text("Stop").font(.caption2).foregroundStyle(Pantone.livingCoral)
+                        Text("Stop").font(.caption2).foregroundStyle(Tone.down)
                     }
-                    .foregroundStyle(Pantone.livingCoral.opacity(0.6))
+                    .foregroundStyle(Tone.downMark)
                     .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [3]))
             }
         }
@@ -170,11 +156,22 @@ struct FanChartView: View {
         // Set from the simulated values. The automatic axis still started at zero for the area marks.
         .chartYScale(domain: yRange)
         .chartYAxis {
-            AxisMarks(position: .trailing) { value in
-                AxisGridLine()
-                AxisValueLabel {
-                    if let v = value.as(Double.self) {
-                        Text(Fmt.number(v, decimals: v > 100 ? 0 : 1)).font(.caption2)
+            if target == nil && stop == nil {
+                AxisMarks(position: .trailing, values: percentiles) { value in
+                    AxisValueLabel {
+                        if let v = value.as(Double.self) {
+                            Text(Fmt.price(v)).font(.caption.monospacedDigit()).foregroundStyle(Color.primary)
+                        }
+                    }
+                }
+            } else {
+                // A target or stop can sit close to a percentile, so the axis keeps its own even steps.
+                AxisMarks(position: .trailing) { value in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let v = value.as(Double.self) {
+                            Text(Fmt.number(v, decimals: v > 100 ? 0 : 1)).font(.caption2)
+                        }
                     }
                 }
             }

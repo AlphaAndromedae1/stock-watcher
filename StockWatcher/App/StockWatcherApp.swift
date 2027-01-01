@@ -19,7 +19,7 @@ struct StockWatcherApp: App {
         WindowGroup {
             RootView()
                 .tint(.accentColor)
-                .preferredColorScheme(forceClassicCards ? .dark : nil)
+                .preferredColorScheme(forceClassicCards ? (forceLight ? .light : .dark) : nil)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
                         AppBackground.schedule()

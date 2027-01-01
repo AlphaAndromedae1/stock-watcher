@@ -1,16 +1,15 @@
 import SwiftUI
 
-/// UI-side color mapping for ratings and signals, built from the shared PANTONE
-/// palette (see Common/Pantone.swift) so the app matches the widget. Kept in the
-/// app target so the Shared models stay free of SwiftUI.
+/// UI-side color mapping for ratings and signals, from Common/Tone.swift so the app matches the widget. Kept in the
+/// app target so the Shared models stay free of SwiftUI. `color` is for text and `mark` for bars and dots.
 extension Recommendation {
     var color: Color {
         switch self {
-        case .strongBuy: return Pantone.emerald
-        case .buy:       return Pantone.greenery
-        case .neutral:   return Pantone.ultimateGray
-        case .sell:      return Pantone.tangerine
-        case .strongSell:return Pantone.flameScarlet
+        case .strongBuy: return Tone.up
+        case .buy:       return Tone.up
+        case .neutral:   return Tone.soft
+        case .sell:      return Tone.down
+        case .strongSell:return Tone.down
         }
     }
 
@@ -28,9 +27,9 @@ extension Recommendation {
 extension Signal {
     var color: Color {
         switch self {
-        case .buy:     return Pantone.emerald
-        case .neutral: return Pantone.ultimateGray
-        case .sell:    return Pantone.livingCoral
+        case .buy:     return Tone.up
+        case .neutral: return Tone.soft
+        case .sell:    return Tone.down
         }
     }
 }
@@ -38,10 +37,10 @@ extension Signal {
 extension FundamentalAnalyzer.Verdict {
     var color: Color {
         switch self {
-        case .good:    return Pantone.emerald
-        case .fair:    return Pantone.illuminating
-        case .weak:    return Pantone.livingCoral
-        case .unknown: return .secondary
+        case .good:    return Tone.up
+        case .fair:    return Tone.caution
+        case .weak:    return Tone.down
+        case .unknown: return Tone.soft
         }
     }
 
@@ -58,11 +57,11 @@ extension FundamentalAnalyzer.Verdict {
 extension CompositeEvaluator.Band {
     var color: Color {
         switch self {
-        case .veryBullish: return Pantone.emerald
-        case .bullish:     return Pantone.greenery
-        case .mixed:       return Pantone.ultimateGray
-        case .bearish:     return Pantone.tangerine
-        case .veryBearish: return Pantone.flameScarlet
+        case .veryBullish: return Tone.up
+        case .bullish:     return Tone.up
+        case .mixed:       return Tone.soft
+        case .bearish:     return Tone.down
+        case .veryBearish: return Tone.down
         }
     }
 }
@@ -70,9 +69,9 @@ extension CompositeEvaluator.Band {
 extension Flow {
     var color: Color {
         switch self {
-        case .accumulating: return Pantone.emerald
-        case .neutral:      return Pantone.ultimateGray
-        case .distributing: return Pantone.livingCoral
+        case .accumulating: return Tone.up
+        case .neutral:      return Tone.soft
+        case .distributing: return Tone.down
         }
     }
     var systemImage: String {
@@ -84,34 +83,20 @@ extension Flow {
     }
 }
 
-extension MarketMood.Band {
-    var color: Color {
-        switch self {
-        case .calm:    return Pantone.emerald
-        case .normal:  return Pantone.greenery
-        case .guarded: return Pantone.illuminating
-        case .fearful: return Pantone.tangerine
-        case .panic:   return Pantone.flameScarlet
-        }
-    }
-}
-
 extension ChartSignal.Bias {
     var color: Color {
         switch self {
-        case .bullish: return Pantone.emerald
-        case .bearish: return Pantone.livingCoral
-        case .neutral: return Pantone.ultimateGray
+        case .bullish: return Tone.up
+        case .bearish: return Tone.down
+        case .neutral: return Tone.soft
         }
     }
-}
-
-extension Color {
-    static func forChange(_ up: Bool) -> Color { up ? Pantone.emerald : Pantone.livingCoral }
 }
 
 /// UI tests pass this to see the cards as iOS 17 to 25 draws them, in dark mode, because CI only has an iOS 26 simulator.
 let forceClassicCards = ProcessInfo.processInfo.arguments.contains("-UITestClassicCards")
+/// With the one above, shows them in light mode instead.
+let forceLight = ProcessInfo.processInfo.arguments.contains("-UITestLight")
 
 extension View {
     /// Card surface: Liquid Glass on iOS 26 and later. Earlier systems get a solid card with a thin outline.
@@ -125,5 +110,72 @@ extension View {
             self.background(Color(.secondarySystemGroupedBackground), in: shape)
                 .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
         }
+    }
+}
+
+extension Recommendation {
+    var mark: Color {
+        switch self {
+        case .strongBuy, .buy:   return Tone.upMark
+        case .neutral:           return Tone.soft
+        case .sell, .strongSell: return Tone.downMark
+        }
+    }
+}
+
+/// A notice in the caution colour, with its own icon so it doesn't rely on colour.
+struct CautionNote: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle")
+            .font(.footnote)
+            .foregroundStyle(Tone.caution)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Tone.cautionFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+/// A long explanation that opens on a tap.
+struct MoreInfo<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        DisclosureGroup {
+            content.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+        } label: {
+            Text(title).font(.subheadline).foregroundStyle(Color.accentColor)
+                .frame(minHeight: 30)
+        }
+    }
+}
+
+/// A label on the left and its figure on the right.
+struct FigureRow: View {
+    private let title: String
+    private let value: String
+    init(_ title: String, _ value: String) {
+        self.title = title
+        self.value = value
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title).foregroundStyle(.soft)
+            Spacer(minLength: 0)
+            Text(value).fontWeight(.medium).monospacedDigit().multilineTextAlignment(.trailing)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Dark text on the pale accent in dark mode, white on the navy one in light mode.
+    func prominentButton() -> some View {
+        buttonStyle(.borderedProminent).foregroundStyle(Color(.systemBackground))
     }
 }

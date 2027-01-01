@@ -25,7 +25,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Possible Outcomes"].waitForExistence(timeout: 60), "The outcomes card did not load")
         let rating = app.staticTexts["Technical Rating"]
         XCTAssertTrue(rating.waitForExistence(timeout: 60), "The technical rating did not load")
-        XCTAssertTrue(app.staticTexts["Range (90%)"].waitForExistence(timeout: 30), "The simulated range did not load")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ends 10%+ lower'")).firstMatch.waitForExistence(timeout: 30), "The simulated range did not load")
         attach(app, name: "02a-stock-detail-top")
 
         scroll(to: rating, in: app)
@@ -60,16 +60,32 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.textFields["New shares for each old one"].waitForExistence(timeout: 10), "The split form did not open")
         attach(app, name: "03a-add-split")
         app.buttons["Cancel"].tap()
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        let taxChecks = app.staticTexts["Tax checks"]
+        scroll(to: taxChecks, in: app)
+        attach(app, name: "03f-portfolio-rows")
+        taxChecks.tap()
+        XCTAssertTrue(app.navigationBars["Tax checks"].waitForExistence(timeout: 10), "The tax checks did not open")
+        attach(app, name: "03b-tax-checks")
         let listings = app.staticTexts["Tickers and residency"]
         scroll(to: listings, in: app)
-        attach(app, name: "03b-tax-checks")
         listings.tap()
         XCTAssertTrue(app.navigationBars["Tickers and residency"].waitForExistence(timeout: 10), "The tickers screen did not open")
         attach(app, name: "03c-tickers-residency")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        scroll(to: app.staticTexts["Return of capital CAR-UN.TO"], in: app)
-        attach(app, name: "03d-trade-log")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back.tap()
+        XCTAssertTrue(app.navigationBars["Tax checks"].waitForExistence(timeout: 10))
+        back.tap()
+        for (row, name) in [("Trade log", "03d-trade-log"), ("Holdings vs log", "03g-holdings-vs-log"),
+                            ("Account placement", "03h-placement"), ("Trading pattern", "03i-pattern")] {
+            XCTAssertTrue(app.navigationBars["Portfolio"].waitForExistence(timeout: 10))
+            scroll(to: app.staticTexts[row], in: app)
+            app.staticTexts[row].tap()
+            XCTAssertTrue(app.navigationBars[row].waitForExistence(timeout: 10), "\(row) did not open")
+            attach(app, name: name)
+            back.tap()
+        }
+        XCTAssertTrue(app.navigationBars["Portfolio"].waitForExistence(timeout: 10))
+        back.tap()
 
         // Ideas tab.
         app.tabBars.buttons["Ideas"].tap()
@@ -87,6 +103,33 @@ final class ScreenshotTests: XCTestCase {
         attach(app, name: "05-ideas-classic-dark")
         app.swipeUp()
         attach(app, name: "06-ideas-classic-dark-scrolled")
+    }
+
+    /// The main screens with the cards iOS 17 to 25 gets, in dark mode and then in light.
+    func testScreensWithClassicCards() {
+        for look in ["dark", "light"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-UITestSampleData", "-UITestClassicCards"] + (look == "light" ? ["-UITestLight"] : [])
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Risk, dividends, tax checks and trade log"].waitForExistence(timeout: 30))
+            // The portfolio figure shows that the prices have loaded.
+            _ = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Portfolio ·'")).firstMatch.waitForExistence(timeout: 30)
+            attach(app, name: "08-\(look)-watchlist")
+            app.staticTexts["RY"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Technical Rating"].waitForExistence(timeout: 60), "The technical rating did not load")
+            attach(app, name: "09-\(look)-detail")
+            scroll(to: app.staticTexts["Price"], in: app)
+            attach(app, name: "10-\(look)-detail-price")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.staticTexts["Risk, dividends, tax checks and trade log"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Risk"].waitForExistence(timeout: 60), "The risk card did not load")
+            attach(app, name: "11-\(look)-portfolio")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.tabBars.buttons["Ideas"].tap()
+            XCTAssertTrue(app.staticTexts["Strongest trends"].waitForExistence(timeout: 60))
+            attach(app, name: "12-\(look)-ideas")
+            app.terminate()
+        }
     }
 
     /// With no market data, Ideas says so instead of claiming nothing is in an uptrend.

@@ -11,11 +11,11 @@ struct TrackingCard: View {
                 Label("Ranking track record", systemImage: "chart.line.uptrend.xyaxis")
                     .font(.headline)
                 Text("Each month's ranking is saved and followed forward. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and includes banks. Saved on this phone only, so it's lost if the app is reinstalled.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.soft)
 
                 if model.cohorts.isEmpty {
                     Text("No rankings saved yet. Run the Magic Formula or the factor ranking, and this month's ranking is saved.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 } else {
                     ForEach(model.cohorts) { cohort in
                         cohortRow(cohort)
@@ -32,7 +32,7 @@ struct TrackingCard: View {
                     Text(cohort.source == "magic" ? "Magic Formula" : "Factor ranking")
                         .font(.subheadline.weight(.medium))
                     Text("\(cohort.month) · \(cohort.names.count) names")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.soft)
                 }
                 Spacer()
                 Button(model.reports[cohort.id] == nil ? "Measure" : "Measure again") {
@@ -56,23 +56,23 @@ struct TrackingCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if report.results.isEmpty {
                 Text("No horizon has completed yet. The first result appears three months after the ranking. Prices run through \(report.lastComplete).")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.soft)
             }
             ForEach(report.results, id: \.horizonMonths) { result in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(horizonTitle(result.horizonMonths))
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(result.horizonMonths == 12 ? .primary : .secondary)
+                        .foregroundStyle(result.horizonMonths == 12 ? Color.primary : Tone.soft)
                     Text("Strongest third vs weakest: \(signed(result.topMinusBottom))")
                         .font(.caption.monospacedDigit())
                     Text("Strongest third vs every name: \(signed(result.topMinusUniverse))")
                         .font(.caption.monospacedDigit())
                     if let benchmark = result.benchmarkReturn {
                         Text("XIC.TO for reference: \(signed(benchmark))")
-                            .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.caption2.monospacedDigit()).foregroundStyle(.soft)
                     }
                     Text("\(result.namesMeasured) measured, \(result.namesDropped) with no price now. Prices through \(report.lastComplete).")
-                        .font(.caption2).foregroundStyle(.tertiary)
+                        .font(.caption2).foregroundStyle(.soft)
                 }
             }
         }

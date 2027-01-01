@@ -2,30 +2,6 @@ import WidgetKit
 import SwiftUI
 import UIKit
 
-private extension Color {
-    static func change(_ up: Bool) -> Color { up ? Pantone.emerald : Pantone.livingCoral }
-
-    static func band(_ b: CompositeEvaluator.Band) -> Color {
-        switch b {
-        case .veryBullish: return Pantone.emerald
-        case .bullish:     return Pantone.greenery
-        case .mixed:       return Pantone.ultimateGray
-        case .bearish:     return Pantone.tangerine
-        case .veryBearish: return Pantone.flameScarlet
-        }
-    }
-
-    static func mood(_ b: MarketMood.Band) -> Color {
-        switch b {
-        case .calm:    return Pantone.emerald
-        case .normal:  return Pantone.greenery
-        case .guarded: return Pantone.illuminating
-        case .fearful: return Pantone.tangerine
-        case .panic:   return Pantone.flameScarlet
-        }
-    }
-}
-
 struct StockWidgetEntryView: View {
     @Environment(\.widgetFamily) private var family
     let entry: StockEntry
@@ -49,8 +25,7 @@ struct StockWidgetEntryView: View {
         if family == .accessoryRectangular {
             Color.clear
         } else {
-            // Frosted "liquid glass" background: material, PANTONE tint, sheen and rim.
-            WidgetGlassBackground()
+            Color(.secondarySystemGroupedBackground)
         }
     }
 
@@ -76,7 +51,7 @@ struct StockWidgetEntryView: View {
                 .font(.caption2)
                 .multilineTextAlignment(.center)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.soft)
     }
 
     // MARK: Small (top 2)
@@ -90,7 +65,7 @@ struct StockWidgetEntryView: View {
                     HStack {
                         Text(row.symbol).font(.footnote.bold())
                         Spacer(minLength: 2)
-                        scoreChip(row)
+                        ScoreLabel(score: row.score, band: row.band, isTechnicalOnly: row.isTechnicalOnly)
                     }
                     HStack(alignment: .firstTextBaseline) {
                         Text(row.hasData ? Fmt.number(row.price) : "—")
@@ -134,47 +109,28 @@ struct StockWidgetEntryView: View {
 
     private func rowView(_ row: WidgetRow) -> some View {
         HStack(spacing: 8) {
-            LogoBadge(symbol: row.symbol, size: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.symbol)
                     .font(.subheadline.bold())
                 Text(row.name)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.soft)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
             }
             Spacer(minLength: 4)
             if row.hasData && row.spark.count > 1 {
                 MiniSparkline(values: row.spark, up: row.isUp)
-                    .frame(width: 46, height: 26)
+                    .frame(width: 40, height: 24)
             }
+            ScoreLabel(score: row.score, band: row.band, isTechnicalOnly: row.isTechnicalOnly)
+                .frame(minWidth: 66, alignment: .leading)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(row.hasData ? Fmt.number(row.price) : "—")
                     .font(.headline.monospacedDigit())
                 changeBadge(row)
             }
-            scoreChip(row)
-        }
-    }
-
-    @ViewBuilder
-    private func scoreChip(_ row: WidgetRow) -> some View {
-        if let score = row.score, let band = row.band {
-            Text("\(score)")
-                .font(.caption2.monospacedDigit().bold())
-                .foregroundStyle(.white)
-                .frame(minWidth: 15)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(Color.band(band).gradient, in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(row.isTechnicalOnly ? 0.8 : 0.35),
-                                                style: StrokeStyle(lineWidth: 0.5, dash: row.isTechnicalOnly ? [2, 2] : [])))
-                .shadow(color: Color.band(band).opacity(0.5), radius: 2.5, x: 0, y: 1.5)
-                .accessibilityLabel(row.isTechnicalOnly ? "Technical rating \(score), \(band.label), no fundamentals"
-                                                        : "Score \(score), \(band.label)")
-        } else {
-            Color.clear.frame(width: 1)
+            .frame(minWidth: 62, alignment: .trailing)
+            .layoutPriority(1)
         }
     }
 
@@ -200,16 +156,13 @@ struct StockWidgetEntryView: View {
     private var header: some View {
         let isOpen = MarketHours.isTSXOpen(at: entry.date)
         return HStack(spacing: 6) {
-            Circle()
-                .fill(isOpen ? Color(red: 0.20, green: 0.72, blue: 0.45) : Color.secondary)
-                .frame(width: 6, height: 6)
             Text(isOpen ? "TSX · Open" : "TSX · Closed")
-                .font(.caption2.bold()).foregroundStyle(.secondary)
+                .font(.caption2.bold()).foregroundStyle(.soft)
             Spacer(minLength: 4)
             if let mood = entry.mood, mood.headline != nil {
                 moodPill(mood)
             } else {
-                Text(Fmt.time(entry.date)).font(.caption2).foregroundStyle(.tertiary)
+                Text(Fmt.time(entry.date)).font(.caption2).foregroundStyle(.soft)
             }
         }
     }
@@ -218,15 +171,16 @@ struct StockWidgetEntryView: View {
     private func moodPill(_ mood: MarketMood) -> some View {
         if let value = mood.headline, let band = mood.band {
             HStack(spacing: 4) {
-                Circle().fill(Color.mood(band)).frame(width: 6, height: 6)
-                if family != .systemSmall {
-                    Text(band.label).font(.caption2.bold()).foregroundStyle(Color.mood(band))
+                let vix = "VIX \(Fmt.number(value, decimals: value >= 30 ? 0 : 1))"
+                if family == .systemSmall {
+                    Text(vix)
+                } else {
+                    Circle().fill(band.mark).frame(width: 7, height: 7)
+                    Text("\(band.label) · \(vix)\(mood.vixCloseLabel.map { " · \($0)" } ?? "")")
                 }
-                let closeNote = family == .systemSmall ? nil : mood.vixCloseLabel
-                Text("VIX Index \(Fmt.number(value, decimals: value >= 30 ? 0 : 1))\(closeNote.map { " · \($0)" } ?? "")")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
             }
+            .font(.caption2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.soft)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .accessibilityLabel("Market mood \(band.label), VIX \(Int(value))")
@@ -236,13 +190,10 @@ struct StockWidgetEntryView: View {
     private func changeBadge(_ row: WidgetRow) -> some View {
         Group {
             if row.hasData {
-                HStack(spacing: 2) {
-                    Image(systemName: row.isUp ? "arrow.up" : "arrow.down").font(.system(size: 8).bold())
-                    Text(Fmt.signedPercent(row.changePercent)).font(.caption2.monospacedDigit().bold())
-                }
-                .foregroundStyle(Color.change(row.isUp))
+                ChangeText(text: Fmt.signedPercent(row.changePercent), up: row.isUp)
+                    .font(.caption2.bold())
             } else {
-                Text("—").font(.caption2).foregroundStyle(.secondary)
+                Text("—").font(.caption2).foregroundStyle(.soft)
             }
         }
     }

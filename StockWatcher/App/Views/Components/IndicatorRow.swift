@@ -5,7 +5,7 @@ struct SignalPill: View {
     var body: some View {
         Text(signal.label.uppercased())
             .font(.caption2.weight(.bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(.systemBackground))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(signal.color, in: Capsule())
@@ -24,7 +24,7 @@ struct IndicatorRow: View {
             if let v = result.value {
                 Text(Fmt.number(v, decimals: 2))
                     .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.soft)
                     .frame(minWidth: 70, alignment: .trailing)
             }
             SignalPill(signal: result.signal)
@@ -51,7 +51,7 @@ struct TallyRow: View {
                 .foregroundStyle(color)
             Text(label)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.soft)
         }
         .frame(maxWidth: .infinity)
     }
