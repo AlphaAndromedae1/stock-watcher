@@ -131,8 +131,9 @@ final class StockDetailViewModel: ObservableObject {
         do {
             let (candles, meta) = try await service.fetchCandles(symbol: symbol, range: range)
             chartCandles = candles
-            // The five-year chart has weekly bars, which can't give the prior day's close. The rating's daily bars do.
-            if range != .fiveYear { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
+            // The five-year chart has weekly bars, which can't give the prior day's close. The rating's daily bars do,
+            // so its quote is kept, or replaces this one when it arrives.
+            if range != .fiveYear || quote == nil { quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles) }
             errorMessage = nil
             if !candles.isEmpty {
                 DataCache.shared.save(candles, key: candleCacheKey(range))
