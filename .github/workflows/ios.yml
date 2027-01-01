@@ -48,6 +48,35 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             clean build
 
+      # The debug symbols are more than half of the app, and a plain build leaves them in. They're kept beside the IPA
+      # instead: a crash report (.ips) lists addresses and the build's UUID, and `atos` turns those into file and line
+      # with the .dSYM of the same UUID.
+      - name: Strip debug symbols, keeping them in .dSYM files
+        working-directory: StockWatcher/build/DD/Build/Products/Release-iphoneos
+        run: |
+          set -euo pipefail
+          APP=StockWatcher.app/StockWatcher
+          WIDGET=StockWatcher.app/PlugIns/StockWidgetExtension.appex/StockWidgetExtension
+          ADDRESS=$(nm "$APP" | awk '/8DebugLogC5startyyF$/ && !found++ { print $1 }')
+          ls -l "$APP" "$WIDGET"
+          xcrun strip "$APP" "$WIDGET"
+          ls -l "$APP" "$WIDGET"
+          uuid() { dwarfdump --uuid "$1" | awk '{ print $2 }'; }
+          [ "$(uuid "$APP")" = "$(uuid StockWatcher.app.dSYM)" ]
+          [ "$(uuid "$WIDGET")" = "$(uuid StockWidgetExtension.appex.dSYM)" ]
+          # Fails the build if an address in the stripped app can't be traced back to its source line.
+          FOUND=$(atos -arch arm64 -o StockWatcher.app.dSYM "0x$ADDRESS")
+          echo "$FOUND"
+          [[ "$FOUND" == *DebugLog.swift:* ]]
+          zip -qry "$GITHUB_WORKSPACE/StockWatcher-dSYMs.zip" StockWatcher.app.dSYM StockWidgetExtension.appex.dSYM
+
+      - name: Upload the .dSYM files
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockWatcher-dSYMs
+          path: StockWatcher-dSYMs.zip
+          if-no-files-found: error
+
       - name: Package unsigned .ipa (for sideloading via AltStore / Sideloadly)
         working-directory: StockWatcher
         run: |
@@ -171,11 +200,15 @@ jobs:
       - name: Download the IPA artifact from the run
         run: gh run download "$RUN_ID" -n StockWatcher-unsigned-ipa -D ipa
 
+      # Runs from before the symbols were kept have no such artifact.
+      - name: Download the .dSYM files from the run
+        run: gh run download "$RUN_ID" -n StockWatcher-dSYMs -D ipa || echo "This run kept no .dSYM files"
+
       - name: Create the pre-release with the IPA attached
         run: |
           set -euo pipefail
           SHA=$(gh run view "$RUN_ID" --json headSha --jq .headSha)
-          gh release create "ipa-run-$RUN_ID" ipa/StockWatcher-unsigned.ipa \
+          gh release create "ipa-run-$RUN_ID" ipa/* \
             --target "$SHA" --prerelease \
             --title "Unsigned IPA from run $RUN_ID" \
             --notes "Unsigned IPA for sideloading, built from commit ${SHA:0:7} (run $RUN_ID)."
