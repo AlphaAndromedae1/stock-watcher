@@ -33,17 +33,4 @@ public struct EarningsHistory: Equatable, Sendable, Codable {
     public init() { quarters = [] }
 
     public var isEmpty: Bool { quarters.isEmpty }
-
-    /// Change in revenue from the first to the last available quarter in the
-    /// window (≈ year-over-year when four quarters are present), as a fraction.
-    public var revenueTrend: Double? { trend(\.revenue) }
-
-    /// Same, for net income.
-    public var earningsTrend: Double? { trend(\.earnings) }
-
-    private func trend(_ key: KeyPath<Quarter, Double?>) -> Double? {
-        let vals = quarters.compactMap { $0[keyPath: key] }
-        guard let first = vals.first, let last = vals.last, first != 0 else { return nil }
-        return (last - first) / abs(first)
-    }
 }

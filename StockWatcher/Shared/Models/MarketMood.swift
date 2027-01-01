@@ -48,7 +48,7 @@ public struct MarketMood: Sendable, Equatable, Codable {
             case .normal: return "Typical volatility. No broad stress signal."
             case .guarded: return "Volatility is picking up — some caution creeping in."
             case .fearful: return "Elevated fear. Expect bigger swings and selling pressure."
-            case .panic: return "Extreme fear — historically near capitulation; contrarians watch here."
+            case .panic: return "Extreme fear. Expect very large swings in both directions."
             }
         }
     }

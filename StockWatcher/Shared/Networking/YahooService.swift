@@ -424,6 +424,9 @@ public final class YahooService: @unchecked Sendable {
         "annualNetIncome", "annualTotalAssets", "annualOperatingCashFlow", "annualTotalDebt",
         "annualCurrentAssets", "annualCurrentLiabilities", "annualDilutedAverageShares",
         "annualTotalRevenue", "annualGrossProfit", "annualRetainedEarnings",
+        // Yahoo returns no diluted share count or total revenue for these names (checked on 72, January 2027), so the
+        // year-end share count and operating revenue stand in.
+        "annualOrdinarySharesNumber", "annualOperatingRevenue",
         "annualStockholdersEquity", "annualTotalLiabilitiesNetMinorityInterest",
         "annualPretaxIncome", "annualInterestExpense", "annualOtherIncomeExpense",
         // EBIT fallbacks when interest expense isn't reported (see EBIT).
@@ -445,8 +448,8 @@ public final class YahooService: @unchecked Sendable {
     /// Annual history for the Piotroski fields, keyed by Yahoo type name. Cached for
     /// 24 hours. Failures are not cached, so a transient error doesn't stick.
     public func fetchAnnualSeries(symbol: String) async -> [String: [AnnualPoint]]? {
-        // "v8" keeps entries cached before the shares-outstanding field was added from being reused.
-        let key = "annualseries.v8.\(symbol)"
+        // "v9" keeps entries cached before the year-end share count and operating revenue were requested from being reused.
+        let key = "annualseries.v9.\(symbol)"
         let cache = DataCache.shared
         if let age = cache.age(key: key), age < Self.annualCacheTTL,
            let hit = cache.load(AnnualSeriesCache.self, key: key) {
@@ -822,6 +825,7 @@ public final class YahooService: @unchecked Sendable {
         f.debtToEquity = r.financialData?.debtToEquity?.raw
         f.revenueGrowth = r.financialData?.revenueGrowth?.raw
         f.earningsGrowth = r.financialData?.earningsGrowth?.raw
+        f.financialCurrency = r.financialData?.financialCurrency
         f.recommendationKey = r.financialData?.recommendationKey
         f.numberOfAnalysts = r.financialData?.numberOfAnalystOpinions?.raw.map { Int($0) }
         f.targetMeanPrice = r.financialData?.targetMeanPrice?.raw
@@ -837,6 +841,7 @@ public final class YahooService: @unchecked Sendable {
         }
         f.exDividendDate = dayDate(r.summaryDetail?.exDividendDate?.raw ?? r.calendarEvents?.exDividendDate?.raw)
         f.nextEarningsDate = date(r.calendarEvents?.earnings?.earningsDate?.first?.raw)
+        f.mostRecentQuarter = dayDate(r.defaultKeyStatistics?.mostRecentQuarter?.raw)
         f.shortPercentOfFloat = r.defaultKeyStatistics?.shortPercentOfFloat?.raw
         f.shortRatio = r.defaultKeyStatistics?.shortRatio?.raw
         f.shortInterestDate = dayDate(r.defaultKeyStatistics?.dateShortInterest?.raw)

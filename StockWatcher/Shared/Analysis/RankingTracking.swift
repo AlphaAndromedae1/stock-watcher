@@ -9,7 +9,8 @@ public enum RankingTracking {
     /// v1: EBIT is pre-tax income plus interest expense, less interest income, with the estimate rules.
     /// Factor ties share a mid-rank score, and both rankings sort their inputs by symbol.
     /// v2: negative working capital counts as zero, and invested capital under 1% of EV is excluded.
-    public static let methodologyVersion = 2
+    /// v3: book-to-market uses the year-end share count when no diluted count is reported. Value was missing before.
+    public static let methodologyVersion = 3
 
     /// Horizons in months. Twelve is the headline result. The shorter ones are early and mostly noise.
     public static let horizons = [3, 6, 12]

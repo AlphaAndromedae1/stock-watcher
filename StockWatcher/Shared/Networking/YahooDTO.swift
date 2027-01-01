@@ -200,6 +200,7 @@ public struct QuoteSummaryResponse: Decodable {
         public let shortPercentOfFloat: YValue?
         public let shortRatio: YValue?
         public let dateShortInterest: YValue?
+        public let mostRecentQuarter: YValue?
     }
 
     public struct FinancialData: Decodable {
@@ -211,5 +212,6 @@ public struct QuoteSummaryResponse: Decodable {
         public let recommendationKey: String?
         public let numberOfAnalystOpinions: YValue?
         public let targetMeanPrice: YValue?
+        public let financialCurrency: String?
     }
 }

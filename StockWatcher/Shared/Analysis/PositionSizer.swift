@@ -35,7 +35,12 @@ public enum PositionSizer {
         let dollarRisk = Double(shares) * riskPerShare
         let positionValue = Double(shares) * entry
         let rr: Double? = target.map { ($0 - entry) / riskPerShare }
-        let note = shares <= 0 ? "The stop is too far for your max risk — size would be 0." : nil
+        // The same line the Portfolio screen flags, so the two can't disagree.
+        let share = positionValue / account
+        let note: String? = shares <= 0 ? "The stop is too far for your max risk — size would be 0."
+            : share > PortfolioRisk.positionThreshold
+            ? "This is \(Fmt.percentFromFraction(share, decimals: 0)) of your account. The Portfolio screen flags any stock above \(Fmt.percentFromFraction(PortfolioRisk.positionThreshold, decimals: 0))."
+            : nil
         return PositionSizeResult(shares: shares, dollarRisk: dollarRisk,
                                   positionValue: positionValue, rewardRisk: rr, note: note)
     }

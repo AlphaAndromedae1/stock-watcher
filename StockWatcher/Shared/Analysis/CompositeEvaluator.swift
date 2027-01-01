@@ -38,16 +38,17 @@ public enum CompositeEvaluator {
                                                     analyst: 0.15, target: 0.05)
     }
 
+    /// The names describe today's readings. They aren't a forecast, since the score hasn't been tested against returns.
     public enum Band: Int, Sendable, CaseIterable {
         case veryBearish, bearish, mixed, bullish, veryBullish
 
         public var label: String {
             switch self {
-            case .veryBullish: return "Very Bullish"
-            case .bullish:     return "Bullish"
+            case .veryBullish: return "Very strong"
+            case .bullish:     return "Strong"
             case .mixed:       return "Mixed"
-            case .bearish:     return "Bearish"
-            case .veryBearish: return "Very Bearish"
+            case .bearish:     return "Weak"
+            case .veryBearish: return "Very weak"
             }
         }
     }

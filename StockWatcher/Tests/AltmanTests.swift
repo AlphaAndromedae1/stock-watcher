@@ -72,4 +72,12 @@ final class AltmanTests: XCTestCase {
                      pretax: 9, interest: nil)
         XCTAssertNil(Altman.zScore([y]))
     }
+
+    func testExclusionCoversDebtHeavyIndustriesAndUnknownSectors() {
+        XCTAssertNil(Altman.exclusion(sector: "Energy", industry: "Oil & Gas E&P"))
+        XCTAssertNotNil(Altman.exclusion(sector: "Energy", industry: "Oil & Gas Midstream"))
+        XCTAssertNotNil(Altman.exclusion(sector: "Utilities", industry: nil))
+        XCTAssertNotNil(Altman.exclusion(sector: "Financial Services", industry: nil))
+        XCTAssertNotNil(Altman.exclusion(sector: nil, industry: nil))
+    }
 }

@@ -96,16 +96,6 @@ extension MarketMood.Band {
     }
 }
 
-extension NewsTone.Label {
-    var color: Color {
-        switch self {
-        case .positive: return Pantone.emerald
-        case .mixed:    return Pantone.ultimateGray
-        case .negative: return Pantone.livingCoral
-        }
-    }
-}
-
 extension ChartSignal.Bias {
     var color: Color {
         switch self {

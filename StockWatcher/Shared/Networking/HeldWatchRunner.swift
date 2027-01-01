@@ -29,7 +29,12 @@ public enum HeldWatchRunner {
                 fundamentals = await YahooService.shared.fetchFundamentals(symbol: symbol)
                 series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
             }
-            let zone = series.flatMap { Altman.zScore(AnnualYears.build($0, maxYears: 1)) }?.zone
+            var zone = series.flatMap { Altman.zScore(AnnualYears.build($0, maxYears: 1)) }?.zone
+            // The profile costs a request, so it's read only when an alert could follow.
+            if zone == .distress {
+                let profile = await YahooService.shared.fetchProfile(symbol: symbol)
+                if Altman.exclusion(sector: profile.sector, industry: profile.industry) != nil { zone = nil }
+            }
 
             let result = HeldWatch.evaluate(symbol: symbol, previous: states[symbol], altmanZone: zone,
                                             inTopThird: HeldWatch.inTopThird(symbol: symbol, in: saved),

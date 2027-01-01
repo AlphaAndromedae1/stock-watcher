@@ -120,6 +120,15 @@ public enum Flow: Int, Codable, Sendable {
         case .distributing: return "Distributing"
         }
     }
+
+    /// The words on screen. `label` stays as it is, because the signal log stores it.
+    public var trendLabel: String {
+        switch self {
+        case .accumulating: return "Volume trend up"
+        case .neutral:      return "Volume trend flat"
+        case .distributing: return "Volume trend down"
+        }
+    }
 }
 
 /// The full technical evaluation for one symbol at one point in time.

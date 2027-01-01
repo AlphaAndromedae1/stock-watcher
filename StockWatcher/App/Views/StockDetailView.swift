@@ -126,6 +126,7 @@ struct StockDetailView: View {
         .sheet(isPresented: $showSizer) {
             PositionSizerSheet(
                 symbol: displaySymbol,
+                currency: model.quote?.currency,
                 entry: model.quote?.price ?? 0,
                 stop: TradePlanStore.shared.plan(for: model.symbol)?.stop,
                 target: TradePlanStore.shared.plan(for: model.symbol)?.target)
@@ -332,7 +333,7 @@ struct StockDetailView: View {
                 }
             }
             if let q = model.quote {
-                Text("\(q.exchange ?? "TSX") • \(q.currency ?? "CAD")")
+                Text("\(q.exchange ?? "TSX") • \(q.currency ?? "CAD") • \(q.asOf.formatted(date: .abbreviated, time: .shortened)), may be delayed")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -369,7 +370,7 @@ struct StockDetailView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity).frame(height: 150)
                 }
-                Text("Simulated from this stock's own ~1-year daily history (2,500 paths). The centre assumes no trend, so the median starts at today's price. The dashed line carries the past year's trend forward. Trade-plan odds use no trend. A range of outcomes, not a prediction — it can't foresee earnings, gaps or news.")
+                Text("Simulated from this stock's own ~1-year daily history (2,500 paths). The centre assumes no trend, so the median starts at today's price. The dashed line carries the past year's trend forward. Trade-plan odds use no trend. A range of outcomes, not a prediction — it can't foresee earnings, gaps or news. In a 20-year test, the 90% range held about 9 times in 10.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
@@ -384,7 +385,10 @@ struct StockDetailView: View {
             oddsCell("Median, past-year trend", "\(Fmt.price(trend)) (\(chg(trend)))")
             oddsCell("Likely (50%)", "\(Fmt.price(s.p25)) – \(Fmt.price(s.p75))")
             oddsCell("Range (90%)", "\(Fmt.price(s.p5)) – \(Fmt.price(s.p95))")
-            oddsCell("Ends 10%+ lower", Fmt.percentFromFraction(s.probDownTenPct))
+            // In the 20-year test, 3-month losses this size followed about 7% of readings under 5%, so a small figure
+            // would claim more than the test supports.
+            oddsCell("Ends 10%+ lower", model.simHorizon == 63 && s.probDownTenPct < 0.10
+                     ? "under 10%" : Fmt.percentFromFraction(s.probDownTenPct))
             oddsCell("Ends 10%+ higher", Fmt.percentFromFraction(s.probUpTenPct))
             if let pt = s.probTarget {
                 oddsCell("Target hit first", Fmt.percentFromFraction(pt))
@@ -493,9 +497,8 @@ struct StockDetailView: View {
                     }
                     HStack(spacing: 6) {
                         Image(systemName: rating.flow.systemImage).foregroundStyle(rating.flow.color)
-                        Text(rating.flow.label)
+                        Text(rating.flow.trendLabel)
                             .font(.caption.weight(.semibold)).foregroundStyle(rating.flow.color)
-                        Text("· money flow").font(.caption2).foregroundStyle(.secondary)
                     }
                     Text("Based on \(rating.allResults.count) indicators on daily data. Describes the recent trend, not what comes next.")
                         .font(.caption2)
@@ -671,7 +674,7 @@ struct StockDetailView: View {
     private func piotroskiSummary(_ p: PiotroskiScore) -> String {
         var text = "Nine yes/no tests of profitability, cash flow, leverage, liquidity, dilution and efficiency. A common reading is 8–9 strong and 0–2 weak."
         if p.computable < 9 {
-            text += " Tests without enough history are left out of the count."
+            text += " Tests without enough data are left out of the count."
         }
         return text
     }
@@ -804,7 +807,7 @@ struct StockDetailView: View {
             cashRow("Shareholder yield",
                     value: Fmt.percentFromFraction(c.shareholderYield, decimals: 1),
                     detail: "Dividends \(Fmt.bigNumber(c.dividends)) and buybacks \(Fmt.bigNumber(c.buybacks))\(unit), over a market value of \(Fmt.bigNumber(c.marketCap))\(unit)")
-            Text("Built from cash flow and share data, so it doesn't depend on how EBIT is defined. Informational only, and not part of the Stock Watcher Score.")
+            Text("Built from cash flow and share data, so it doesn't depend on how EBIT is defined. It covers the last full fiscal year, so later quarters can differ a lot. Informational only, and not part of the Stock Watcher Score.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
@@ -964,7 +967,7 @@ struct StockDetailView: View {
     }
 
     private func momentumDetail(_ q: QuantSnapshot) -> String {
-        var text = "About 11 months of price change, skipping the latest month. Momentum tends to persist, but it is not a guarantee."
+        var text = "About 11 months of price change, skipping the latest month. In the app's 20-year TSX test, it gave no clear edge."
         if let b = q.benchmarkMomentum {
             text += " \(YahooService.benchmark(for: model.symbol).name): \(Fmt.signedPercent(b * 100))."
         }
@@ -986,7 +989,8 @@ struct StockDetailView: View {
 
     private func withholdingValue(_ w: WithholdingNote) -> String {
         guard let drag = w.drag else { return "Varies" }
-        return drag > 0 ? "\(Fmt.percentFromFraction(drag, decimals: 2))/yr" : "None"
+        if drag > 0 { return "\(Fmt.percentFromFraction(drag, decimals: 2))/yr" }
+        return w.withheld ? "Usually claimable" : "None"
     }
 
     // MARK: Relative Strength (vs. market benchmark)
@@ -1051,9 +1055,9 @@ struct StockDetailView: View {
                     HStack {
                         Text("Earnings Trend").font(.headline)
                         Spacer()
-                        if let g = e.revenueTrend { trendBadge("Rev", g) }
+                        if let g = model.fundamentals.revenueGrowth { trendBadge("Revenue, yearly", g) }
                     }
-                    Text("Last \(e.quarters.count) reported quarters.")
+                    Text("Last \(e.quarters.count) reported quarters\(model.fundamentals.financialCurrency.map { ", in \($0)" } ?? ""). Yearly compares the latest quarter with the same one a year earlier.")
                         .font(.caption).foregroundStyle(.secondary)
 
                     if e.quarters.contains(where: { $0.revenue != nil }) {
@@ -1110,13 +1114,16 @@ struct StockDetailView: View {
                 Text("est \(Fmt.number(est))").font(.caption2.monospacedDigit()).foregroundStyle(.tertiary)
             }
             if let act = q.epsActual {
-                let beat = q.beatEstimate ?? true
+                // No estimate means nothing to beat, so no mark.
+                let beat = q.beatEstimate
                 HStack(spacing: 3) {
-                    Image(systemName: beat ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .font(.caption2)
+                    if let beat {
+                        Image(systemName: beat ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .font(.caption2)
+                    }
                     Text(Fmt.number(act)).font(.subheadline.monospacedDigit().bold())
                 }
-                .foregroundStyle(beat ? gainColor : lossColor)
+                .foregroundStyle(beat.map { $0 ? gainColor : lossColor } ?? Color.primary)
             }
         }
     }
@@ -1263,6 +1270,10 @@ struct StockDetailView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    if let quarter = model.fundamentals.mostRecentQuarter {
+                        Text("Company figures to \(Fmt.date(quarter))\(model.fundamentals.financialCurrency.map { ", reported in \($0)" } ?? "").")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     keyStats
                     keyDates
                     if !model.fundamentalChecks.isEmpty {
@@ -1366,20 +1377,14 @@ struct StockDetailView: View {
 
     @ViewBuilder
     private var newsCard: some View {
-        if !model.news.isEmpty {
+        if model.newsLoaded {
             Card {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("News").font(.headline)
-                        Spacer()
-                        if let tone = model.newsTone {
-                            HStack(spacing: 5) {
-                                Circle().fill(tone.label.color).frame(width: 7, height: 7)
-                                Text("Tone: \(tone.label.title)")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(tone.label.color)
-                            }
-                        }
+                    Text("News").font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if model.news.isEmpty {
+                        Text("No recent headlines name this company.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     ForEach(model.news) { item in
                         if let url = item.link {
@@ -1390,10 +1395,8 @@ struct StockDetailView: View {
                         }
                         if item.id != model.news.last?.id { Divider().opacity(0.4) }
                     }
-                    Text("Source: Yahoo Finance")
+                    Text("Source: Yahoo Finance. Only headlines that name the company are shown.")
                         .font(.caption2).foregroundStyle(.secondary)
-                    Text("Headline tone is on-device sentiment — informational only, not part of the score.")
-                        .font(.caption2).foregroundStyle(.tertiary)
                 }
             }
         }
@@ -1666,6 +1669,7 @@ struct TradePlanEditor: View {
 /// Sheet: risk-based position sizer.
 struct PositionSizerSheet: View {
     let symbol: String
+    let currency: String?
     let entry: Double
     let stop: Double?
     let target: Double?
@@ -1676,8 +1680,9 @@ struct PositionSizerSheet: View {
     @State private var entryText: String
     @State private var stopText: String
 
-    init(symbol: String, entry: Double, stop: Double?, target: Double?) {
+    init(symbol: String, currency: String?, entry: Double, stop: Double?, target: Double?) {
         self.symbol = symbol
+        self.currency = currency
         self.entry = entry
         self.stop = stop
         self.target = target
@@ -1706,7 +1711,7 @@ struct PositionSizerSheet: View {
                     money("Entry", $entryText)
                     money("Stop", $stopText)
                 }
-                Section("Result") {
+                Section {
                     let r = result
                     row("Shares", "\(r.shares)")
                     row("Position value", Fmt.price(r.positionValue))
@@ -1715,6 +1720,10 @@ struct PositionSizerSheet: View {
                     if let note = r.note {
                         Text(note).font(.caption).foregroundStyle(.orange)
                     }
+                } header: {
+                    Text("Result")
+                } footer: {
+                    Text("All amounts are in \(currency ?? "the stock's own currency"), so enter your account size and max risk in it too. If the price gaps past your stop, you can lose more than the risk shown.")
                 }
             }
             .navigationTitle("Position Sizer")

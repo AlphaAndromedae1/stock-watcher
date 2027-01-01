@@ -25,7 +25,7 @@ public struct PiotroskiTest: Equatable, Sendable, Identifiable {
 public struct PiotroskiScore: Equatable, Sendable {
     /// Tests passed.
     public let score: Int
-    /// Tests with enough history to be judged, out of nine.
+    /// Tests with enough data to be judged, out of nine.
     public let computable: Int
     public let tests: [PiotroskiTest]
     /// The fiscal year-end this score describes.
@@ -53,6 +53,14 @@ public enum Piotroski {
         func num(_ y: AnnualYear?, _ key: String) -> Double? {
             y?.values[key]
         }
+
+        // One measure for both years, so a switch of measure can't pass for a change in the company.
+        func key(_ preferred: String, or fallback: String, in years: [AnnualYear?]) -> String {
+            years.allSatisfy { num($0, preferred) != nil } ? preferred : fallback
+        }
+        let revenueKey = key("annualTotalRevenue", or: "annualOperatingRevenue", in: [t, p])
+        // shortcut: year-end counts aren't split-adjusted, so a split can read as new shares. Adjust if that shows up.
+        let sharesKey = key("annualDilutedAverageShares", or: "annualOrdinarySharesNumber", in: [t, p])
 
         // Return on beginning-of-year assets, as Piotroski defines ROA.
         func roa(_ y: AnnualYear?, begin: AnnualYear?) -> Double? {
@@ -90,14 +98,14 @@ public enum Piotroski {
         }
 
         func grossMargin(_ y: AnnualYear?) -> Double? {
-            guard let gp = num(y, "annualGrossProfit"), let rev = num(y, "annualTotalRevenue"), rev > 0 else {
+            guard let gp = num(y, "annualGrossProfit"), let rev = num(y, revenueKey), rev > 0 else {
                 return nil
             }
             return gp / rev
         }
 
         func assetTurnover(_ y: AnnualYear?, begin: AnnualYear?) -> Double? {
-            guard let rev = num(y, "annualTotalRevenue"), let ta = num(begin, "annualTotalAssets"), ta > 0 else {
+            guard let rev = num(y, revenueKey), let ta = num(begin, "annualTotalAssets"), ta > 0 else {
                 return nil
             }
             return rev / ta
@@ -125,7 +133,7 @@ public enum Piotroski {
         func make(_ id: String, _ title: String, _ pass: Bool?, _ detail: String) -> PiotroskiTest {
             guard let pass else {
                 return PiotroskiTest(id: id, title: title, outcome: .unavailable,
-                                     detail: "Needs more years of history")
+                                     detail: "Not reported, or needs more years of history")
             }
             return PiotroskiTest(id: id, title: title, outcome: pass ? .pass : .fail, detail: detail)
         }
@@ -142,8 +150,8 @@ public enum Piotroski {
         let gmPrior = grossMargin(p)
         let atNow = assetTurnover(t, begin: p)
         let atPrior = assetTurnover(p, begin: pp)
-        let sharesNow = num(t, "annualDilutedAverageShares")
-        let sharesPrior = num(p, "annualDilutedAverageShares")
+        let sharesNow = num(t, sharesKey)
+        let sharesPrior = num(p, sharesKey)
 
         let t1 = make("profitability", "Return on assets is positive", roaNow.map { $0 > 0 },
                       "ROA \(pct(roaNow)) on beginning-of-year assets")
@@ -158,7 +166,7 @@ public enum Piotroski {
         let t6 = make("liquidity-up", "Current ratio improved", higher(crNow, crPrior),
                       "Current ratio \(ratio(crNow)) vs \(ratio(crPrior))")
         let t7 = make("no-dilution", "No new shares issued", atMost(sharesNow, sharesPrior),
-                      "Diluted shares \(money(sharesNow)) vs \(money(sharesPrior))")
+                      "\(sharesKey == "annualDilutedAverageShares" ? "Diluted shares" : "Shares") \(money(sharesNow)) vs \(money(sharesPrior))")
         let t8 = make("margin-up", "Gross margin improved", higher(gmNow, gmPrior),
                       "Gross margin \(pct(gmNow)) vs \(pct(gmPrior))")
         let t9 = make("turnover-up", "Asset turnover improved", higher(atNow, atPrior),

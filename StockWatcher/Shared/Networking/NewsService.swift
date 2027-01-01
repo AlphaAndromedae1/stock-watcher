@@ -14,7 +14,7 @@ public struct NewsItem: Identifiable, Equatable, Sendable {
 }
 
 /// Fetches recent headlines for a symbol from Yahoo Finance's RSS feed.
-/// Best-effort: returns [] on any failure.
+/// Best-effort: returns nil on any failure.
 public final class NewsService: @unchecked Sendable {
     public static let shared = NewsService()
 
@@ -26,30 +26,30 @@ public final class NewsService: @unchecked Sendable {
         session = URLSession(configuration: config)
     }
 
-    public func fetch(symbol: String, limit: Int = 8) async -> [NewsItem] {
+    /// Every headline in the feed, in Yahoo's order. `NewsFilter` picks the ones to show.
+    public func fetch(symbol: String) async -> [NewsItem]? {
         let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? symbol
         guard let url = URL(string:
             "https://feeds.finance.yahoo.com/rss/2.0/headline?s=\(encoded)&region=US&lang=en-US")
-        else { return [] }
+        else { return nil }
 
         var req = URLRequest(url: url)
         req.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
         let data: Data
         do {
             let (reply, response) = try await session.data(for: req)
-            guard let http = response as? HTTPURLResponse else { return [] }
+            guard let http = response as? HTTPURLResponse else { return nil }
             guard (200...299).contains(http.statusCode) else {
                 DebugLog.shared.record(.warning, category: "news", "Headlines returned HTTP \(http.statusCode) for \(symbol)")
-                return []
+                return nil
             }
             data = reply
         } catch {
             DebugLog.shared.record(.error, category: "news", "Headlines failed for \(symbol): \(error.localizedDescription)")
-            return []
+            return nil
         }
 
-        let parser = RSSParser()
-        return Array(parser.parse(data).prefix(limit))
+        return RSSParser().parse(data)
     }
 }
 

@@ -64,7 +64,7 @@ struct MagicFormulaCard: View {
             Text("Top \(top.count), best first. The combined rank adds the earnings-yield rank and the return-on-capital rank.")
                 .font(.caption).foregroundStyle(.secondary)
             if top.contains(where: { MagicFormula.isGoldMiner($0.symbol) }) {
-                Text("Gold miners rank high because 2025 gold prices lifted their earnings. Those earnings can fall as gold moves.")
+                Text("Gold miners' earnings move with the gold price, so they rank high after gold has been strong and can drop back with it.")
                     .font(.caption).foregroundStyle(Pantone.marigold)
             }
             ForEach(Array(top.enumerated()), id: \.element.id) { index, row in
@@ -99,7 +99,7 @@ struct MagicFormulaCard: View {
                 Text(row.name)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if MagicFormula.isGoldMiner(row.symbol) {
-                    Text("Gold miner: earnings reflect 2025 gold prices, a cycle high")
+                    Text("Gold miner: earnings move with the gold price")
                         .font(.caption2).foregroundStyle(Pantone.marigold)
                 }
                 if row.ebitEstimated == true {

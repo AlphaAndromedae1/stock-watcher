@@ -51,6 +51,26 @@ final class PiotroskiTests: XCTestCase {
         XCTAssertEqual(score?.score ?? -1, 6)
     }
 
+    /// Yahoo reports year-end shares and operating revenue for TSX names instead of diluted shares and total revenue.
+    /// The score is the same with them. When only one year has diluted shares, both years use the year-end count.
+    func testFallbackMeasuresAreUsedForBothYears() {
+        func swapped(_ year: AnnualYear, keepDiluted: Double? = nil) -> AnnualYear {
+            var values = year.values
+            values["annualOrdinarySharesNumber"] = values.removeValue(forKey: "annualDilutedAverageShares")
+            values["annualOperatingRevenue"] = values.removeValue(forKey: "annualTotalRevenue")
+            values["annualDilutedAverageShares"] = keepDiluted
+            return AnnualYear(asOf: year.asOf, values: values)
+        }
+        let t = year("2025-12-31", ni: 10, ta: 100, cfo: 15, debt: 20, ca: 30, cl: 20, shares: 100, rev: 200, gp: 80)
+        let p = year("2024-12-31", ni: 8, ta: 90, cfo: 12, debt: 25, ca: 25, cl: 20, shares: 100, rev: 180, gp: 70)
+        let pp = year("2023-12-31", ni: 6, ta: 80, cfo: 9, debt: 30, ca: 24, cl: 20, shares: 105, rev: 160, gp: 56)
+
+        let score = Piotroski.score([swapped(t, keepDiluted: 120), swapped(p), swapped(pp)])
+        XCTAssertEqual(score?.score ?? -1, 8)
+        XCTAssertEqual(score?.computable ?? -1, 9)
+        XCTAssertEqual(score?.tests.first { $0.id == "no-dilution" }?.outcome, .pass)
+    }
+
     func testNoYearsGivesNoScore() {
         XCTAssertNil(Piotroski.score([]))
     }

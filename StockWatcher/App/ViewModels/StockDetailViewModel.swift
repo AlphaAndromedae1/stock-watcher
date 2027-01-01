@@ -53,7 +53,8 @@ final class StockDetailViewModel: ObservableObject {
     var holding: Holding? { HoldingsStore.combined(rows)[symbol] }
     @Published var scoreHistory: [ScoreSample] = []
     @Published var news: [NewsItem] = []
-    @Published var newsTone: NewsTone?
+    /// True once Yahoo has answered, so an empty list can say so rather than hide the card.
+    @Published var newsLoaded = false
     @Published var sim: MonteCarloResult?
     @Published var simHorizon: Int = 63      // 21=1M, 63=3M, 252=1Y
 
@@ -107,8 +108,10 @@ final class StockDetailViewModel: ObservableObject {
     }
 
     func loadNews() async {
-        news = await NewsService.shared.fetch(symbol: symbol)
-        newsTone = NewsSentiment.analyze(news)
+        guard let items = await NewsService.shared.fetch(symbol: symbol) else { return }
+        news = NewsFilter.pick(items, symbol: symbol,
+                               name: TSXCatalog.name(for: symbol) ?? quote?.shortName ?? name)
+        newsLoaded = true
     }
 
     func setRange(_ newRange: ChartRange) {
@@ -195,6 +198,8 @@ final class StockDetailViewModel: ObservableObject {
             let peerMap = await service.fetchPeerTrailingPEs(symbols: info.symbols)
             peerPEs = Array(peerMap.values)
         }
+        let settings = SettingsStore.shared
+        let markedForeign = settings.foreignMarks[settings.tickerLinks[symbol] ?? symbol]
         quant = QuantMetrics.snapshot(
             symbol: symbol,
             candles: ratingCandles,
@@ -207,7 +212,8 @@ final class StockDetailViewModel: ObservableObject {
             isFund: profile?.isFund ?? false,
             sectorName: peerInfo?.sector,
             peerPEs: peerPEs,
-            account: SettingsStore.shared.taxAccount)
+            account: SettingsStore.shared.taxAccount,
+            canadianCompany: markedForeign == false || (markedForeign == nil && profile?.country == "Canada"))
 
         // The fundamentals checks compare the P/E with the sector median, so they wait for the peer lookup.
         // Company checks and the health score don't apply to a fund. Its dividend fields are shown, not scored.
@@ -229,11 +235,12 @@ final class StockDetailViewModel: ObservableObject {
         } else if let series = await service.fetchAnnualSeries(symbol: symbol) {
             let years = AnnualYears.build(series)
             piotroski = Piotroski.score(years)
-            altman = Altman.zScore(years)
+            let exclusion = Altman.exclusion(sector: profile?.sector, industry: profile?.industry)
+            altman = exclusion == nil ? Altman.zScore(years) : nil
             piotroskiNote = piotroski == nil ? "Not enough annual history to score." : nil
-            altmanNote = altman == nil
+            altmanNote = exclusion ?? (altman == nil
                 ? "This company doesn't report the pre-tax income and interest expense needed for EBIT in the latest year."
-                : nil
+                : nil)
             // Convert statement amounts once, and share the result between the cash yields and factors.
             let conversion = await statementFactor(series: series)
             let cash = cashYieldsFor(series: series, conversion: conversion)

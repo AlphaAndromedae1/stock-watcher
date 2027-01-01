@@ -60,6 +60,20 @@ public enum Altman {
     /// Other income at or above this share of EBIT flags the reading as distorted.
     public static let distortionThreshold = 0.2
 
+    /// Why the zones don't fit this kind of company, or nil when they do. Utilities, REITs, pipelines and telecoms carry
+    /// heavy debt against steady income, so healthy ones land in "distress" (Fortis and Enbridge both do).
+    public static func exclusion(sector: String?, industry: String?) -> String? {
+        guard let sector else { return "The company's sector is unavailable, so applicability couldn't be checked." }
+        if sector == "Financial Services" {
+            return "Not applicable to banks and insurers. Their leverage and liquidity don't read like an operating company's."
+        }
+        if ["Utilities", "Real Estate"].contains(sector)
+            || ["Oil & Gas Midstream", "Telecom Services"].contains(industry ?? "") {
+            return "Not shown for utilities, REITs, pipelines and telecoms. They carry heavy debt against steady income, so this score calls healthy ones distressed."
+        }
+        return nil
+    }
+
     /// Scores the latest fiscal year (`years` newest first). Returns nil when pre-tax
     /// income is missing for that year, or EBIT can't be built even from the shared EBIT rule.
     public static func zScore(_ years: [AnnualYear]) -> AltmanScore? {
