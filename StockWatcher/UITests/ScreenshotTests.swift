@@ -129,6 +129,20 @@ final class ScreenshotTests: XCTestCase {
                 attach(app, name: "\(name)-\(look)-open-group")
             }
             app.navigationBars.buttons.element(boundBy: 0).tap()
+            // The one sample stock with company figures.
+            app.staticTexts["CNQ"].firstMatch.tap()
+            let changes = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The direction'")).firstMatch
+            XCTAssertTrue(changes.waitForExistence(timeout: 60), "How often the trend changed did not show")
+            scroll(to: app.staticTexts["Technical Rating"], in: app)
+            attach(app, name: "10c-\(look)-trend-changes")
+            for (group, title, name) in [("Business quality", "Fundamentals", "10d"), ("Price and outlook", "Earnings Trend", "10e")] {
+                scroll(to: app.staticTexts[group], in: app)
+                app.staticTexts[group].tap()
+                scroll(to: app.staticTexts[title], in: app)
+                XCTAssertTrue(app.staticTexts[title].exists, "\(title) did not show")
+                attach(app, name: "\(name)-\(look)-company")
+            }
+            app.navigationBars.buttons.element(boundBy: 0).tap()
             app.staticTexts["Risk, dividends, tax checks and trade log"].firstMatch.tap()
             XCTAssertTrue(app.staticTexts["Risk"].waitForExistence(timeout: 60), "The risk card did not load")
             attach(app, name: "11-\(look)-portfolio")

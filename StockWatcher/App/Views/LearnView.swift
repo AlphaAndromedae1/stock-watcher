@@ -228,6 +228,7 @@ enum LearnContent {
     static let ratingTopic = Topic(title: "How this app's rating works", icon: "chart.bar.fill", points: [
         "The **Technical Rating** aggregates 13 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Up, Down or Neutral; the votes are averaged and bucketed into **Strong downtrend → Strong uptrend**.",
         "**Short-term and long-term trend** are separate from the rating. Short-term compares the price and its 10-day average with the 20-day average. Long-term compares the price and its 50-day average with the 200-day average. Both above is **Up**, both below is **Down**, and anything else is **Mixed**. They describe where the price has been, and aren't a reason to buy or sell.",
+        "**The rating's direction changes often.** On this app's TSX stocks from 2006 to 2026 it changed about 50 times a year per stock, and about 7 in 10 of those changes went back within 10 trading days. The stock page shows how often it changed lately.",
         "It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting.",
         "**It describes, it doesn't predict.** In a 20-year test on this app's TSX stocks, stocks rated an uptrend did no better over the next month than stocks rated a downtrend. Possible Outcomes, which shows how far a price could move, held up better in the same kind of test."
     ])

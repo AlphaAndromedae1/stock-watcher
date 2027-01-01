@@ -128,6 +128,7 @@ public struct QuoteSummaryResponse: Decodable {
                 public let date: String?        // "1Q2024"
                 public let actual: YValue?
                 public let estimate: YValue?
+                public let reportedDate: YValue?
             }
         }
 
@@ -207,6 +208,9 @@ public struct QuoteSummaryResponse: Decodable {
         public let shortPercentOfFloat: YValue?
         public let shortRatio: YValue?
         public let dateShortInterest: YValue?
+        public let sharesShort: YValue?
+        public let sharesShortPriorMonth: YValue?
+        public let sharesShortPreviousMonthDate: YValue?
         public let mostRecentQuarter: YValue?
     }
 

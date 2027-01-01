@@ -35,6 +35,7 @@ final class StockDetailViewModel: ObservableObject {
     @Published var earnings: EarningsHistory?
     @Published var relativeStrength: RelativeStrength?
     @Published var chartSignals: [ChartSignal] = []
+    @Published private(set) var trendChanges: TrendChanges?
     @Published var quant: QuantSnapshot?
     @Published var piotroski: PiotroskiScore?
     /// Why there is no Piotroski score (not applicable, unavailable, or not enough history).
@@ -73,7 +74,7 @@ final class StockDetailViewModel: ObservableObject {
     }
 
     /// The latest split in the past year, from the one-year chart. `quote` can come from a shorter chart that misses it.
-    private var lastSplit: Date?
+    private(set) var lastSplit: Date?
 
     private let service = YahooService.shared
 
@@ -177,6 +178,7 @@ final class StockDetailViewModel: ObservableObject {
             ratingCandles = candles
             lastSplit = meta.lastSplit.map { Date(timeIntervalSince1970: $0) }
             chartSignals = ChartSignalScanner.scan(finished)
+            Task { trendChanges = await Task.detached { TrendChanges.scan(finished) }.value }
             if quote == nil || range == .fiveYear {
                 quote = YahooService.quote(from: meta, fallbackSymbol: symbol, candles: candles)
             }

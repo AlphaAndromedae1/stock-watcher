@@ -702,7 +702,8 @@ public final class YahooService: @unchecked Sendable {
             let prev = byLabel[label]
             byLabel[label] = EarningsHistory.Quarter(
                 label: label, revenue: prev?.revenue, earnings: prev?.earnings,
-                epsActual: row.actual?.raw, epsEstimate: row.estimate?.raw)
+                epsActual: row.actual?.raw, epsEstimate: row.estimate?.raw,
+                reportedDate: row.reportedDate?.raw.flatMap { $0 > 0 ? dayAnchored($0) : nil })
         }
 
         h.quarters = order.compactMap { byLabel[$0] }
@@ -852,6 +853,9 @@ public final class YahooService: @unchecked Sendable {
         f.shortPercentOfFloat = r.defaultKeyStatistics?.shortPercentOfFloat?.raw
         f.shortRatio = r.defaultKeyStatistics?.shortRatio?.raw
         f.shortInterestDate = dayDate(r.defaultKeyStatistics?.dateShortInterest?.raw)
+        f.sharesShort = r.defaultKeyStatistics?.sharesShort?.raw
+        f.sharesShortPrior = r.defaultKeyStatistics?.sharesShortPriorMonth?.raw
+        f.sharesShortPriorDate = dayDate(r.defaultKeyStatistics?.sharesShortPreviousMonthDate?.raw)
         f.insiderNetShares = r.netSharePurchaseActivity?.netShares?.raw
         return f
     }

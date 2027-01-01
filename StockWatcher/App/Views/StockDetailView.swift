@@ -498,6 +498,11 @@ struct StockDetailView: View {
                         Text(rating.flow.trendLabel)
                             .font(.caption.weight(.semibold)).foregroundStyle(rating.flow.color)
                     }
+                    if let changes = model.trendChanges {
+                        Text(changes.text)
+                            .font(.caption).foregroundStyle(.soft)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Text("Based on \(rating.allResults.count) indicators on daily data. Describes the recent trend, not what comes next.")
                         .font(.caption2)
                         .foregroundStyle(.soft)
@@ -1157,6 +1162,16 @@ struct StockDetailView: View {
     }
 
     private func epsRow(_ q: EarningsHistory.Quarter) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            epsFigures(q)
+            let notes = [q.surpriseText, q.reportedDate.map { "reported \(Fmt.date($0))" }].compactMap { $0 }
+            if !notes.isEmpty {
+                Text(notes.joined(separator: ", ")).font(.caption2).foregroundStyle(.soft)
+            }
+        }
+    }
+
+    private func epsFigures(_ q: EarningsHistory.Quarter) -> some View {
         HStack(spacing: 8) {
             Text(q.label).font(.caption.monospacedDigit())
                 .frame(width: 58, alignment: .leading).foregroundStyle(.soft)
@@ -1386,8 +1401,10 @@ struct StockDetailView: View {
             stat("Beta", Fmt.number(f.beta))
             stat("52w high", Fmt.price(f.fiftyTwoWeekHigh))
             stat("52w low", Fmt.price(f.fiftyTwoWeekLow))
-            stat("Short % float", Fmt.percentFromFraction(f.shortPercentOfFloat))
-            stat("Short ratio", Fmt.number(f.shortRatio, decimals: 1))
+            if let short = f.shortPercentOfFloat { stat("Short % float", Fmt.percentFromFraction(short)) }
+            if let shares = f.sharesShort { stat("Shares short", Fmt.bigNumber(shares)) }
+            if let change = f.sharesShortChange(lastSplit: model.lastSplit) { stat("Since last month", Fmt.signedPercent(change * 100)) }
+            if let ratio = f.shortRatio { stat("Days to cover", Fmt.number(ratio, decimals: 1)) }
             if let asOf = f.shortInterestDate { stat("Short as of", Fmt.date(asOf)) }
         }
     }

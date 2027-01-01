@@ -61,6 +61,9 @@ public struct Fundamentals: Equatable, Codable, Sendable {
     public var shortPercentOfFloat: Double? // fraction of float sold short
     public var shortRatio: Double?          // days-to-cover
     public var shortInterestDate: Date?     // as of when Yahoo reported the short figures
+    public var sharesShort: Double?
+    public var sharesShortPrior: Double?    // the same count about a month earlier
+    public var sharesShortPriorDate: Date?
     public var financialCurrency: String?   // currency the company reports in, e.g. "USD" for Barrick
     public var mostRecentQuarter: Date?     // end of the latest quarter the figures cover
     public var insiderNetShares: Double?    // net insider shares bought(+)/sold(-), ~6mo
@@ -68,6 +71,16 @@ public struct Fundamentals: Equatable, Codable, Sendable {
     public var country: String?             // Yahoo's address country, only when the request asks for the profile
 
     public init() {}
+
+    /// The change in shares short since the earlier report, as a fraction. Nil when the stock split after that report,
+    /// because the two counts are then in different shares.
+    public func sharesShortChange(lastSplit: Date?) -> Double? {
+        guard let now = sharesShort, let prior = sharesShortPrior, prior > 0 else { return nil }
+        if let lastSplit {
+            guard let sharesShortPriorDate, lastSplit < sharesShortPriorDate else { return nil }
+        }
+        return now / prior - 1
+    }
 
     public var isEmpty: Bool {
         marketCap == nil && trailingPE == nil && forwardPE == nil && priceToBook == nil

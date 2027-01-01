@@ -137,8 +137,24 @@ final class SampleDataProtocol: URLProtocol {
             return (200, chartJSON(symbol: symbol, range: query["range"] ?? "1mo", interval: query["interval"] ?? "1d"),
                     "application/json")
         }
+        // One stock has company figures, so the pictures show short interest and earnings. The rest stay unavailable.
+        if path == "/v1/test/getcrumb" { return (200, Data("sample".utf8), "text/plain") }
+        if path == "/v10/finance/quoteSummary/CNQ.TO" { return (200, Data(companyJSON.utf8), "application/json") }
         return (404, Data(), "text/plain")
     }
+
+    /// Made-up figures in the shape Yahoo sends, including its text percentages and empty objects.
+    private static let companyJSON = """
+    {"quoteSummary":{"result":[{
+      "defaultKeyStatistics":{"priceToBook":{"raw":1.9},"shortPercentOfFloat":{},"shortRatio":{"raw":2.4},"sharesShort":{"raw":21400000},
+        "sharesShortPriorMonth":{"raw":18900000},"dateShortInterest":{"raw":1794787200},"sharesShortPreviousMonthDate":{"raw":1792108800}},
+      "earnings":{"earningsChart":{"quarterly":[
+        {"date":"4Q2025","actual":{"raw":0.82},"estimate":{"raw":0.86},"surprisePct":"-4.65","reportedDate":{"raw":1772717400}},
+        {"date":"1Q2026","actual":{"raw":1.04},"estimate":{"raw":0.97},"surprisePct":"7.22","reportedDate":{"raw":1778160600}},
+        {"date":"2Q2026","actual":{"raw":0.03},"estimate":{"raw":-0.02},"surprisePct":"250","reportedDate":{"raw":1786023000}},
+        {"date":"3Q2026","actual":{"raw":0.91},"estimate":{"raw":0.91},"surprisePct":"0","reportedDate":{"raw":1793889000}}]}}
+    }]}}
+    """
 
     // MARK: Chart
 
