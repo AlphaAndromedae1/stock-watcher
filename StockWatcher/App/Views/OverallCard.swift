@@ -31,7 +31,7 @@ struct OverallCard: View {
                     .prominentButton()
                 }
                 DisclosureGroup("How it's scored") { explanation }.font(.caption)
-                Text("Not advice. From June 2023 to December 2026, the top third of this ranking did about as well as all the stocks together. That's too short to show whether it works, and most first places went to a bank or insurer.")
+                Text("Not advice. A past test can't tell whether this works. From June 2023 to December 2026 the top third beat all the stocks together by about 2.5 points a year after costs, but shuffled rankings did as well about one time in five. An earlier version of the scoring, tested on the same months, was about 1 point ahead. Most first places went to a bank or insurer.")
                     .font(.caption2).foregroundStyle(.soft)
             }
         }

@@ -87,8 +87,8 @@ public struct OverallRanking: Codable, Equatable, Sendable {
 }
 
 /// Ranks every TSX catalog name on four ideas that count equally: trend, cheapness, quality and steadiness.
-/// The rule was fixed before any result was seen. Over 43 months to December 2026 the top third showed no clear edge over
-/// all the stocks, so don't tune the rule to that test.
+/// The rule was fixed before its result was seen. Over 43 months to December 2026 the top third's lead over all the stocks
+/// was within what shuffled rankings reach (18% did as well). It was the second version run on those months, so don't tune the rule to that test.
 ///
 /// - Each ratio is used once, so price momentum or a low price can't count twice, as it would in an average of
 ///   the trend list, the Magic Formula and the factor ranking. The same income can still feed two ideas.
