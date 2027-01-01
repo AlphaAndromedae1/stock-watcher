@@ -3,11 +3,13 @@ import BackgroundTasks
 
 /// The signal log: what has been logged on this phone, the last run, a run in the foreground, the upload, and the export.
 struct SignalLogView: View {
-    @State private var summary = SignalLogStore.shared.summary()
-    @State private var lastRun = SignalLogStore.shared.status()
-    @State private var lastUpload = SignalUploader.lastStatus(directory: SignalLogStore.shared.directory)
+    // `reload()` fills these in when the screen opens. Settings builds this view on every redraw, so reading the log here
+    // would read all of it each time a slider moves.
+    @State private var summary = SignalLogStore.Summary(days: 0, rows: 0, bytes: 0)
+    @State private var lastRun: SignalLogStatus?
+    @State private var lastUpload: UploadStatus?
     @State private var exportFile: URL?
-    @State private var hasToken = SignalUploadToken.load() != nil
+    @State private var hasToken = false
     @State private var tokenText = ""
     @ObservedObject private var activity = SignalLogActivity.shared
     /// The earliest time iOS may start the queued run. Nil when none is queued.
