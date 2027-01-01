@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A semicircular "speedometer" gauge: five colored zones from Strong Sell to
-/// Strong Buy with a needle at the summary position.
+/// A semicircular "speedometer" gauge: five colored zones from Strong downtrend to
+/// Strong uptrend with a needle at the summary position.
 struct RatingGaugeView: View {
     let average: Double          // -1 … 1
     let recommendation: Recommendation
@@ -27,7 +27,7 @@ struct RatingGaugeView: View {
                 let cx = size.width / 2
                 let cy = size.height - 2
 
-                // Zones (left -> right = Strong Sell -> Strong Buy).
+                // Zones (left -> right = Strong downtrend -> Strong uptrend).
                 for i in 0..<5 {
                     var p = Path()
                     p.addArc(center: CGPoint(x: cx, y: cy),
@@ -59,23 +59,23 @@ struct RatingGaugeView: View {
             .frame(maxWidth: 240)
 
             HStack {
-                Text("Sell").foregroundStyle(Recommendation.sell.color)
+                Text("Down").foregroundStyle(Recommendation.sell.color)
                 Spacer()
-                Text("Neutral").foregroundStyle(.secondary)
+                Text("Mixed").foregroundStyle(.secondary)
                 Spacer()
-                Text("Buy").foregroundStyle(Recommendation.buy.color)
+                Text("Up").foregroundStyle(Recommendation.buy.color)
             }
             .font(.caption2.weight(.medium))
             .frame(maxWidth: 240)
 
-            Text(recommendation.label)
+            Text(recommendation.trendLabel)
                 .font(.title2.bold())
                 .foregroundStyle(recommendation.color)
                 .padding(.top, 2)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Technical rating: \(recommendation.label)")
+        .accessibilityLabel("Technical rating: \(recommendation.trendLabel)")
     }
 }
 

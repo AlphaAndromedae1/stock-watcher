@@ -6,11 +6,12 @@ public enum Signal: Int, Codable, Sendable {
     case neutral = 0
     case sell = -1
 
+    /// What the screens show. A vote describes direction; it isn't advice.
     public var label: String {
         switch self {
-        case .buy: return "Buy"
+        case .buy: return "Up"
         case .neutral: return "Neutral"
-        case .sell: return "Sell"
+        case .sell: return "Down"
         }
     }
 }
@@ -23,6 +24,7 @@ public enum Recommendation: Int, Codable, Sendable, CaseIterable {
     case buy = 1
     case strongBuy = 2
 
+    /// The signal log's wording, which the scoring scripts read. Screens use `trendLabel`.
     public var label: String {
         switch self {
         case .strongSell: return "Strong Sell"
@@ -30,6 +32,28 @@ public enum Recommendation: Int, Codable, Sendable, CaseIterable {
         case .neutral: return "Neutral"
         case .buy: return "Buy"
         case .strongBuy: return "Strong Buy"
+        }
+    }
+
+    /// What the screens show. In a 20-year replay the rating matched the recent trend but didn't predict returns.
+    public var trendLabel: String {
+        switch self {
+        case .strongSell: return "Strong downtrend"
+        case .sell: return "Downtrend"
+        case .neutral: return "Mixed"
+        case .buy: return "Uptrend"
+        case .strongBuy: return "Strong uptrend"
+        }
+    }
+
+    /// For one group of indicators, which leans a way without being a trend by itself.
+    public var leanLabel: String {
+        switch self {
+        case .strongSell: return "Strongly down"
+        case .sell: return "Down"
+        case .neutral: return "Mixed"
+        case .buy: return "Up"
+        case .strongBuy: return "Strongly up"
         }
     }
 

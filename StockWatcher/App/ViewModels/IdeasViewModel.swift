@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 /// Scans the TSX catalog's technical ratings and ranks them to surface
-/// algorithmic "recommended buys", and loads the overall market mood.
+/// the strongest trends, and loads the overall market mood.
 @MainActor
 final class IdeasViewModel: ObservableObject {
 
@@ -33,7 +33,7 @@ final class IdeasViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var progress: Double = 0
     @Published var lastUpdated: Date?
-    /// Why the list is missing, old or incomplete. A failed load must not read as "nothing is rated a buy".
+    /// Why the list is missing, old or incomplete. A failed load must not read as "nothing is in an uptrend".
     @Published var loadProblem: String?
 
     private enum Evaluation: Sendable {
@@ -51,8 +51,8 @@ final class IdeasViewModel: ObservableObject {
     private let service = YahooService.shared
     private var hasLoaded = false
 
-    /// Stocks our ranking rates as buys, best-first.
-    var recommendedBuys: [Idea] {
+    /// Stocks rated an uptrend, strongest first.
+    var uptrends: [Idea] {
         ideas.filter { $0.recommendation == .buy || $0.recommendation == .strongBuy }
     }
 

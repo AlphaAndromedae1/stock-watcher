@@ -30,13 +30,14 @@ struct StockDetailView: View {
                 if let error = model.errorMessage, model.rating == nil {
                     errorCard(error)
                 }
-                // The verdict and chart first, then the things you hold, then reference material that opens on tap.
+                // The range of outcomes first, since it's the part that held up when tested. Then the scores and chart,
+                // the things you hold, and reference material that opens on tap.
                 Group {
+                    oddsCard
                     if model.composite != nil { scoreCard }
                     ratingCard
                     chartCard
                     chartSignalsCard
-                    oddsCard
                     positionCard
                     planCard
                     alertsCard
@@ -148,9 +149,9 @@ struct StockDetailView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
 
-                Toggle("Notify on Buy signal", isOn: ratingBinding(.ratingBuy))
+                Toggle("Notify when in an uptrend", isOn: ratingBinding(.ratingBuy))
                     .font(.subheadline)
-                Toggle("Notify on Sell signal", isOn: ratingBinding(.ratingSell))
+                Toggle("Notify when in a downtrend", isOn: ratingBinding(.ratingSell))
                     .font(.subheadline)
 
                 let priceAlerts = alerts.filter { $0.kind == .priceAbove || $0.kind == .priceBelow || $0.kind == .drawdownBelow }
@@ -361,6 +362,10 @@ struct StockDetailView: View {
                     let plan = TradePlanStore.shared.plan(for: model.symbol)
                     FanChartView(result: s, target: plan?.target, stop: plan?.stop)
                     oddsStats(s)
+                } else if !model.isLoadingRating && model.ratingCandles.count <= 30 {
+                    // MonteCarlo needs more than 30 closes, so there's no result to wait for.
+                    Text(model.ratingCandles.isEmpty ? "Price history didn't load." : "Not enough price history yet.")
+                        .font(.caption).foregroundStyle(.secondary)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).frame(height: 150)
                 }
@@ -427,7 +432,7 @@ struct StockDetailView: View {
                             .foregroundStyle(.secondary)
                     }
                     scoreTrend(c.band.color)
-                    Text("A weighted blend of the signals below — research aid, not advice.")
+                    Text("A weighted blend of the signals below — research aid, not advice. The full score hasn't been tested against past returns.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -492,7 +497,7 @@ struct StockDetailView: View {
                             .font(.caption.weight(.semibold)).foregroundStyle(rating.flow.color)
                         Text("· money flow").font(.caption2).foregroundStyle(.secondary)
                     }
-                    Text("Based on \(rating.allResults.count) indicators on daily data.")
+                    Text("Based on \(rating.allResults.count) indicators on daily data. Describes the recent trend, not what comes next.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -510,11 +515,12 @@ struct StockDetailView: View {
     private func subRating(_ title: String, _ group: RatingGroup) -> some View {
         VStack(spacing: 3) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(group.recommendation.label)
+            Text(group.recommendation.leanLabel)
                 .font(.subheadline.bold())
                 .foregroundStyle(group.recommendation.color)
-            Text("\(group.buyCount)B · \(group.neutralCount)N · \(group.sellCount)S")
+            Text("\(group.buyCount) up · \(group.neutralCount) neutral · \(group.sellCount) down")
                 .font(.caption2.monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -577,7 +583,7 @@ struct StockDetailView: View {
                 HStack {
                     Text(title).font(.headline)
                     Spacer()
-                    Text(group.recommendation.label)
+                    Text(group.recommendation.leanLabel)
                         .font(.subheadline.bold())
                         .foregroundStyle(group.recommendation.color)
                 }

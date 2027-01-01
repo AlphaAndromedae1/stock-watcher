@@ -85,9 +85,9 @@ final class NotificationManager: @unchecked Sendable {
         case .priceBelow:
             return price <= alert.threshold ? "\(alert.symbolDisplay) is \(Fmt.price(price)) — at or below your \(Fmt.price(alert.threshold)) alert." : nil
         case .ratingBuy:
-            return (rec == .buy || rec == .strongBuy) ? "\(alert.symbolDisplay) technical rating is now \(rec.label)." : nil
+            return (rec == .buy || rec == .strongBuy) ? "\(alert.symbolDisplay) technical rating is now \(rec.trendLabel)." : nil
         case .ratingSell:
-            return (rec == .sell || rec == .strongSell) ? "\(alert.symbolDisplay) technical rating is now \(rec.label)." : nil
+            return (rec == .sell || rec == .strongSell) ? "\(alert.symbolDisplay) technical rating is now \(rec.trendLabel)." : nil
         }
     }
 

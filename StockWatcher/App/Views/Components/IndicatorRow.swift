@@ -33,14 +33,14 @@ struct IndicatorRow: View {
     }
 }
 
-/// Buy / Neutral / Sell tally bar for a rating group.
+/// Down / Neutral / Up tally bar for a rating group.
 struct TallyRow: View {
     let group: RatingGroup
     var body: some View {
         HStack(spacing: 16) {
-            tally("Sell", group.sellCount, Recommendation.sell.color)
+            tally("Down", group.sellCount, Recommendation.sell.color)
             tally("Neutral", group.neutralCount, Recommendation.neutral.color)
-            tally("Buy", group.buyCount, Recommendation.buy.color)
+            tally("Up", group.buyCount, Recommendation.buy.color)
         }
     }
 

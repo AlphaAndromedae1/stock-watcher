@@ -17,7 +17,7 @@ struct IdeasView: View {
                     if let mood = model.mood {
                         MarketMoodCard(mood: mood)
                     }
-                    recommendedCard
+                    trendsCard
                     MagicFormulaCard(model: magic)
                     FactorUniverseCard(model: factors)
                     TrackingCard(model: tracking)
@@ -83,16 +83,16 @@ struct IdeasView: View {
         .scrollClipDisabled() // tiles run to the screen's edge instead of being cut at the padding
     }
 
-    private var recommendedCard: some View {
-        let buys = model.recommendedBuys
+    private var trendsCard: some View {
+        let uptrends = model.uptrends
         return Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label("Recommended Buys", systemImage: "sparkles")
+                    Label("Strongest trends", systemImage: "sparkles")
                         .font(.headline)
                     Spacer()
-                    if !buys.isEmpty {
-                        Text("\(buys.count)")
+                    if !uptrends.isEmpty {
+                        Text("\(uptrends.count)")
                             .font(.caption.bold())
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.quaternary, in: Capsule())
@@ -113,26 +113,26 @@ struct IdeasView: View {
                     .padding(.vertical, 8)
                 } else if model.ideas.isEmpty {
                     EmptyView() // nothing loaded: the note above says why
-                } else if buys.isEmpty {
+                } else if uptrends.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("No buy-rated TSX names right now.")
+                        Text("No TSX names in an uptrend right now.")
                             .font(.subheadline.weight(.medium))
                         Text("The technical trend is weak across the board — often a cautious or falling market. Check back, or pull to refresh.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
-                    Text("Highest technical ratings across the TSX right now, best first.")
+                    Text("TSX stocks with the strongest recent uptrend, strongest first.")
                         .font(.caption).foregroundStyle(.secondary)
                     Text("In a 20-year test, these ratings didn't predict the next month's returns.")
                         .font(.caption).foregroundStyle(.secondary)
-                    ForEach(Array(buys.enumerated()), id: \.element.id) { index, idea in
+                    ForEach(Array(uptrends.enumerated()), id: \.element.id) { index, idea in
                         NavigationLink {
                             StockDetailView(symbol: idea.entry.symbol, name: idea.entry.name)
                         } label: {
                             ideaRow(idea)
                         }
                         .buttonStyle(.plain)
-                        if index < buys.count - 1 {
+                        if index < uptrends.count - 1 {
                             Divider().opacity(0.4)
                         }
                     }
@@ -184,7 +184,7 @@ struct IdeasView: View {
     }
 
     private func recommendationPill(_ rec: Recommendation) -> some View {
-        Text(rec.label)
+        Text(rec.trendLabel)
             .font(.caption2.weight(.bold))
             .foregroundStyle(.white)
             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -193,7 +193,7 @@ struct IdeasView: View {
     }
 
     private var disclaimer: some View {
-        Text("“Recommended” means a strong algorithmic technical rating — momentum/trend only, not a fundamental or advice-based recommendation. Market data is delayed. Always do your own research.")
+        Text("“Strongest trends” ranks stocks by technical rating — recent momentum only, not fundamentals or a recommendation to buy. Market data is delayed. Always do your own research.")
             .font(.caption2)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)

@@ -107,7 +107,7 @@ struct WatchlistView: View {
         ContentUnavailableView {
             Label("No stocks yet", systemImage: "chart.line.uptrend.xyaxis")
         } description: {
-            Text("Add TSX-listed stocks to track their price and get a buy/sell rating.")
+            Text("Add TSX-listed stocks to track their price and see their trend rating.")
         } actions: {
             Button("Add a stock") { showingSearch = true }
                 .buttonStyle(.borderedProminent)

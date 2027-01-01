@@ -37,8 +37,8 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
         switch kind {
         case .priceAbove: return "Price at/above \(Fmt.price(threshold))"
         case .priceBelow: return "Price at/below \(Fmt.price(threshold))"
-        case .ratingBuy:  return "Rating turns Buy"
-        case .ratingSell: return "Rating turns Sell"
+        case .ratingBuy:  return "Rated an uptrend"
+        case .ratingSell: return "Rated a downtrend"
         case .drawdownBelow: return "Down \(Fmt.percentFromFraction(abs(threshold), decimals: 0)) or more from its 1-year high"
         }
     }

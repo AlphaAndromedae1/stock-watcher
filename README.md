@@ -1,21 +1,21 @@
 # Stock Watcher
 
-An iOS 17 app that gives a **TradingView‑style buy / sell evaluation** for a stock
+An iOS 17 app that gives a **TradingView‑style trend rating** for a stock
 (with a focus on the **Toronto Stock Exchange**) plus a **lightweight home‑ and
 lock‑screen widget** for tracking your watchlist at a glance.
 
 - **Technical rating** — 13 oscillators + up to 15 moving averages aggregated into
-  **Strong Sell → Strong Buy**, the same methodology TradingView's "Technicals" uses.
+  **Strong downtrend → Strong uptrend**, the same methodology TradingView's "Technicals" uses.
 - **Stock Watcher Score** — a custom 0–100 composite blending technicals, fundamentals,
   analyst consensus and target upside, shown on the detail screen *and* in the widget.
-- **Ideas tab** — scans the TSX catalog and surfaces algorithmic **Recommended Buys**,
-  ranked best-first.
+- **Ideas tab** — scans the TSX catalog and lists the **Strongest trends**,
+  strongest first.
 - **Market Mood** — a VIX "fear gauge" read with a calm→panic band, on the
   Ideas tab and in the widget header.
 - **Holdings & P/L** — enter shares + average cost to track gains/losses on the detail
   screen and watchlist.
 - **Price & rating alerts** — local notifications (checked via background refresh) when a
-  price is crossed, a rating turns Buy/Sell, or market fear (VIX) spikes.
+  price is crossed, a stock is rated an uptrend or downtrend, or market fear (VIX) spikes.
 - **Charts** — line or candlestick price chart with RSI(14) and MACD(12,26,9) subpanels.
 - **Market overview** — TSX Composite, S&P 500, WTI oil, gold and USD/CAD strip.
 - **News & key dates** — recent headlines (Yahoo RSS) plus next earnings and ex-dividend dates.
@@ -123,7 +123,7 @@ scripts/                      bootstrap.sh, make_icon.py, ExportOptions sample
 ## How the rating is computed
 
 On ~1 year of **daily** candles, each indicator casts a vote
-(Buy `+1` / Neutral `0` / Sell `-1`) using TradingView's rules:
+(Up `+1` / Neutral `0` / Down `-1`) using TradingView's rules:
 
 - **Oscillators (13):** RSI, Stochastic %K, CCI, ADX (+DI/−DI), Awesome Oscillator,
   Momentum, MACD, Stochastic RSI, Williams %R, Ultimate Oscillator, Bull Bear Power,
@@ -132,7 +132,8 @@ On ~1 year of **daily** candles, each indicator casts a vote
   VWMA(20), Hull MA(9).
 
 Votes are averaged per group and overall, then bucketed:
-`avg ≥ 0.5` Strong Buy · `≥ 0.1` Buy · `> −0.1` Neutral · `> −0.5` Sell · else Strong Sell.
+`avg ≥ 0.5` Strong uptrend · `≥ 0.1` Uptrend · `> −0.1` Mixed · `> −0.5` Downtrend · else Strong downtrend.
+The signal log keeps the older words (Strong Buy … Strong Sell), which the scripts in `scripts/signal-log` read.
 Indicators that can't be computed from the available history are skipped, not counted.
 
 ## Data source & limitations

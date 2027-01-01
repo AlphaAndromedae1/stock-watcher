@@ -17,13 +17,19 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["TSX Watchlist"].waitForExistence(timeout: 30), "The watchlist did not appear")
         attach(app, name: "01-watchlist")
 
-        // Stock detail for RY, scrolled to the Possible Outcomes card.
+        // Stock detail for RY, from the top down to the reference groups.
         app.staticTexts["RY"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["RY"].waitForExistence(timeout: 30), "The RY detail screen did not open")
 
-        // The top of the detail screen: the score and technical rating before any scrolling.
-        XCTAssertTrue(app.staticTexts["Technical Rating"].waitForExistence(timeout: 60), "The technical rating did not load")
+        // The top of the detail screen: Possible Outcomes comes first.
+        XCTAssertTrue(app.staticTexts["Possible Outcomes"].waitForExistence(timeout: 60), "The outcomes card did not load")
+        let rating = app.staticTexts["Technical Rating"]
+        XCTAssertTrue(rating.waitForExistence(timeout: 60), "The technical rating did not load")
+        XCTAssertTrue(app.staticTexts["Range (90%)"].waitForExistence(timeout: 30), "The simulated range did not load")
         attach(app, name: "02a-stock-detail-top")
+
+        scroll(to: rating, in: app)
+        attach(app, name: "02-stock-detail-rating")
 
         // The collapsed reference groups, below the chart.
         let groups = app.staticTexts["Business quality"]
@@ -32,10 +38,6 @@ final class ScreenshotTests: XCTestCase {
             attach(app, name: "02b-stock-detail-groups")
         }
 
-        let outcomes = app.staticTexts["Possible Outcomes"]
-        XCTAssertTrue(outcomes.waitForExistence(timeout: 60), "The outcomes card did not load")
-        scroll(to: outcomes, in: app)
-        attach(app, name: "02-stock-detail-outcomes")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Portfolio, from the link at the top of the watchlist.
@@ -46,7 +48,7 @@ final class ScreenshotTests: XCTestCase {
 
         // Ideas tab.
         app.tabBars.buttons["Ideas"].tap()
-        XCTAssertTrue(app.staticTexts["Recommended Buys"].waitForExistence(timeout: 60), "Recommended Buys did not load")
+        XCTAssertTrue(app.staticTexts["Strongest trends"].waitForExistence(timeout: 60), "Strongest trends did not load")
         attach(app, name: "04-ideas")
     }
 
@@ -56,13 +58,13 @@ final class ScreenshotTests: XCTestCase {
         app.launchArguments = ["-UITestSampleData", "-UITestClassicCards"]
         app.launch()
         app.tabBars.buttons["Ideas"].tap()
-        XCTAssertTrue(app.staticTexts["Recommended Buys"].waitForExistence(timeout: 60), "Recommended Buys did not load")
+        XCTAssertTrue(app.staticTexts["Strongest trends"].waitForExistence(timeout: 60), "Strongest trends did not load")
         attach(app, name: "05-ideas-classic-dark")
         app.swipeUp()
         attach(app, name: "06-ideas-classic-dark-scrolled")
     }
 
-    /// With no market data, Ideas says so instead of claiming nothing is rated a buy.
+    /// With no market data, Ideas says so instead of claiming nothing is in an uptrend.
     func testIdeasWithNoDataSaysItCouldNotLoad() {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestSampleData", "-UITestNoData"]
@@ -70,7 +72,7 @@ final class ScreenshotTests: XCTestCase {
         app.tabBars.buttons["Ideas"].tap()
         let note = app.staticTexts["Couldn't load the ratings. Check your connection, then pull to refresh."]
         XCTAssertTrue(note.waitForExistence(timeout: 60), "The failed load was not reported")
-        XCTAssertFalse(app.staticTexts["No buy-rated TSX names right now."].exists)
+        XCTAssertFalse(app.staticTexts["No TSX names in an uptrend right now."].exists)
         attach(app, name: "07-ideas-no-data")
     }
 

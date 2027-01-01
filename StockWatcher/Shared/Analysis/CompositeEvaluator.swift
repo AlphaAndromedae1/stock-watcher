@@ -76,7 +76,7 @@ public enum CompositeEvaluator {
         if let t = technical {
             let s = clamp((t.summaryAverage + 1) / 2 * 100)
             comps.append(Component(label: "Technicals", score: s, weight: weights.technical,
-                                   detail: t.summary.label))
+                                   detail: t.summary.trendLabel))
         }
 
         if let h = FundamentalAnalyzer.healthScore(fundamentals, peerMedianPE: peerMedianPE) {

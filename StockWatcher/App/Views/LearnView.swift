@@ -150,7 +150,7 @@ enum LearnContent {
         ]),
         Topic(title: "Timing & sentiment (secondary)", icon: "clock.fill", points: [
             "**Technicals** (trend, moving averages, RSI/MACD) help with *entry timing* — they don't tell you if the business is good.",
-            "**Use them as a tiebreaker,** not the whole decision. This app's buy/sell gauge is a technical signal.",
+            "**Use them as a tiebreaker,** not the whole decision. This app's trend gauge is a technical reading.",
             "**Beware the news cycle:** price already reflects what everyone knows. Edge comes from a differentiated, well-reasoned view."
         ]),
         Topic(title: "Chart signals — objective, not patterns", icon: "waveform.path.ecg", points: [
@@ -224,10 +224,11 @@ enum LearnContent {
         let topics: [Topic]
     }
 
-    /// How the app's buy/sell gauge works, shown as a topic.
+    /// How the app's trend gauge works, shown as a topic.
     static let ratingTopic = Topic(title: "How this app's rating works", icon: "gauge.with.needle", points: [
-        "The **buy/sell gauge** aggregates 13 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Buy, Sell or Neutral; the votes are averaged and bucketed into **Strong Sell → Strong Buy**.",
-        "It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting."
+        "The **trend gauge** aggregates 13 oscillators (RSI, MACD, Stochastic, CCI, ADX and more) and up to 15 moving averages into a single reading — the same methodology TradingView uses. Each indicator votes Up, Down or Neutral; the votes are averaged and bucketed into **Strong downtrend → Strong uptrend**.",
+        "It is a **momentum/trend signal computed from price only**. It does *not* read the balance sheet. Pair it with the **Fundamentals** section and the checklist above before acting.",
+        "**It describes, it doesn't predict.** In a 20-year test on this app's TSX stocks, stocks rated an uptrend did no better over the next month than stocks rated a downtrend. Possible Outcomes, which shows how far a price could move, held up better in the same kind of test."
     ])
 
     /// The screen's sections, in reading order. Topics are looked up by title.

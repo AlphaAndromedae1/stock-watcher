@@ -29,6 +29,13 @@ final class SignalLogStoreTests: XCTestCase {
         return text.split(separator: "\n").map(String.init)
     }
 
+    /// The screens say "uptrend", but the log's words must stay as they are: the scoring scripts group by them.
+    func testTheLogKeepsItsRatingWords() {
+        XCTAssertEqual(Recommendation.allCases.map(\.label), ["Strong Sell", "Sell", "Neutral", "Buy", "Strong Buy"])
+        XCTAssertEqual(Recommendation.allCases.map(\.trendLabel),
+                       ["Strong downtrend", "Downtrend", "Mixed", "Uptrend", "Strong uptrend"])
+    }
+
     func testLastLoggedDateIsTheNewestAcrossMonths() {
         store.append([row("2026-12-01", "RY.TO"), row("2026-11-30", "RY.TO"), row("2026-11-30", "TD.TO")])
         XCTAssertEqual(store.lastLoggedDates(), ["RY.TO": "2026-12-01", "TD.TO": "2026-11-30"])
