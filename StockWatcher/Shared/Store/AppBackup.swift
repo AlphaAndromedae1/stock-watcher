@@ -46,8 +46,6 @@ public struct AppBackup: Codable, Equatable, Sendable {
     public var rankings: [RankingSnapshot]
     public var settings: Settings
 
-    private static let rankingSources = ["magic", "factor", "overall"]
-
     private static func group(_ defaults: UserDefaults?) -> UserDefaults {
         defaults ?? UserDefaults(suiteName: WatchlistStore.appGroupID) ?? .standard
     }
@@ -82,7 +80,7 @@ public struct AppBackup: Codable, Equatable, Sendable {
             plans: try read([String: TradePlan].self, TradePlanStore.key, "trade plans") ?? [:],
             alerts: try read([PriceAlert].self, AlertStore.key, "alerts") ?? [],
             scores: scores,
-            rankings: rankingSources.flatMap { rankings.snapshots(source: $0) },
+            rankings: RankingTracking.sources.flatMap { rankings.snapshots(source: $0) },
             settings: Settings(
                 accountSize: store.accountSize, maxRiskPerTrade: store.maxRiskPerTrade, taxAccount: store.taxAccount,
                 tickerLinks: store.tickerLinks, foreignMarks: store.foreignMarks,
@@ -103,7 +101,7 @@ public struct AppBackup: Codable, Equatable, Sendable {
         guard let backup = try? JSONDecoder().decode(AppBackup.self, from: data),
               backup.settings.weights.map({ $0.count == 4 }) ?? true,
               // The source and month become a file name, so only the app's own forms are accepted.
-              backup.rankings.allSatisfy({ rankingSources.contains($0.source)
+              backup.rankings.allSatisfy({ RankingTracking.sources.contains($0.source)
                   && $0.month.range(of: "^[0-9]{4}-[0-9]{2}\\z", options: .regularExpression) != nil })
         else { throw Problem.notABackup }
         return backup

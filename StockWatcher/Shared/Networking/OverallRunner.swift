@@ -33,7 +33,7 @@ public enum OverallRunner {
         }
         let ranking = OverallScreen.rank(inputs)
         // A run with too much missing isn't saved, so it can't replace the day's good one.
-        guard ranking.isComplete else { return ranking }
+        guard ranking.isComplete, usdToCad != nil else { return ranking }
         DataCache.shared.save(ranking, key: cacheKey)
         // The first run of each month is that month's cohort, followed forward by the track record.
         RankingHistoryStore.shared.recordIfNeeded(

@@ -48,12 +48,14 @@ public enum FactorUniverseRunner {
         }
 
         let ranking = FactorScreen.rank(inputs)
+        // Clear out anything else the app has stopped using.
+        _ = DataCache.shared.purge(olderThan: 7 * 24 * 60 * 60)
+        // Volatility needs the year of prices, so it shows whether they loaded.
+        guard RankingTracking.isComplete(loaded: inputs.map { $0.statementsAvailable && $0.volatility != nil }, usdToCad: usdToCad) else { return ranking }
         DataCache.shared.save(ranking, key: cacheKey)
         // The first run of each month is that month's cohort, followed forward by the track record.
         RankingHistoryStore.shared.recordIfNeeded(
             source: "factor", names: ranking.rows.map { TrackedName(symbol: $0.symbol, rank: $0.rank) })
-        // Clear out anything else the app has stopped using.
-        _ = DataCache.shared.purge(olderThan: 7 * 24 * 60 * 60)
         return ranking
     }
 

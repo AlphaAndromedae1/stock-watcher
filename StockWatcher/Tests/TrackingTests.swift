@@ -153,6 +153,24 @@ final class TrackingTests: XCTestCase {
         XCTAssertEqual(store.snapshots(source: "magic").map { $0.month }, ["2026-06", "2026-07"])
     }
 
+    /// The monthly run starts only what this month still lacks.
+    func testMissingSourcesStartOverEachMonth() {
+        let store = temporaryStore()
+        XCTAssertEqual(store.missingSources(now: date(2026, 6, 3)), ["magic", "factor", "overall"])
+        store.recordIfNeeded(source: "magic", names: names, takenAt: date(2026, 6, 3))
+        XCTAssertEqual(store.missingSources(now: date(2026, 6, 28)), ["factor", "overall"])
+        XCTAssertEqual(store.missingSources(now: date(2026, 7, 2)), ["magic", "factor", "overall"])
+    }
+
+    /// A saved cohort can't be replaced, so a run with a quarter of it missing doesn't count.
+    func testAThinRunIsNotComplete() {
+        let three = [true, true, true, false], two = [true, true, false, false]
+        XCTAssertTrue(RankingTracking.isComplete(loaded: three, usdToCad: 1.4))
+        XCTAssertFalse(RankingTracking.isComplete(loaded: two, usdToCad: 1.4))
+        XCTAssertFalse(RankingTracking.isComplete(loaded: three, usdToCad: nil), "US-dollar companies drop out")
+        XCTAssertFalse(RankingTracking.isComplete(loaded: [], usdToCad: 1.4))
+    }
+
     func testSourcesAreKeptApart() {
         let store = temporaryStore()
         store.recordIfNeeded(source: "magic", names: names, takenAt: date(2026, 6, 3))

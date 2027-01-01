@@ -164,6 +164,9 @@ final class ScreenshotTests: XCTestCase {
             scroll(to: app.staticTexts["Backup"], in: app)
             XCTAssertTrue(app.buttons["Save a backup"].exists, "The backup section did not show")
             attach(app, name: "15-\(look)-settings-backup")
+            scroll(to: app.staticTexts["Updates"], in: app)
+            XCTAssertTrue(app.buttons["Check for updates"].exists, "The update section did not show")
+            attach(app, name: "16-\(look)-settings-updates")
             app.terminate()
         }
     }

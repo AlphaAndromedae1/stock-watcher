@@ -46,6 +46,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DD \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            BUILD_RUN_ID="$GITHUB_RUN_ID" \
             clean build
 
       # The debug symbols are more than half of the app, and a plain build leaves them in. They're kept beside the IPA
@@ -84,6 +85,8 @@ jobs:
           APP=$(find build/DD/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
           if [ -z "$APP" ]; then echo "No .app produced by the build"; exit 1; fi
           echo "Packaging: $APP"
+          # Without its own build number, the installed app could never find an update.
+          [ "$(/usr/libexec/PlistBuddy -c "Print :BuildRunID" "$APP/Info.plist")" = "$GITHUB_RUN_ID" ]
           rm -rf build/ipa
           mkdir -p build/ipa/Payload
           cp -R "$APP" build/ipa/Payload/

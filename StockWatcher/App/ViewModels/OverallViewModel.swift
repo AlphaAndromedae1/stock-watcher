@@ -1,9 +1,12 @@
 import Foundation
 import Combine
 
-/// Shows the overall ranking and runs it on request.
+/// Shows the overall ranking. It runs on request, and once a month for the track record.
 @MainActor
 final class OverallViewModel: ObservableObject {
+    /// One for the whole app, so the monthly run and the card can't both run it.
+    static let shared = OverallViewModel()
+
     @Published private(set) var ranking: OverallRanking?
     @Published private(set) var isRunning = false
     @Published private(set) var progress: Double = 0

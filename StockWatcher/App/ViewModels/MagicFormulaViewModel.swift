@@ -2,9 +2,12 @@ import Foundation
 import Combine
 
 /// Shows the Magic Formula ranking and runs it on request. Results are cached for a
-/// day, and a run only starts when the user asks for one.
+/// day. A run starts when the user asks for one, and once a month for the track record.
 @MainActor
 final class MagicFormulaViewModel: ObservableObject {
+    /// One for the whole app, so the monthly run and the card can't both run it.
+    static let shared = MagicFormulaViewModel()
+
     @Published private(set) var ranking: MagicRanking?
     @Published private(set) var isRunning = false
     @Published private(set) var progress: Double = 0

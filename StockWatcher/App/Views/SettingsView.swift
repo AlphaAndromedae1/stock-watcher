@@ -181,6 +181,8 @@ struct SettingsView: View {
                     Text("Each day's ratings, saved on this phone for scoring later. Export it to share.")
                 }
 
+                UpdateSection()
+
                 Section("About") {
                     HStack {
                         Text("Version")
@@ -229,7 +231,40 @@ struct SettingsView: View {
     static var versionString: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "\(v) (\(b))"
+        return "\(v) (\(AppRelease.installed.map(String.init) ?? b))"
+    }
+}
+
+/// Looks for a newer build, and hands it to TrollStore Lite to install.
+private struct UpdateSection: View {
+    @ObservedObject private var model = AppUpdateModel.shared
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            Button {
+                if let build = model.available {
+                    openURL(AppRelease.installLink(build))
+                } else {
+                    Task { await model.check() }
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.available == nil ? "Check for updates" : "Install the update")
+                    if let status = model.status {
+                        Text(status).font(.caption).foregroundStyle(.soft)
+                    }
+                }
+            }
+            .disabled(model.isChecking)
+            .cardRow(first: true)
+            Link("Open the download page", destination: AppRelease.page)
+                .cardRow(last: true)
+        } header: {
+            Text("Updates")
+        } footer: {
+            Text("The app looks for a new version once a day. TrollStore Lite installs it after you confirm. If Magnifier opens instead, turn on URL Scheme Enabled in TrollStore Lite's settings.")
+        }
     }
 }
 

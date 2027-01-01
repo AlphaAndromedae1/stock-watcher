@@ -2,9 +2,12 @@ import Foundation
 import Combine
 
 /// Shows the factor ranking of the TSX universe and runs it on request. Results are cached for a
-/// day, and a run only starts when the user asks for one.
+/// day. A run starts when the user asks for one, and once a month for the track record.
 @MainActor
 final class FactorUniverseViewModel: ObservableObject {
+    /// One for the whole app, so the monthly run and the card can't both run it.
+    static let shared = FactorUniverseViewModel()
+
     @Published private(set) var ranking: FactorRanking?
     @Published private(set) var isRunning = false
     @Published private(set) var progress: Double = 0

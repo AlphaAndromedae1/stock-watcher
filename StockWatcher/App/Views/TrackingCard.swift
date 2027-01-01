@@ -10,11 +10,11 @@ struct TrackingCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Ranking track record", systemImage: "chart.line.uptrend.xyaxis")
                     .font(.headline)
-                Text("Each month's ranking is saved and followed forward. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and holds many more of them. Saved on this phone only, so deleting the app erases it. Settings › Backup saves a copy.")
+                Text("The first time you open the app each month, the three rankings run by themselves, and each is saved and followed forward. Keep the app open until they finish. A run that couldn't load enough stocks isn't saved, and is tried again later. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and holds many more of them. Saved on this phone only, so deleting the app erases it. Settings › Backup saves a copy.")
                     .font(.caption).foregroundStyle(.soft)
 
                 if model.cohorts.isEmpty {
-                    Text("No rankings saved yet. Run Ranks highest overall, the Magic Formula or the factor ranking, and this month's ranking is saved.")
+                    Text("No rankings saved yet.")
                         .font(.caption).foregroundStyle(.soft)
                 } else {
                     ForEach(model.cohorts) { cohort in

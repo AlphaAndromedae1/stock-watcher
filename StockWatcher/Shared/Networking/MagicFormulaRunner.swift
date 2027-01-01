@@ -50,9 +50,10 @@ public enum MagicFormulaRunner {
         let ranking = MagicFormula.rank(inputs)
         // Clear out anything else the app has stopped using.
         _ = DataCache.shared.purge(olderThan: 7 * 24 * 60 * 60)
-        // A run that ranks too few names is shown with its exclusion reasons, but not saved. Saving it would replace
+        // A run that loads or ranks too few names is shown with its exclusion reasons, but not saved. Saving it would replace
         // the day's good ranking, and the held-name top third the alerts compare against.
-        guard MagicFormula.isUsable(ranking) else { return ranking }
+        guard MagicFormula.isUsable(ranking),
+              RankingTracking.isComplete(loaded: inputs.map { $0.statementsAvailable && $0.price != nil }, usdToCad: usdToCad) else { return ranking }
         DataCache.shared.save(ranking, key: cacheKey)
         // The first run of each month is that month's cohort, followed forward by the track record.
         RankingHistoryStore.shared.recordIfNeeded(

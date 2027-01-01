@@ -3,9 +3,9 @@ import UIKit
 
 struct IdeasView: View {
     @StateObject private var model = IdeasViewModel()
-    @StateObject private var magic = MagicFormulaViewModel()
-    @StateObject private var factors = FactorUniverseViewModel()
-    @StateObject private var overall = OverallViewModel()
+    @ObservedObject private var magic = MagicFormulaViewModel.shared
+    @ObservedObject private var factors = FactorUniverseViewModel.shared
+    @ObservedObject private var overall = OverallViewModel.shared
     @StateObject private var tracking = TrackingViewModel()
 
     var body: some View {

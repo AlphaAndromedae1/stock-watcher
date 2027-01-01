@@ -17,6 +17,7 @@ settings:
   base:
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
+    BUILD_RUN_ID: ""                  # CI sets it, so an installed app can tell which build it is
     DEVELOPMENT_TEAM: ""              # <-- put your Apple Team ID here
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"

@@ -59,6 +59,12 @@ public final class RankingHistoryStore: @unchecked Sendable {
             .sorted { $0.month < $1.month }
     }
 
+    /// The rankings with no cohort yet in the month of `now`.
+    public func missingSources(now: Date = Date()) -> [String] {
+        let month = RankingTracking.month(of: now)
+        return RankingTracking.sources.filter { source in !snapshots(source: source).contains { $0.month == month } }
+    }
+
     /// Adds a cohort from a backup. If that month is already saved, the earlier run stays, since the first run of a
     /// month is the cohort.
     func restore(_ snapshot: RankingSnapshot) throws {

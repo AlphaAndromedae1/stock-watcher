@@ -19,6 +19,16 @@ public enum RankingTracking {
     /// The TSX composite, shown as a secondary comparison. Its weighting is not the universe's.
     public static let benchmarkSymbol = "XIC.TO"
 
+    /// Every ranking that is saved and followed, in the order the app runs them. The overall ranking needs the most
+    /// figures, so it goes last and can't hold up the others.
+    public static let sources = ["magic", "factor", "overall"]
+
+    /// Whether enough loaded for a run to stand as the month's cohort, which a later run can't replace. Three quarters of
+    /// the stocks must have loaded, and without the exchange rate the companies that report in US dollars drop out.
+    public static func isComplete(loaded: [Bool], usdToCad: Double?) -> Bool {
+        usdToCad != nil && !loaded.isEmpty && loaded.filter { $0 }.count * 4 >= loaded.count * 3
+    }
+
     // MARK: Months ("yyyy-MM")
 
     /// Toronto, like the trade days, so a snapshot taken on the evening of 31 December lands in December.
