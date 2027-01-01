@@ -31,7 +31,7 @@ struct OverallCard: View {
                     .prominentButton()
                 }
                 DisclosureGroup("How it's scored") { explanation }.font(.caption)
-                Text("Not advice. This combination hasn't been tested against past returns, and in a 20-year test the trend ratings didn't predict the next month's.")
+                Text("Not advice. From June 2023 to December 2026, the top third of this ranking did about as well as all the stocks together. That's too short to show whether it works, and most first places went to a bank or insurer.")
                     .font(.caption2).foregroundStyle(.soft)
             }
         }
