@@ -162,9 +162,15 @@ final class ScreenshotTests: XCTestCase {
         // Small, slow swipes in either direction, until the title sits near the top of the screen. The chart and its
         // key are then below it in the screenshot. Large swipes overshot the card and never came back to it.
         var lastTop: CGFloat?
-        for _ in 0..<60 {
+        for step in 0..<60 {
             guard element.exists else {
-                app.swipeUp(velocity: .slow)
+                // A list drops rows that are off screen, so a title can be passed without being seen. Each drag is a third
+                // of the screen with no coasting, down the page and then back. It runs along the right margin, where a
+                // slider or button can't take it.
+                let down = (step / 15).isMultiple(of: 2)
+                let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.7))
+                let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.35))
+                (down ? low : high).press(forDuration: 0.05, thenDragTo: down ? high : low, withVelocity: .default, thenHoldForDuration: 0.1)
                 continue
             }
             let top = element.frame.minY
