@@ -68,19 +68,26 @@ final class WatchlistViewModel: ObservableObject {
         // One intraday request per symbol gives both an accurate *daily* quote
         // and the closes for the row's sparkline (so the app matches the widget).
         let service = self.service
-        let results = await withTaskGroup(of: (String, Quote, [Double])?.self) { group -> [(String, Quote, [Double])] in
+        let (results, failures) = await withTaskGroup(of: Result<(String, Quote, [Double])?, Error>.self) { group -> ([(String, Quote, [Double])], Int) in
             for symbol in symbols {
                 group.addTask {
-                    guard let res = try? await service.fetchCandles(symbol: symbol, range: .oneDay),
-                          !res.candles.isEmpty else { return nil }
+                    let res: (candles: [Candle], meta: ChartResponse.Meta)
+                    do { res = try await service.fetchCandles(symbol: symbol, range: .oneDay) } catch { return .failure(error) }
+                    guard !res.candles.isEmpty else { return .success(nil) } // no trades yet today, which isn't a failure
                     let q = YahooService.quote(from: res.meta, fallbackSymbol: symbol, candles: res.candles)
                     let spark = res.candles.map(\.close).filter { $0.isFinite }
-                    return (symbol, q, Array(spark.suffix(60)))
+                    return .success((symbol, q, Array(spark.suffix(60))))
                 }
             }
             var out: [(String, Quote, [Double])] = []
-            for await r in group { if let r { out.append(r) } }
-            return out
+            var failures = 0
+            for await r in group {
+                switch r {
+                case .success(let row): if let row { out.append(row) }
+                case .failure: failures += 1
+                }
+            }
+            return (out, failures)
         }
 
         for (sym, q, spark) in results {
@@ -93,8 +100,8 @@ final class WatchlistViewModel: ObservableObject {
         }
         // A cancelled refresh didn't fail, so it leaves the line as it was.
         if !Task.isCancelled {
-            missed = symbols.count - results.count
-            refreshFailed = results.isEmpty
+            missed = failures
+            refreshFailed = failures == symbols.count
         }
         usdToCad = await rate?.usdToCad ?? usdToCad
         isLoading = false
