@@ -68,12 +68,13 @@ public enum MagicFormulaRunner {
     }
 
     /// Fetches one name's statements and price, then builds its inputs.
-    static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?, refresh: Bool) async -> MagicInputs {
+    /// `withoutOneOffs` is for the overall ranking. The Magic Formula itself keeps reported income.
+    static func loadInputs(_ entry: TSXCatalog.Entry, usdToCad: Double?, refresh: Bool, withoutOneOffs: Bool = false) async -> MagicInputs {
         let symbol = entry.symbol
         let series = await YahooService.shared.fetchAnnualSeries(symbol: symbol)
         let quote = await UniverseChart.load(symbol: symbol, refresh: refresh)?.quote
         let year = series.flatMap { AnnualYears.build($0, maxYears: 1).first }
-        let latest = year?.values
+        let latest = withoutOneOffs ? year.map { Self.withoutOneOffs($0.values) } : year?.values
         let split = AnnualYears.split(quote?.lastSplit,
                                       after: series?["annualDilutedAverageShares"]?.first?.asOfDate ?? year?.asOf)
         let statementCurrency = series?.values.compactMap { $0.first?.currency }.first
@@ -102,6 +103,16 @@ public enum MagicFormulaRunner {
                           statementCurrency: statementCurrency, price: quote?.price,
                           quoteCurrency: quote?.currency, usdToCad: usdToCad,
                           fallbackShares: fallbackShares, sharesDiagnosis: sharesDiagnosis, splitSinceStatements: split)
+    }
+
+    /// A year's figures with one-off gains and charges taken out of pre-tax income. Yahoo leaves the field out when
+    /// there were none.
+    static func withoutOneOffs(_ values: [String: Double]) -> [String: Double] {
+        var out = values
+        if let pretax = values["annualPretaxIncome"], let items = values["annualTotalUnusualItems"] {
+            out["annualPretaxIncome"] = pretax - items
+        }
+        return out
     }
 
     /// Shares outstanding at the latest year, for names that report no diluted average. Some names report only this, and

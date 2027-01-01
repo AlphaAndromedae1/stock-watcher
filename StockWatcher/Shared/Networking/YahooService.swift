@@ -449,7 +449,9 @@ public final class YahooService: @unchecked Sendable {
         "annualCashCashEquivalentsAndShortTermInvestments", "annualCurrentDebtAndCapitalLeaseObligation",
         "annualNetPPE",
         // Cash yields: free cash flow, dividends and buybacks.
-        "annualFreeCashFlow", "annualCashDividendsPaid", "annualRepurchaseOfCapitalStock"
+        "annualFreeCashFlow", "annualCashDividendsPaid", "annualRepurchaseOfCapitalStock",
+        // Overall ranking: income without one-off items. Yahoo had it for all 69 catalog names in January 2027.
+        "annualNormalizedIncome", "annualTotalUnusualItems"
     ]
 
     static let annualCacheTTL: TimeInterval = 24 * 60 * 60
@@ -461,8 +463,8 @@ public final class YahooService: @unchecked Sendable {
     /// Annual history for the Piotroski fields, keyed by Yahoo type name. Cached for
     /// 24 hours. Failures are not cached, so a transient error doesn't stick.
     public func fetchAnnualSeries(symbol: String) async -> [String: [AnnualPoint]]? {
-        // "v9" keeps entries cached before the year-end share count and operating revenue were requested from being reused.
-        let key = "annualseries.v9.\(symbol)"
+        // "v10" keeps entries cached before the one-off items were requested from being reused.
+        let key = "annualseries.v10.\(symbol)"
         let cache = DataCache.shared
         if let age = cache.age(key: key), age < Self.annualCacheTTL,
            let hit = cache.load(AnnualSeriesCache.self, key: key) {

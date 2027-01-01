@@ -34,9 +34,11 @@ public struct OverallInputs: Equatable, Sendable {
     public let cheapness: [Double?]
     public let quality: [Double?]
     public let steadiness: [Double?]
+    /// The stock split after its latest statements, so its market value isn't known.
+    public let split: Bool
 
     public init(symbol: String, name: String, isFinancial: Bool, trend: [Double?], cheapness: [Double?],
-                quality: [Double?], steadiness: [Double?]) {
+                quality: [Double?], steadiness: [Double?], split: Bool = false) {
         self.symbol = symbol
         self.name = name
         self.isFinancial = isFinancial
@@ -44,6 +46,7 @@ public struct OverallInputs: Equatable, Sendable {
         self.cheapness = cheapness
         self.quality = quality
         self.steadiness = steadiness
+        self.split = split
     }
 }
 
@@ -51,6 +54,7 @@ public struct OverallInputs: Equatable, Sendable {
 public struct OverallRow: Codable, Equatable, Sendable, Identifiable {
     public let symbol: String
     public let name: String
+    public let isFinancial: Bool
     public let score: Double
     public let trend: Double
     public let cheapness: Double
@@ -69,10 +73,16 @@ public struct OverallRanking: Codable, Equatable, Sendable {
     /// False when too few banks and insurers, or too few other companies, loaded for a fair comparison.
     public let isComplete: Bool
 
-    public var top: OverallRow? { rows.first }
-    /// When a commodity producer comes first, the best stock that isn't one.
-    public var nextWithoutCommodity: OverallRow? {
-        top?.commodity == nil ? nil : rows.first { $0.commodity == nil }
+    /// The stocks to show. The strongest comes first. When it's a commodity producer or a financial company, the best stock
+    /// that isn't one follows, until a stock is neither.
+    public var picks: [OverallRow] {
+        var out: [OverallRow] = []
+        var skipCommodity = false, skipFinancial = false
+        for row in rows where !(skipCommodity && row.commodity != nil) && !(skipFinancial && row.isFinancial) {
+            out.append(row)
+            if row.commodity != nil { skipCommodity = true } else if row.isFinancial { skipFinancial = true } else { break }
+        }
+        return out
     }
 }
 
@@ -80,8 +90,9 @@ public struct OverallRanking: Codable, Equatable, Sendable {
 /// The rule was fixed before any result was seen. Over 43 months to December 2026 the top third showed no clear edge over
 /// all the stocks, so don't tune the rule to that test.
 ///
-/// - Each measure is used once, so price momentum or a low price can't count twice, as it would in an average of
-///   the trend list, the Magic Formula and the factor ranking.
+/// - Each ratio is used once, so price momentum or a low price can't count twice, as it would in an average of
+///   the trend list, the Magic Formula and the factor ranking. The same income can still feed two ideas.
+/// - Income leaves out one-off gains and charges, for every stock.
 /// - Banks and insurers are compared with each other on cheapness and quality, because the other companies' measures
 ///   don't work for them. Trend and steadiness come from prices, so all stocks are compared together.
 /// - An idea's measures are averaged and then ranked again. Without that, an idea with one measure spreads wider than
@@ -99,7 +110,10 @@ public enum OverallScreen {
             if missing.isEmpty {
                 eligible.append(item)
             } else {
-                excluded.append(FactorExclusion(symbol: item.symbol, reason: "No figures for \(missing.joined(separator: ", "))"))
+                let reason = item.split && missing.contains("cheapness")
+                    ? "Waiting for its next yearly statement: \(AnnualYears.splitNote)"
+                    : "No figures for \(missing.joined(separator: ", "))"
+                excluded.append(FactorExclusion(symbol: item.symbol, reason: reason))
             }
         }
 
@@ -111,7 +125,7 @@ public enum OverallScreen {
         let steadiness = scores(eligible.map(\.steadiness), groups: everyone)
 
         let rows = eligible.indices.map { i in
-            OverallRow(symbol: eligible[i].symbol, name: eligible[i].name,
+            OverallRow(symbol: eligible[i].symbol, name: eligible[i].name, isFinancial: eligible[i].isFinancial,
                        score: (trend[i] + cheapness[i] + quality[i] + steadiness[i]) / 4,
                        trend: trend[i], cheapness: cheapness[i], quality: quality[i], steadiness: steadiness[i])
         }

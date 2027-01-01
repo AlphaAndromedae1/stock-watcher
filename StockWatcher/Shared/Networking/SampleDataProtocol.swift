@@ -55,15 +55,17 @@ final class SampleDataProtocol: URLProtocol {
         HoldingsStore.shared.save(Holding(symbol: "JNJ", shares: 30, costBasis: 90, account: .nonRegistered))
     }
 
-    /// A made-up overall ranking with a gold producer first, since the samples have no statements to rank.
+    /// A made-up overall ranking with a gold producer and a bank first, since the samples have no statements to rank.
     private static func addSampleOverall() {
         let rows = [
-            OverallRow(symbol: "K.TO", name: "Kinross Gold", score: 0.84, trend: 0.95, cheapness: 0.81, quality: 0.93, steadiness: 0.67),
-            OverallRow(symbol: "L.TO", name: "Loblaw Companies", score: 0.79, trend: 0.82, cheapness: 0.55, quality: 0.88, steadiness: 0.91)
+            OverallRow(symbol: "K.TO", name: "Kinross Gold", isFinancial: false, score: 0.84, trend: 0.95, cheapness: 0.81, quality: 0.93, steadiness: 0.67),
+            OverallRow(symbol: "CM.TO", name: "Canadian Imperial Bank of Commerce", isFinancial: true, score: 0.81, trend: 0.88, cheapness: 0.61,
+                       quality: 0.82, steadiness: 0.93),
+            OverallRow(symbol: "L.TO", name: "Loblaw Companies", isFinancial: false, score: 0.79, trend: 0.82, cheapness: 0.55, quality: 0.88, steadiness: 0.91)
         ]
         DataCache.shared.save(OverallRanking(
             savedAt: sampleDate, universeSize: 69, rows: rows,
-            excluded: [FactorExclusion(symbol: "GRT-UN.TO", reason: "No figures for cheapness")], isComplete: true),
+            excluded: [FactorExclusion(symbol: "GRT-UN.TO", reason: "Waiting for its next yearly statement: \(AnnualYears.splitNote)")], isComplete: true),
             key: OverallRunner.cacheKey)
     }
 

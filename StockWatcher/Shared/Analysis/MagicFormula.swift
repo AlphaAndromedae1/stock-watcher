@@ -54,6 +54,22 @@ public struct MagicInputs: Equatable, Sendable {
     }
 }
 
+extension MagicInputs {
+    /// Market cap is price × diluted shares. Enterprise value adds total debt (which includes leases) and subtracts
+    /// cash and short-term investments.
+    var enterpriseValue: Double? {
+        guard let price, let dilutedShares else { return nil }
+        return price * dilutedShares + (totalDebt ?? 0) - (cash ?? 0)
+    }
+
+    /// Net working capital plus net PP&E. Working capital excludes cash, short-term investments and current debt. Negative
+    /// working capital counts as zero: it would shrink the capital base and inflate the return on capital.
+    var investedCapital: Double? {
+        guard let currentAssets, let currentLiabilities, let netPPE else { return nil }
+        return max((currentAssets - (cash ?? 0)) - (currentLiabilities - (currentDebt ?? 0)), 0) + netPPE
+    }
+}
+
 /// A ranked company. `rank` is the combined position (1 is best).
 public struct MagicRow: Codable, Equatable, Sendable, Identifiable {
     public let symbol: String
@@ -191,27 +207,17 @@ public enum MagicFormula {
                     continue
                 }
             }
-            guard let ca = item.currentAssets, let cl = item.currentLiabilities, let ppe = item.netPPE else {
+            guard let capital = item.investedCapital else {
                 excluded.append(MagicExclusion(symbol: item.symbol, reason: "Balance sheet incomplete"))
                 continue
             }
 
-            // Market cap is price × diluted shares. Enterprise value adds total debt
-            // (which includes leases) and subtracts cash and short-term investments.
             let marketCap = price * shares
-            let debt = item.totalDebt ?? 0
-            let cash = item.cash ?? 0
-            let enterpriseValue = marketCap + debt - cash
-            guard enterpriseValue > 0 else {
+            guard let enterpriseValue = item.enterpriseValue, enterpriseValue > 0 else {
                 excluded.append(MagicExclusion(symbol: item.symbol, reason: "Enterprise value not positive"))
                 continue
             }
 
-            // Net working capital excludes cash, short-term investments and current debt. Negative working capital
-            // counts as zero: a negative figure would shrink the capital base and inflate the return on capital.
-            let currentDebt = item.currentDebt ?? 0
-            let workingCapital = (ca - cash) - (cl - currentDebt)
-            let capital = max(workingCapital, 0) + ppe
             guard capital > 0 else {
                 excluded.append(MagicExclusion(symbol: item.symbol, reason: "Invested capital not positive"))
                 continue

@@ -19,10 +19,10 @@ final class OverallRankingTests: XCTestCase {
             stock("T.TO", trend: 1, cheap: 8, quality: 8, steady: 1)
         ])
         XCTAssertEqual(ranking.rows.map(\.symbol), ["RY.TO", "L.TO", "TD.TO", "T.TO"])
-        XCTAssertEqual(ranking.top?.trend ?? 0, 7.0 / 8, accuracy: 1e-9)
-        XCTAssertEqual(ranking.top?.cheapness ?? 0, 3.0 / 4, accuracy: 1e-9)
-        XCTAssertEqual(ranking.top?.score ?? 0, 0.8125, accuracy: 1e-9)
-        XCTAssertNil(ranking.nextWithoutCommodity)
+        XCTAssertEqual(ranking.rows.first?.trend ?? 0, 7.0 / 8, accuracy: 1e-9)
+        XCTAssertEqual(ranking.rows.first?.cheapness ?? 0, 3.0 / 4, accuracy: 1e-9)
+        XCTAssertEqual(ranking.rows.first?.score ?? 0, 0.8125, accuracy: 1e-9)
+        XCTAssertEqual(ranking.picks.map(\.symbol), ["RY.TO", "L.TO"])
     }
 
     /// A stock that leads on three mixed measures is ranked first on the idea, and gets the full first place for it.
@@ -32,9 +32,9 @@ final class OverallRankingTests: XCTestCase {
                           quality: quality, steadiness: [1])
         }
         let ranking = OverallScreen.rank([item("A", [3, 2, 2]), item("B", [2, 3, 1]), item("C", [1, 1, 3])])
-        XCTAssertEqual(ranking.top?.symbol, "A")
-        XCTAssertEqual(ranking.top?.quality ?? 0, 5.0 / 6, accuracy: 1e-9)
-        XCTAssertEqual(ranking.top?.trend ?? 0, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(ranking.rows.first?.symbol, "A")
+        XCTAssertEqual(ranking.rows.first?.quality ?? 0, 5.0 / 6, accuracy: 1e-9)
+        XCTAssertEqual(ranking.rows.first?.trend ?? 0, 0.5, accuracy: 1e-9)
     }
 
     func testACommodityWinnerShowsTheNextStockWithoutOne() {
@@ -44,8 +44,20 @@ final class OverallRankingTests: XCTestCase {
             stock("ENB.TO", trend: 2, cheap: 2, quality: 2, steady: 2),
             stock("L.TO", trend: 1, cheap: 1, quality: 1, steady: 1)
         ])
-        XCTAssertEqual(ranking.top?.commodity, .gold)
-        XCTAssertEqual(ranking.nextWithoutCommodity?.symbol, "ENB.TO")
+        XCTAssertEqual(ranking.picks.map(\.symbol), ["K.TO", "ENB.TO"])
+        XCTAssertEqual(ranking.picks.first?.commodity, .gold)
+    }
+
+    /// Whichever kind comes first, the list goes on until a stock is neither, and never shows the same kind twice.
+    func testPicksPassBothACommodityAndAFinancial() {
+        func picks(_ symbols: [(String, Bool)]) -> [String] {
+            let rows = symbols.map { OverallRow(symbol: $0.0, name: "", isFinancial: $0.1, score: 0, trend: 0, cheapness: 0, quality: 0, steadiness: 0) }
+            return OverallRanking(savedAt: Date(), universeSize: 5, rows: rows, excluded: [], isComplete: true).picks.map(\.symbol)
+        }
+        XCTAssertEqual(picks([("RY.TO", true), ("SU.TO", false), ("TD.TO", true), ("K.TO", false), ("L.TO", false)]), ["RY.TO", "SU.TO", "L.TO"])
+        XCTAssertEqual(picks([("K.TO", false), ("RY.TO", true), ("L.TO", false)]), ["K.TO", "RY.TO", "L.TO"])
+        XCTAssertEqual(picks([("L.TO", false), ("RY.TO", true)]), ["L.TO"])
+        XCTAssertEqual(picks([("RY.TO", true)]), ["RY.TO"])
     }
 
     func testEveryCommoditySymbolIsInTheCatalog() {
@@ -60,6 +72,12 @@ final class OverallRankingTests: XCTestCase {
         XCTAssertEqual(ranking.rows.map(\.symbol), ["B", "C", "D"])
         XCTAssertEqual(ranking.excluded, [FactorExclusion(symbol: "A", reason: "No figures for cheapness")])
         XCTAssertTrue(ranking.isComplete)
+    }
+
+    func testASplitIsNamedAsTheReason() {
+        let ranking = OverallScreen.rank([OverallInputs(symbol: "GRT-UN.TO", name: "G", isFinancial: false, trend: [1], cheapness: [nil, nil],
+                                                        quality: [1], steadiness: [1], split: true)])
+        XCTAssertEqual(ranking.excluded.first?.reason, "Waiting for its next yearly statement: \(AnnualYears.splitNote)")
     }
 
     /// Three of four companies loaded but no bank did, so there's no fair winner.
@@ -84,12 +102,45 @@ final class OverallRankingTests: XCTestCase {
         XCTAssertEqual(inputs.quality, [-.infinity, nil, -0.2])
     }
 
+    private func magic(_ symbol: String = "L.TO", ebit: Double, capital: Double = 50) -> MagicInputs {
+        // Market value 100, no debt or cash, so EBIT of 10 is a 10% yield, and a 20% return on capital of 50.
+        MagicInputs(symbol: symbol, name: "L", statementsAvailable: true, price: 10, dilutedShares: 10, ebit: ebit, totalDebt: 0, cash: 0,
+                    currentAssets: 5, currentLiabilities: 5, currentDebt: 0, netPPE: capital, otherIncome: 9)
+    }
+
+    /// Large other income used to drop both measures. Unreliable capital used to drop the yield as well.
+    func testEachEarningsMeasureIsLeftOutOnlyForItsOwnReason() {
+        let none = FactorInputs(symbol: "L.TO", name: "L")
+        let normal = OverallRunner.makeInputs(entry("L.TO"), rating: nil, factors: none, magic: magic(ebit: 10))
+        XCTAssertEqual(normal.cheapness, [0.1, nil])
+        XCTAssertEqual(normal.quality, [0.2, nil, nil])
+        let sliver = OverallRunner.makeInputs(entry("L.TO"), rating: nil, factors: none, magic: magic(ebit: 10, capital: 0.5))
+        XCTAssertEqual(sliver.cheapness, [0.1, nil])
+        XCTAssertEqual(sliver.quality, [nil, nil, nil])
+        let clientFunds = OverallRunner.makeInputs(entry("GIB-A.TO"), rating: nil, factors: none, magic: magic("GIB-A.TO", ebit: 10))
+        XCTAssertEqual(clientFunds.cheapness, [0.1, nil])
+        XCTAssertNil(clientFunds.quality[0])
+    }
+
+    /// A charge of 30 is added back and a gain of 30 is taken off, whichever way it went.
+    func testOneOffsComeOutOfIncomeBothWays() {
+        func pretax(_ items: Double?) -> Double? {
+            var values = ["annualPretaxIncome": 100.0]
+            values["annualTotalUnusualItems"] = items
+            return MagicFormulaRunner.withoutOneOffs(values)["annualPretaxIncome"]
+        }
+        XCTAssertEqual(pretax(-30), 130)
+        XCTAssertEqual(pretax(30), 70)
+        XCTAssertEqual(pretax(nil), 100)
+    }
+
     /// US$10 of income on US$100 of equity is a 10% return. Equity is half of market value, so the earnings yield is 5%
     /// whatever the exchange rate.
     func testABankUsesNetIncomeAndEquity() {
         let inputs = OverallRunner.makeInputs(entry("FFH.TO"), rating: 0.1,
                                               factors: FactorInputs(symbol: "FFH.TO", name: "F", bookToMarket: 0.5, volatility: 0.2),
-                                              magic: nil, netIncome: 10, equity: 100)
+                                              magic: nil,
+                                              latest: ["annualNetIncome": 25, "annualNormalizedIncome": 10, "annualStockholdersEquity": 100])
         XCTAssertTrue(inputs.isFinancial)
         XCTAssertEqual(inputs.cheapness[0] ?? 0, 0.05, accuracy: 1e-9)
         XCTAssertEqual(inputs.quality, [0.1])
