@@ -44,6 +44,7 @@ final class BackupTests: XCTestCase {
         settings.alertsEnabled = true
         rankings.recordIfNeeded(source: "magic", names: names, takenAt: day)
         rankings.recordIfNeeded(source: "factor", names: names, takenAt: day)
+        rankings.recordIfNeeded(source: "overall", names: names, takenAt: day)
         return (defaults, rankings)
     }
 
@@ -51,7 +52,7 @@ final class BackupTests: XCTestCase {
         let (old, oldRankings) = try filledPhone()
         let (new, newRankings) = phone()
         let saved = try AppBackup.make(defaults: old, rankings: oldRankings, now: day)
-        XCTAssertEqual(saved.contents, "1 holding, 1 trade, 1 alert, 2 saved rankings")
+        XCTAssertEqual(saved.contents, "1 holding, 1 trade, 1 alert, 3 saved rankings")
         XCTAssertEqual(saved.scores.count, 1)
 
         try AppBackup.read(saved.encoded()).restore(defaults: new, rankings: newRankings)
@@ -100,10 +101,12 @@ final class BackupTests: XCTestCase {
         let (defaults, rankings) = try filledPhone()
         var backup = try AppBackup.make(defaults: defaults, rankings: rankings, now: day)
         let good = try backup.encoded()
+        backup.version = 1
+        XCTAssertNoThrow(try AppBackup.read(backup.encoded()), "Backups made before version 2 still load")
 
         XCTAssertThrowsError(try AppBackup.read(Data("{}".utf8))) { XCTAssertEqual($0 as? AppBackup.Problem, .notABackup) }
         XCTAssertThrowsError(try AppBackup.read(good.dropLast(20))) { XCTAssertEqual($0 as? AppBackup.Problem, .notABackup) }
-        XCTAssertThrowsError(try AppBackup.read(Data("{\"version\": 2}".utf8))) {
+        XCTAssertThrowsError(try AppBackup.read(Data("{\"version\": 3}".utf8))) {
             XCTAssertEqual($0 as? AppBackup.Problem, .newerVersion)
         }
         for (source, month) in [("../magic", "2026-12"), ("magic", "../../x"), ("magic", "2026-12\n")] {

@@ -11,7 +11,7 @@ final class TrackingViewModel: ObservableObject {
     /// Reloads the saved cohorts, newest first. Cheap, since it only reads small files.
     func reload() {
         let store = RankingHistoryStore.shared
-        cohorts = (store.snapshots(source: "magic") + store.snapshots(source: "factor"))
+        cohorts = ["overall", "magic", "factor"].flatMap { store.snapshots(source: $0) }
             .sorted { $0.takenAt > $1.takenAt }
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Forward tracking for the Magic Formula and factor rankings. Each ranking taken in a calendar month is a
+/// Forward tracking for the Magic Formula, factor and overall rankings. Each ranking taken in a calendar month is a
 /// cohort, and its names are followed forward from that month's month-end price. Returns are total returns,
 /// from adjusted closes, so dividends count. This file has no network or storage, so the math can be tested
 /// with hand-worked numbers.
@@ -82,7 +82,7 @@ public struct TrackedName: Codable, Equatable, Sendable {
     }
 }
 
-/// One ranking taken in one calendar month. `source` is "magic" or "factor".
+/// One ranking taken in one calendar month. `source` is "magic", "factor" or "overall".
 public struct RankingSnapshot: Codable, Equatable, Sendable, Identifiable {
     public let source: String
     public let month: String

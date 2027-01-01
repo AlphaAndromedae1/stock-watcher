@@ -10,11 +10,11 @@ struct TrackingCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Ranking track record", systemImage: "chart.line.uptrend.xyaxis")
                     .font(.headline)
-                Text("Each month's ranking is saved and followed forward. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and includes banks. Saved on this phone only, so deleting the app erases it. Settings › Backup saves a copy.")
+                Text("Each month's ranking is saved and followed forward. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and holds many more of them. Saved on this phone only, so deleting the app erases it. Settings › Backup saves a copy.")
                     .font(.caption).foregroundStyle(.soft)
 
                 if model.cohorts.isEmpty {
-                    Text("No rankings saved yet. Run the Magic Formula or the factor ranking, and this month's ranking is saved.")
+                    Text("No rankings saved yet. Run Ranks highest overall, the Magic Formula or the factor ranking, and this month's ranking is saved.")
                         .font(.caption).foregroundStyle(.soft)
                 } else {
                     ForEach(model.cohorts) { cohort in
@@ -29,7 +29,7 @@ struct TrackingCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(cohort.source == "magic" ? "Magic Formula" : "Factor ranking")
+                    Text(title(cohort.source))
                         .font(.subheadline.weight(.medium))
                     Text("\(cohort.month) · \(cohort.names.count) names")
                         .font(.caption).foregroundStyle(.soft)
@@ -75,6 +75,14 @@ struct TrackingCard: View {
                         .font(.caption2).foregroundStyle(.soft)
                 }
             }
+        }
+    }
+
+    private func title(_ source: String) -> String {
+        switch source {
+        case "overall": return "Overall ranking"
+        case "magic": return "Magic Formula"
+        default: return "Factor ranking"
         }
     }
 

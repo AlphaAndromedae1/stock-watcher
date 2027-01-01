@@ -3,7 +3,8 @@ import Foundation
 /// Everything the user entered or that can't be fetched again, in one file they can save and load back.
 /// The GitHub token, the signal log (which has its own export) and the caches aren't in it.
 public struct AppBackup: Codable, Equatable, Sendable {
-    public static let currentVersion = 1
+    /// 2 added the overall ranking's cohorts, which an app that only knows version 1 refuses as damaged.
+    public static let currentVersion = 2
 
     public struct Settings: Codable, Equatable, Sendable {
         var accountSize: Double
@@ -45,7 +46,7 @@ public struct AppBackup: Codable, Equatable, Sendable {
     public var rankings: [RankingSnapshot]
     public var settings: Settings
 
-    private static let rankingSources = ["magic", "factor"]
+    private static let rankingSources = ["magic", "factor", "overall"]
 
     private static func group(_ defaults: UserDefaults?) -> UserDefaults {
         defaults ?? UserDefaults(suiteName: WatchlistStore.appGroupID) ?? .standard

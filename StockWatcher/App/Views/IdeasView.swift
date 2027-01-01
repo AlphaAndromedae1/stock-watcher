@@ -47,7 +47,8 @@ struct IdeasView: View {
             overall.onAppear()
             tracking.reload()
         }
-        // A new ranking saves a cohort, so the track record reloads when either ranking changes.
+        // A new ranking saves a cohort, so the track record reloads when any of them changes.
+        .onChange(of: overall.ranking) { _, _ in tracking.reload() }
         .onChange(of: magic.ranking) { _, _ in tracking.reload() }
         .onChange(of: factors.ranking) { _, _ in tracking.reload() }
         // Its own task: SwiftUI can cancel this one when the screen redraws mid-refresh, which would fail every request.
