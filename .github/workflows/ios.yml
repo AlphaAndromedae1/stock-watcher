@@ -115,6 +115,8 @@ jobs:
           mkdir -p build/screenshots
           if [ -d build/UI.xcresult ]; then
             xcrun xcresulttool export attachments --path build/UI.xcresult --output-path build/screenshots || true
+            # A failed test adds a screen recording over GitHub's 100 MB file limit, which would block publishing the pictures.
+            rm -f build/screenshots/*.mp4
           fi
           ls -la build/screenshots || true
 
