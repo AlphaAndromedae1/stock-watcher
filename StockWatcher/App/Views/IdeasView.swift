@@ -123,6 +123,8 @@ struct IdeasView: View {
                 } else {
                     Text("Highest technical ratings across the TSX right now, best first.")
                         .font(.caption).foregroundStyle(.secondary)
+                    Text("In a 20-year test, these ratings didn't predict the next month's returns.")
+                        .font(.caption).foregroundStyle(.secondary)
                     ForEach(Array(buys.enumerated()), id: \.element.id) { index, idea in
                         NavigationLink {
                             StockDetailView(symbol: idea.entry.symbol, name: idea.entry.name)
