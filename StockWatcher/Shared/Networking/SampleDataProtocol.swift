@@ -25,6 +25,7 @@ final class SampleDataProtocol: URLProtocol {
         URLProtocol.registerClass(SampleDataProtocol.self)
         addSampleTrades()
         addSampleHoldings()
+        addSampleOverall()
     }
 
     /// A made-up trade log that fills the tax checks: a superficial loss across two tickers, a split and a return of capital.
@@ -52,6 +53,18 @@ final class SampleDataProtocol: URLProtocol {
         HoldingsStore.shared.save(Holding(symbol: "RY.TO", shares: 60, costBasis: 152, account: .tfsa))
         HoldingsStore.shared.save(Holding(symbol: "ENB.TO", shares: 100, costBasis: 50.1, account: .nonRegistered))
         HoldingsStore.shared.save(Holding(symbol: "JNJ", shares: 30, costBasis: 90, account: .nonRegistered))
+    }
+
+    /// A made-up overall ranking with a gold producer first, since the samples have no statements to rank.
+    private static func addSampleOverall() {
+        let rows = [
+            OverallRow(symbol: "K.TO", name: "Kinross Gold", score: 0.84, trend: 0.95, cheapness: 0.81, quality: 0.93, steadiness: 0.67),
+            OverallRow(symbol: "L.TO", name: "Loblaw Companies", score: 0.79, trend: 0.82, cheapness: 0.55, quality: 0.88, steadiness: 0.91)
+        ]
+        DataCache.shared.save(OverallRanking(
+            savedAt: sampleDate, universeSize: 69, rows: rows,
+            excluded: [FactorExclusion(symbol: "GRT-UN.TO", reason: "No figures for cheapness")], isComplete: true),
+            key: OverallRunner.cacheKey)
     }
 
     /// Adds the sample protocol to a session's configuration while sample data is on. Otherwise the configuration is

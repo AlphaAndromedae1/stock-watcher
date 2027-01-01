@@ -5,6 +5,7 @@ struct IdeasView: View {
     @StateObject private var model = IdeasViewModel()
     @StateObject private var magic = MagicFormulaViewModel()
     @StateObject private var factors = FactorUniverseViewModel()
+    @StateObject private var overall = OverallViewModel()
     @StateObject private var tracking = TrackingViewModel()
 
     var body: some View {
@@ -17,6 +18,7 @@ struct IdeasView: View {
                     if let mood = model.mood {
                         MarketMoodCard(mood: mood)
                     }
+                    OverallCard(model: overall)
                     trendsSection
                     MagicFormulaCard(model: magic)
                     FactorUniverseCard(model: factors)
@@ -42,6 +44,7 @@ struct IdeasView: View {
             model.onAppear()
             magic.onAppear()
             factors.onAppear()
+            overall.onAppear()
             tracking.reload()
         }
         // A new ranking saves a cohort, so the track record reloads when either ranking changes.
