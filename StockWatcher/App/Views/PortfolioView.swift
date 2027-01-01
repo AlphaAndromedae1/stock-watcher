@@ -55,7 +55,7 @@ struct PortfolioView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
         }
     }
 
@@ -71,7 +71,7 @@ struct PortfolioView: View {
                     Text("The thin mark is \(Int(PortfolioRisk.sectorThreshold * 100))%, where the app flags a sector.")
                         .font(.caption).foregroundStyle(.soft)
                     Divider()
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .lastTextBaseline, spacing: 8) { // the figures line up when a label wraps
                         if let symbol = risk.largestSymbol {
                             riskFigure("Largest holding", "\(symbol.replacingOccurrences(of: ".TO", with: "")) \(Fmt.percentFromFraction(risk.largestWeight, decimals: 0))")
                         }

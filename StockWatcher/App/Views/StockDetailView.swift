@@ -497,6 +497,7 @@ struct StockDetailView: View {
                     Text("Based on \(rating.allResults.count) indicators on daily data. Describes the recent trend, not what comes next.")
                         .font(.caption2)
                         .foregroundStyle(.soft)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else if model.isLoadingRating {
                 ProgressView("Analyzing…").frame(maxWidth: .infinity).padding(.vertical, 30)

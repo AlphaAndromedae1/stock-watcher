@@ -18,7 +18,7 @@ struct StockWatcherApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .tint(.accentColor)
+                .tint(Color.appAccent)
                 .preferredColorScheme(forceClassicCards ? (forceLight ? .light : .dark) : nil)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {

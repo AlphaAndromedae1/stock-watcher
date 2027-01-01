@@ -146,7 +146,9 @@ struct FanChartView: View {
         .chartXAxis {
             AxisMarks(values: xTicks) { value in
                 AxisGridLine()
-                AxisValueLabel {
+                // The end label sits inside the plot; centred on its tick, it met the price labels and was dropped.
+                AxisValueLabel(anchor: value.as(Int.self) == result.horizonDays ? .topTrailing : nil,
+                               collisionResolution: .disabled) {
                     if let day = value.as(Int.self) {
                         Text(xLabel(day)).font(.caption2)
                     }

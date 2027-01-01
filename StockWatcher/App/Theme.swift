@@ -129,12 +129,17 @@ struct CautionNote: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Label(text, systemImage: "exclamationmark.triangle")
-            .font(.footnote)
-            .foregroundStyle(Tone.caution)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(Tone.cautionFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+            // Without this a list row can cut the text to one line.
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .foregroundStyle(Tone.caution)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(Tone.cautionFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 }
 
@@ -147,7 +152,7 @@ struct MoreInfo<Content: View>: View {
         DisclosureGroup {
             content.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
         } label: {
-            Text(title).font(.subheadline).foregroundStyle(Color.accentColor)
+            Text(title).font(.subheadline).foregroundStyle(Color.appAccent)
                 .frame(minHeight: 30)
         }
     }
@@ -171,6 +176,11 @@ struct FigureRow: View {
         .font(.subheadline)
         .accessibilityElement(children: .combine)
     }
+}
+
+extension Color {
+    /// By name: `.tint(.accentColor)` on the root view came out as the system blue.
+    static let appAccent = Color("AccentColor")
 }
 
 extension View {
