@@ -182,8 +182,9 @@ final class ScreenshotTests: XCTestCase {
 
     /// Scrolls up until the element can be tapped or read, with a limit so a missing element fails rather than hangs.
     private func scroll(to element: XCUIElement, in app: XCUIApplication) {
-        // Small, slow swipes in either direction, until the title sits near the top of the screen. The chart and its
-        // key are then below it in the screenshot. Large swipes overshot the card and never came back to it.
+        // Drags the title to near the top of the screen, so the chart and its key are below it in the screenshot. Each
+        // drag covers only the distance that is left: swipes coasted past the title, back and forth, until the 40-minute
+        // limit ended the run.
         var lastTop: CGFloat?
         for step in 0..<60 {
             guard element.exists else {
@@ -200,13 +201,11 @@ final class ScreenshotTests: XCTestCase {
             // The screen is already at its end, so another swipe can't move the title. Stop rather than swipe 60 times.
             if let lastTop, abs(top - lastTop) < 1 { return }
             lastTop = top
-            if top > 330 {
-                app.swipeUp(velocity: .slow)
-            } else if top < 150 {
-                app.swipeDown(velocity: .slow)
-            } else {
-                return
-            }
+            if (150...330).contains(top) { return }
+            let move = max(-280, min(280, 240 - top))
+            let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
+            middle.withOffset(CGVector(dx: 0, dy: -move / 2))
+                .press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: move / 2)), withVelocity: .default, thenHoldForDuration: 0.1)
         }
     }
 
