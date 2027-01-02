@@ -22,7 +22,6 @@ final class OverallRankingTests: XCTestCase {
         XCTAssertEqual(ranking.rows.first?.trend ?? 0, 7.0 / 8, accuracy: 1e-9)
         XCTAssertEqual(ranking.rows.first?.cheapness ?? 0, 3.0 / 4, accuracy: 1e-9)
         XCTAssertEqual(ranking.rows.first?.score ?? 0, 0.8125, accuracy: 1e-9)
-        XCTAssertEqual(ranking.picks.map(\.symbol), ["RY.TO", "L.TO"])
     }
 
     /// A stock that leads on three mixed measures is ranked first on the idea, and gets the full first place for it.
@@ -37,27 +36,41 @@ final class OverallRankingTests: XCTestCase {
         XCTAssertEqual(ranking.rows.first?.trend ?? 0, 0.5, accuracy: 1e-9)
     }
 
-    func testACommodityWinnerShowsTheNextStockWithoutOne() {
-        let ranking = OverallScreen.rank([
-            stock("K.TO", trend: 4, cheap: 4, quality: 4, steady: 4),
-            stock("SU.TO", trend: 3, cheap: 3, quality: 3, steady: 3),
-            stock("ENB.TO", trend: 2, cheap: 2, quality: 2, steady: 2),
-            stock("L.TO", trend: 1, cheap: 1, quality: 1, steady: 1)
-        ])
-        XCTAssertEqual(ranking.picks.map(\.symbol), ["K.TO", "ENB.TO"])
-        XCTAssertEqual(ranking.picks.first?.commodity, .gold)
+    private func ranking(_ kinds: String) -> OverallRanking {
+        let rows = kinds.enumerated().map { OverallRow(symbol: "\($1)\($0 + 1)", name: "", isFinancial: $1 == "F", score: 0, trend: 0, cheapness: 0, quality: 0, steadiness: 0) }
+        return OverallRanking(savedAt: Date(), universeSize: rows.count, rows: rows, excluded: [], isComplete: true)
     }
 
-    /// Whichever kind comes first, the list goes on until a stock is neither, and never shows the same kind twice.
-    func testPicksPassBothACommodityAndAFinancial() {
-        func picks(_ symbols: [(String, Bool)]) -> [String] {
-            let rows = symbols.map { OverallRow(symbol: $0.0, name: "", isFinancial: $0.1, score: 0, trend: 0, cheapness: 0, quality: 0, steadiness: 0) }
-            return OverallRanking(savedAt: Date(), universeSize: 5, rows: rows, excluded: [], isComplete: true).picks.map(\.symbol)
-        }
-        XCTAssertEqual(picks([("RY.TO", true), ("SU.TO", false), ("TD.TO", true), ("K.TO", false), ("L.TO", false)]), ["RY.TO", "SU.TO", "L.TO"])
-        XCTAssertEqual(picks([("K.TO", false), ("RY.TO", true), ("L.TO", false)]), ["K.TO", "RY.TO", "L.TO"])
-        XCTAssertEqual(picks([("L.TO", false), ("RY.TO", true)]), ["L.TO"])
-        XCTAssertEqual(picks([("RY.TO", true)]), ["RY.TO"])
+    private func topList(_ kinds: String) -> (shown: [String], skipped: [String]) {
+        let list = ranking(kinds).topList
+        return (list.shown.map(\.symbol), list.skipped.map(\.symbol))
+    }
+
+    /// F is a financial company and C another one. The fourth and fifth financials make way for the next companies.
+    func testTheTopTenHoldsAtMostThreeFinancials() {
+        let list = topList("FFCFFCCCCFCCCF")
+        XCTAssertEqual(list.shown, ["F1", "F2", "C3", "F4", "C6", "C7", "C8", "C9", "C11", "C12"])
+        XCTAssertEqual(list.skipped, ["F5", "F10"])
+    }
+
+    /// The limit is only for the list. The track record keeps every stock in its own place.
+    func testTheTrackRecordSavesTheFullRanking() {
+        let names = ranking("FFFFFC").trackedNames
+        XCTAssertEqual(names.map(\.symbol), ["F1", "F2", "F3", "F4", "F5", "C6"])
+        XCTAssertEqual(names.map(\.rank), [1, 2, 3, 4, 5, 6])
+    }
+
+    /// With three or fewer financials nothing is skipped, one ranked below the tenth stock isn't named, and a short ranking is fine.
+    func testTheTopTenLeavesAnOrdinaryListAlone() {
+        XCTAssertEqual(topList("FCFCFCCCCCF").shown.last, "C10")
+        XCTAssertEqual(topList("FCFCFCCCCCF").skipped, [])
+        XCTAssertEqual(topList("FFFF").shown, ["F1", "F2", "F3"])
+        XCTAssertEqual(topList("").shown, [])
+    }
+
+    func testAGoldProducerIsMarked() {
+        let ranking = OverallScreen.rank([stock("K.TO", trend: 2, cheap: 2, quality: 2, steady: 2), stock("L.TO", trend: 1, cheap: 1, quality: 1, steady: 1)])
+        XCTAssertEqual(ranking.rows.map(\.commodity), [.gold, nil])
     }
 
     func testEveryCommoditySymbolIsInTheCatalog() {

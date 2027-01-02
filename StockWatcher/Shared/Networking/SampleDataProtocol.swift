@@ -55,14 +55,15 @@ final class SampleDataProtocol: URLProtocol {
         HoldingsStore.shared.save(Holding(symbol: "JNJ", shares: 30, costBasis: 90, account: .nonRegistered))
     }
 
-    /// A made-up overall ranking with a gold producer and a bank first, since the samples have no statements to rank.
+    /// A made-up overall ranking with one financial company over the limit, since the samples have no statements to rank.
     private static func addSampleOverall() {
-        let rows = [
-            OverallRow(symbol: "K.TO", name: "Kinross Gold", isFinancial: false, score: 0.84, trend: 0.95, cheapness: 0.81, quality: 0.93, steadiness: 0.67),
-            OverallRow(symbol: "CM.TO", name: "Canadian Imperial Bank of Commerce", isFinancial: true, score: 0.81, trend: 0.88, cheapness: 0.61,
-                       quality: 0.82, steadiness: 0.93),
-            OverallRow(symbol: "L.TO", name: "Loblaw Companies", isFinancial: false, score: 0.79, trend: 0.82, cheapness: 0.55, quality: 0.88, steadiness: 0.91)
-        ]
+        let symbols = ["K.TO", "CM.TO", "L.TO", "FFH.TO", "ENB.TO", "MFC.TO", "GWO.TO", "SU.TO", "ATD.TO", "MG.TO", "QBR-B.TO", "CNR.TO"]
+        let rows = symbols.enumerated().map { place, symbol in
+            let fall = Double(place) * 0.02
+            return OverallRow(symbol: symbol, name: TSXCatalog.name(for: symbol) ?? symbol,
+                              isFinancial: ["CM.TO", "FFH.TO", "MFC.TO", "GWO.TO"].contains(symbol), score: 0.84 - fall,
+                              trend: 0.95 - fall, cheapness: 0.81 - fall, quality: 0.93 - fall, steadiness: 0.67 - fall)
+        }
         DataCache.shared.save(OverallRanking(
             savedAt: sampleDate, universeSize: 69, rows: rows,
             excluded: [FactorExclusion(symbol: "GRT-UN.TO", reason: "Waiting for its next yearly statement: \(AnnualYears.splitNote)")], isComplete: true),

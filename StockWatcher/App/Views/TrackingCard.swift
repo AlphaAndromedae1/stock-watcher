@@ -10,7 +10,7 @@ struct TrackingCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Ranking track record", systemImage: "chart.line.uptrend.xyaxis")
                     .font(.headline)
-                Text("The first time you open the app each month, the three rankings run by themselves, and each is saved and followed forward. Keep the app open until they finish. A run that couldn't load enough stocks isn't saved, and is tried again later. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. XIC.TO is shown for reference only, since it weights companies by size and holds many more of them. Saved on this phone only, so deleting the app erases it. Settings › Backup saves a copy.")
+                Text("The first time you open the app each month, the three rankings run by themselves, and each is saved and followed forward. Keep the app open until they finish. A run that couldn't load enough stocks isn't saved, and is tried again later. The 12-month result is the headline. The 3- and 6-month results are early and mostly noise. Results compare the strongest third with the weakest third, and with the average of every name in that ranking. They're also compared with XIC.TO, a fund that holds the whole TSX index. Beating the other names doesn't help if that fund did better. Dividends count on both sides, and trading costs aren't taken off. Saved on this phone only, so deleting the app erases it. Settings › Backup saves a copy.")
                     .font(.caption).foregroundStyle(.soft)
 
                 if model.cohorts.isEmpty {
@@ -67,9 +67,14 @@ struct TrackingCard: View {
                         .font(.caption.monospacedDigit())
                     Text("Strongest third vs every name: \(signed(result.topMinusUniverse))")
                         .font(.caption.monospacedDigit())
-                    if let benchmark = result.benchmarkReturn {
-                        Text("XIC.TO for reference: \(signed(benchmark))")
+                    if let gap = result.topMinusBenchmark, let fund = result.benchmarkReturn {
+                        Text("Strongest third vs TSX index fund: \(signed(gap))")
+                            .font(.caption.monospacedDigit())
+                        Text("Strongest third \(signed(result.topThirdReturn)), XIC.TO \(signed(fund)), dividends included")
                             .font(.caption2.monospacedDigit()).foregroundStyle(.soft)
+                    } else {
+                        Text("The TSX index fund's prices didn't load. Measure again to compare with it.")
+                            .font(.caption2).foregroundStyle(.soft)
                     }
                     Text("\(result.namesMeasured) measured, \(result.namesDropped) with no price now. Prices through \(report.lastComplete).")
                         .font(.caption2).foregroundStyle(.soft)

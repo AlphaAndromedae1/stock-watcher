@@ -1,21 +1,20 @@
 import SwiftUI
 
-/// The stock that ranks highest on trend, cheapness, quality and steadiness together. When that's a commodity producer or
-/// a financial company, the next one that isn't is shown too.
+/// The ten stocks that rank highest on trend, cheapness, quality and steadiness together, with a limit on financial companies.
 struct OverallCard: View {
     @ObservedObject var model: OverallViewModel
 
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Ranks highest overall", systemImage: "list.number").font(.headline)
+                Label("Top \(OverallRanking.listSize) overall", systemImage: "list.number").font(.headline)
                 if model.isRunning {
                     ProgressView(value: model.progress)
                     Text("Comparing \(TSXCatalog.all.count) TSX stocks… \(Int(model.progress * 100))%")
                         .font(.caption).foregroundStyle(.soft)
                 } else if let ranking = model.ranking {
                     if ranking.isComplete {
-                        result(ranking.picks)
+                        result(ranking.topList)
                     } else {
                         CautionNote("Only \(ranking.rows.count) of \(ranking.universeSize) stocks had enough figures, which is too few to compare fairly. Try again in a few minutes.")
                     }
@@ -31,45 +30,50 @@ struct OverallCard: View {
                     .prominentButton()
                 }
                 DisclosureGroup("How it's scored") { explanation }.font(.caption)
-                Text("Not advice. A past test can't tell whether this works. From June 2023 to December 2026 the top third beat all the stocks together by about 2.5 points a year after costs, but shuffled rankings did as well about one time in five. An earlier version of the scoring, tested on the same months, was about 1 point ahead. Most first places went to a bank or insurer.")
+                Text("Not advice. A past test can't tell whether this works. From June 2023 to December 2026 the top third beat all the stocks together by about 2.5 points a year after costs, but shuffled rankings did as well about one time in five. An earlier version of the scoring, tested on the same months, was about 1 point ahead. Most first places went to a bank or insurer. The top 10 list itself hasn't been tested.")
                     .font(.caption2).foregroundStyle(.soft)
             }
         }
     }
 
-    @ViewBuilder
-    private func result(_ picks: [OverallRow]) -> some View {
-        ForEach(Array(picks.enumerated()), id: \.element.id) { index, pick in
-            if index > 0 {
-                Divider()
-                Text(index == 2 ? "Next best that's neither"
-                     : picks[0].commodity != nil ? "Next best not tied to a commodity" : "Best company outside financials")
-                    .font(.subheadline.weight(.medium))
+    private func result(_ list: (shown: [OverallRow], skipped: [OverallRow])) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Strongest first, with at most \(OverallRanking.maxFinancials) financial companies.")
+                .font(.caption).foregroundStyle(.soft)
+            ForEach(Array(list.shown.enumerated()), id: \.element.id) { index, stock in
+                if index > 0 { Divider() }
+                row(stock, place: index + 1)
             }
-            row(pick)
-            if let commodity = pick.commodity {
-                Text("This stock moves with \(commodity.rawValue) prices, so its place may say more about them than about the company.")
-                    .font(.caption).foregroundStyle(.soft)
-            } else if pick.isFinancial {
-                Text("Banks, insurers and other financial companies are scored a little differently, and often come first.")
+            if !list.skipped.isEmpty {
+                Text("Left out by that limit: \(list.skipped.map { displaySymbol($0.symbol) }.joined(separator: ", ")).")
                     .font(.caption).foregroundStyle(.soft)
             }
         }
     }
 
-    private func row(_ row: OverallRow) -> some View {
+    private func row(_ row: OverallRow, place: Int) -> some View {
         NavigationLink {
             StockDetailView(symbol: row.symbol, name: row.name)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(displaySymbol(row.symbol)).font(.title3.bold())
-                    Text(row.name).font(.footnote).foregroundStyle(.soft).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text("\(points(row.score)) / 100").font(.headline.monospacedDigit())
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(place)").font(.subheadline.monospacedDigit()).foregroundStyle(.soft)
+                    .frame(minWidth: 20, alignment: .leading)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(displaySymbol(row.symbol)).font(.headline)
+                        Text(row.name).font(.footnote).foregroundStyle(.soft).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text("\(points(row.score))").font(.headline.monospacedDigit())
+                            .accessibilityLabel("\(points(row.score)) out of 100")
+                    }
+                    Text("Trend \(points(row.trend)) · Cheap \(points(row.cheapness)) · Quality \(points(row.quality)) · Steady \(points(row.steadiness))")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.soft)
+                    if let commodity = row.commodity {
+                        Text("Moves with \(commodity.rawValue) prices").font(.caption).foregroundStyle(.soft)
+                    } else if row.isFinancial {
+                        Text("Financial company").font(.caption).foregroundStyle(.soft)
+                    }
                 }
-                Text("Trend \(points(row.trend)) · Cheapness \(points(row.cheapness)) · Quality \(points(row.quality)) · Steadiness \(points(row.steadiness))")
-                    .font(.caption.monospacedDigit()).foregroundStyle(.soft)
             }
             .contentShape(Rectangle())
         }
@@ -109,7 +113,8 @@ struct OverallCard: View {
             Text("**Quality:** return on capital, gross profit, and how well cash backs up earnings. Financial companies use return on equity.")
             Text("**Steadiness:** smaller price swings. Calm stocks returned less than average in the 20-year test, so this favours a smoother ride, not higher returns.")
             Text("Banks, insurers and other financial companies are compared with each other on cheapness and quality, because debt and deposits work differently for them. Earnings leave out one-off gains and charges. Any other company with an operating loss takes last place on earnings and return on capital.")
-            Text("Gold, oil and gas, copper and base metal, uranium and fertilizer producers are marked. Pipelines aren't.")
+            Text("The list shows at most \(OverallRanking.maxFinancials) financial companies, so one kind of business can't fill it. That spreads risk, but it hasn't been shown to raise returns. The track record follows the full ranking, without the limit.")
+            Text("Gold, oil and gas, copper and base metal, uranium and fertilizer producers are marked, because their place may say more about those prices than about the company. Pipelines aren't.")
         }
         .font(.caption).foregroundStyle(.soft)
         .frame(maxWidth: .infinity, alignment: .leading)

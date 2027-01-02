@@ -121,6 +121,11 @@ public enum TSXCatalog {
         return scored.sorted { $0.1 < $1.1 }.prefix(limit).map(\.0)
     }
 
+    /// Banks, insurers, asset managers and the exchange operator in the list.
+    public static func isFinancial(_ symbol: String) -> Bool {
+        all.contains { $0.sector == "Financials" && $0.symbol.caseInsensitiveCompare(symbol) == .orderedSame }
+    }
+
     public static func name(for symbol: String) -> String? {
         all.first { $0.symbol.caseInsensitiveCompare(symbol) == .orderedSame }?.name
     }

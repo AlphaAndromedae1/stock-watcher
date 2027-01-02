@@ -24,7 +24,8 @@ For series colors, use the dataviz reference palette (`references/palette.md` in
 
 ## Verifying UI changes
 - The container has no iOS simulator (it needs macOS). The visual check is CI: `.github/workflows/ios.yml` runs `StockWatcher/UITests/ScreenshotTests.swift` and publishes the screenshots to the `ci-screenshots` branch.
-- Read the new screenshots before calling a UI change done.
+- Ordinary builds take no screenshots, because they add about 16 minutes. Start them by hand, when they're wanted: `gh api -X POST repos/<owner>/<repo>/actions/workflows/ios.yml/dispatches -f ref=<branch> -f 'inputs[screenshots]=true'`.
+- Read the new screenshots before saying how a UI change looks. Without them, say it hasn't been seen.
 - Build and unit tests run in CI too. Don't claim a UI change works until the run is green.
 
 ## Rules

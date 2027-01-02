@@ -96,4 +96,19 @@ final class FundamentalHealthTests: XCTestCase {
         f.debtToEquity = -0.5
         XCTAssertEqual(check("Balance sheet (debt/equity)", in: f)?.verdict, .weak)
     }
+
+    /// A bank's ordinary debt doesn't count against it. Any other company's still does.
+    func testDebtIsSkippedForFinancialsOnly() {
+        var f = base()
+        f.debtToEquity = 350
+        XCTAssertNil(check("Balance sheet (debt/equity)", in: FundamentalAnalyzer.scorable(f, symbol: "RY.TO")))
+        XCTAssertEqual(check("Balance sheet (debt/equity)", in: FundamentalAnalyzer.scorable(f, symbol: "L.TO"))?.verdict, .weak)
+        // The score is the one the bank gets with no debt figure at all, not one with a weak mark.
+        var missing = f
+        missing.debtToEquity = nil
+        let score = FundamentalAnalyzer.healthScore(FundamentalAnalyzer.scorable(f, symbol: "RY.TO"))
+        XCTAssertEqual(score, FundamentalAnalyzer.healthScore(missing))
+        XCTAssertGreaterThan(score ?? 0, FundamentalAnalyzer.healthScore(f) ?? 100)
+        XCTAssertEqual(TSXCatalog.all.filter { TSXCatalog.isFinancial($0.symbol) }.count, 14)
+    }
 }

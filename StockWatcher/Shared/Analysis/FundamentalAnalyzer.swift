@@ -33,6 +33,15 @@ public enum FundamentalAnalyzer {
     /// Peers' P/E within this premium of the peer median counts as fair; beyond it, weak.
     private static let fairPremium = 0.25
 
+    /// The figures to check and score for one stock. The list's financial companies lose debt-to-equity: a bank runs on
+    /// borrowed money and deposits, so an ordinary one would count as weak.
+    public static func scorable(_ f: Fundamentals, symbol: String) -> Fundamentals {
+        guard TSXCatalog.isFinancial(symbol) else { return f }
+        var out = f
+        out.debtToEquity = nil
+        return out
+    }
+
     /// - Parameter peerMedianPE: The median trailing P/E of same-sector peers. When it's available, the
     ///   P/E check compares the stock with its sector. Otherwise it falls back to fixed bands.
     public static func evaluate(_ f: Fundamentals, peerMedianPE: Double? = nil) -> [Check] {

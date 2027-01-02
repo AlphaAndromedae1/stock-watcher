@@ -409,16 +409,19 @@ struct StockDetailView: View {
             if let c = model.composite {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Stock Watcher Score").font(.headline)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Stock Watcher Score").font(.headline)
+                            Text("Untested").font(.caption.weight(.medium)).foregroundStyle(Tone.caution)
+                        }
                         Spacer()
                         Text("\(c.score)").font(.headline.monospacedDigit())
                             + Text("/100").font(.footnote).foregroundColor(Tone.soft)
                             + Text(" \(c.band.label)")
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Stock Watcher Score \(c.score) out of 100, \(c.band.label)")
+                    .accessibilityLabel("Stock Watcher Score \(c.score) out of 100, \(c.band.label), untested")
                     ProgressView(value: Double(c.score), total: 100).tint(Tone.blueLine).accessibilityHidden(true)
-                    Text("Research aid, not advice. The full score hasn't been tested against past returns.")
+                    Text("Research aid, not advice. The full score hasn't been tested against past returns, so a high score isn't a reason to buy.")
                         .font(.caption).foregroundStyle(.soft)
                     MoreInfo(title: "What's in the score") {
                         VStack(alignment: .leading, spacing: 10) {
@@ -1354,6 +1357,10 @@ struct StockDetailView: View {
                                     Text(check.detail).font(.caption).foregroundStyle(.soft)
                                 }
                             }
+                        }
+                        if TSXCatalog.isFinancial(model.symbol) {
+                            Text("Debt isn't checked for financial companies, because borrowing and deposits are part of their business.")
+                                .font(.caption).foregroundStyle(.soft)
                         }
                     }
                     analystTarget

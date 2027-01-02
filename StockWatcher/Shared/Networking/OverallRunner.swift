@@ -36,8 +36,7 @@ public enum OverallRunner {
         guard ranking.isComplete, usdToCad != nil else { return ranking }
         DataCache.shared.save(ranking, key: cacheKey)
         // The first run of each month is that month's cohort, followed forward by the track record.
-        RankingHistoryStore.shared.recordIfNeeded(
-            source: "overall", names: ranking.rows.enumerated().map { TrackedName(symbol: $1.symbol, rank: $0 + 1) })
+        RankingHistoryStore.shared.recordIfNeeded(source: "overall", names: ranking.trackedNames)
         return ranking
     }
 

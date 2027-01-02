@@ -244,8 +244,9 @@ final class StockDetailViewModel: ObservableObject {
         // The fundamentals checks compare the P/E with the peer median, so they wait for the peer lookup.
         // Company checks and the health score don't apply to a fund. Its dividend fields are shown, not scored.
         let peerMedianPE = quant?.sector?.peerMedianPE
-        fundamentalChecks = hasNoCompanyFundamentals ? [] : FundamentalAnalyzer.evaluate(f, peerMedianPE: peerMedianPE)
-        healthScore = hasNoCompanyFundamentals ? nil : FundamentalAnalyzer.healthScore(f, peerMedianPE: peerMedianPE)
+        let scorable = hasNoCompanyFundamentals ? Fundamentals() : FundamentalAnalyzer.scorable(f, symbol: symbol)
+        fundamentalChecks = FundamentalAnalyzer.evaluate(scorable, peerMedianPE: peerMedianPE)
+        healthScore = FundamentalAnalyzer.healthScore(scorable, peerMedianPE: peerMedianPE)
 
         // Balance-sheet scores (informational). Piotroski and Altman apply only to a
         // confirmed operating company outside financials.
@@ -286,7 +287,7 @@ final class StockDetailViewModel: ObservableObject {
         }
 
         // Custom Stock Watcher Score blends everything we have (user-tunable weights).
-        composite = CompositeEvaluator.evaluate(technical: rating, fundamentals: hasNoCompanyFundamentals ? Fundamentals() : f,
+        composite = CompositeEvaluator.evaluate(technical: rating, fundamentals: scorable,
                                                 quote: quote,
                                                 weights: SettingsStore.shared.weights,
                                                 peerMedianPE: peerMedianPE)

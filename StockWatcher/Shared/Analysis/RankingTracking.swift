@@ -16,7 +16,7 @@ public enum RankingTracking {
     /// Horizons in months. Twelve is the headline result. The shorter ones are early and mostly noise.
     public static let horizons = [3, 6, 12]
 
-    /// The TSX composite, shown as a secondary comparison. Its weighting is not the universe's.
+    /// A TSX index fund: what simply buying the market would have returned. Dividends count, as they do for the stocks.
     public static let benchmarkSymbol = "XIC.TO"
 
     /// Every ranking that is saved and followed, in the order the app runs them. The overall ranking needs the most
@@ -126,6 +126,8 @@ public struct CohortResult: Equatable, Sendable {
 
     /// The main selection test: the strongest third against the weakest third.
     public var topMinusBottom: Double { topThirdReturn - bottomThirdReturn }
+    /// The strongest third against the index fund, when its prices are available.
+    public var topMinusBenchmark: Double? { benchmarkReturn.map { topThirdReturn - $0 } }
     /// The strongest third against every measured name.
     public var topMinusUniverse: Double { topThirdReturn - universeAverageReturn }
 

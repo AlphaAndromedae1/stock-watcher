@@ -81,6 +81,7 @@ final class TrackingTests: XCTestCase {
         XCTAssertEqual(result?.namesMeasured, 6)
         XCTAssertEqual(result?.namesDropped, 0)
         XCTAssertEqual(result?.benchmarkReturn, 0.01)
+        XCTAssertEqual(result?.topMinusBenchmark ?? 0, (result?.topThirdReturn ?? 0) - 0.01, accuracy: 1e-12)
     }
 
     /// Name F has no end price, so it's dropped. Five names remain, so each third is one name: top +10%, bottom −2%.
@@ -96,6 +97,7 @@ final class TrackingTests: XCTestCase {
         XCTAssertEqual(result?.universeAverageReturn ?? .nan, 0.032, accuracy: 1e-9)
         XCTAssertEqual(result?.namesDropped, 1)
         XCTAssertNil(result?.benchmarkReturn)
+        XCTAssertNil(result?.topMinusBenchmark)
     }
 
     func testFewerThanThreeMeasuredNamesGivesNoResult() {

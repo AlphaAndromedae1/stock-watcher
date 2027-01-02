@@ -73,16 +73,27 @@ public struct OverallRanking: Codable, Equatable, Sendable {
     /// False when too few banks and insurers, or too few other companies, loaded for a fair comparison.
     public let isComplete: Bool
 
-    /// The stocks to show. The strongest comes first. When it's a commodity producer or a financial company, the best stock
-    /// that isn't one follows, until a stock is neither.
-    public var picks: [OverallRow] {
-        var out: [OverallRow] = []
-        var skipCommodity = false, skipFinancial = false
-        for row in rows where !(skipCommodity && row.commodity != nil) && !(skipFinancial && row.isFinancial) {
-            out.append(row)
-            if row.commodity != nil { skipCommodity = true } else if row.isFinancial { skipFinancial = true } else { break }
+    /// What the track record saves and follows: every ranked stock, with no limit on financial companies.
+    public var trackedNames: [TrackedName] { rows.enumerated().map { TrackedName(symbol: $1.symbol, rank: $0 + 1) } }
+
+    /// How many stocks the list shows, and the most of them that can be financial companies. The limit spreads the list
+    /// out; it isn't shown to raise returns. Three of ten stays under `PortfolioRisk.sectorThreshold`.
+    public static let listSize = 10
+    public static let maxFinancials = 3
+
+    /// The stocks to show, strongest first, and the financial companies that ranked high enough but were over the limit.
+    public var topList: (shown: [OverallRow], skipped: [OverallRow]) {
+        var shown: [OverallRow] = [], skipped: [OverallRow] = []
+        var financials = 0
+        for row in rows {
+            if shown.count == Self.listSize { break }
+            if row.isFinancial {
+                if financials == Self.maxFinancials { skipped.append(row); continue }
+                financials += 1
+            }
+            shown.append(row)
         }
-        return out
+        return (shown, skipped)
     }
 }
 
