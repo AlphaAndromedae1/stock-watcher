@@ -64,7 +64,7 @@ struct WatchlistView: View {
                         StockDetailView(symbol: item.symbol, name: item.name)
                     } label: {
                         QuoteRow(item: item, quote: model.quotes[item.symbol],
-                                 spark: model.sparks[item.symbol] ?? [],
+                                 spark: model.sparks[item.symbol],
                                  holding: model.holdings[item.symbol])
                     }
                     .cardRow(first: item.id == model.items.first?.id, last: item.id == model.items.last?.id)
@@ -124,7 +124,7 @@ struct WatchlistView: View {
 struct QuoteRow: View {
     let item: WatchItem
     let quote: Quote?
-    var spark: [Double] = []
+    var spark: PriceLine?
     var holding: Holding? = nil
 
     var body: some View {
@@ -144,8 +144,8 @@ struct QuoteRow: View {
             }
             Spacer(minLength: 0)
             if let q = quote {
-                if spark.count > 1 {
-                    MiniSparkline(values: spark, up: q.isUp)
+                if let spark, spark.values.count > 1 {
+                    MiniSparkline(line: spark, up: q.isUp)
                         .frame(width: 44, height: 28)
                 }
                 VStack(alignment: .trailing, spacing: 2) {

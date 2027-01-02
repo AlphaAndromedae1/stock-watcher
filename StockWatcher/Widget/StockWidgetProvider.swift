@@ -12,7 +12,7 @@ struct WidgetRow: Identifiable, Hashable {
     let hasData: Bool
     let score: Int?                       // Stock Watcher Score 0…100
     let band: CompositeEvaluator.Band?
-    let spark: [Double]                   // intraday closes for the sparkline
+    let spark: PriceLine
     var isTechnicalOnly: Bool = false     // the score comes from technicals alone, with no fundamentals
     var id: String { fullSymbol }
 }
@@ -23,12 +23,12 @@ struct StockEntry: TimelineEntry {
     let isPlaceholder: Bool
     let mood: MarketMood?
 
-    static let sampleSpark: [Double] = [
+    static let sampleSpark = PriceLine(values: [
         36.4, 36.5, 36.45, 36.6, 36.55, 36.7, 36.72, 36.68, 36.8, 36.78, 36.9, 36.84
-    ]
-    static let sampleGoldSpark: [Double] = [
+    ], coversDay: true)
+    static let sampleGoldSpark = PriceLine(values: [
         49.9, 49.85, 49.8, 49.7, 49.75, 49.72, 49.68, 49.7, 49.73, 49.71, 49.74, 49.73
-    ]
+    ], coversDay: true)
 
     static let sample = StockEntry(
         date: Date(),
@@ -99,7 +99,7 @@ struct StockProvider: TimelineProvider {
     /// Without a price the row stays and shows a dash, so a failed load is visible.
     static func loadGoldRow() async -> WidgetRow {
         await pricedGoldRow() ?? WidgetRow(symbol: "Gold 10K", fullSymbol: "GC=F", name: "Price didn't load", price: 0,
-                                           changePercent: 0, isUp: true, hasData: false, score: nil, band: nil, spark: [])
+                                           changePercent: 0, isUp: true, hasData: false, score: nil, band: nil, spark: PriceLine(values: [], coversDay: true))
     }
 
     private static func pricedGoldRow() async -> WidgetRow? {
@@ -115,13 +115,14 @@ struct StockProvider: TimelineProvider {
             usdPerOz / gramsPerTroyOz * usdToCad * (10.0 / 24.0)   // 10K purity, CAD
         }
         let value = perGram10K(goldQuote.price)
-        let spark = goldRes.candles.map { perGram10K($0.close) }.filter { $0.isFinite }.suffix(48)
+        var spark = PriceLine(candles: goldRes.candles, quote: goldQuote)
+        spark.values = spark.values.map(perGram10K)
         // Gold trades around the clock. When the bars aren't from today, the row says it's the last session.
         let isLatest = goldRes.candles.last.map { Calendar.current.isDateInToday($0.date) } ?? false
         let name = isLatest ? "Per gram · CAD" : "Per gram · CAD · last session"
         return WidgetRow(symbol: "Gold 10K", fullSymbol: "GC=F", name: name,
                          price: value, changePercent: goldQuote.changePercent, isUp: goldQuote.isUp,
-                         hasData: true, score: nil, band: nil, spark: Array(spark))
+                         hasData: true, score: nil, band: nil, spark: spark)
     }
 
     static func loadEntry(limit: Int) async -> StockEntry {
@@ -155,20 +156,20 @@ struct StockProvider: TimelineProvider {
                     guard !yearCandles.isEmpty else {
                         return (item.symbol, WidgetRow(symbol: display, fullSymbol: item.symbol, name: niceName, price: 0,
                                                        changePercent: 0, isUp: true, hasData: false,
-                                                       score: nil, band: nil, spark: []))
+                                                       score: nil, band: nil, spark: PriceLine(values: [], coversDay: true)))
                     }
 
                     // Prefer the intraday meta for the live quote (daily change);
                     // fall back to the yearly meta if intraday is unavailable.
                     let quote: Quote
-                    let spark: [Double]
+                    let spark: PriceLine
                     if let intraday, !intraday.candles.isEmpty {
                         quote = YahooService.quote(from: intraday.meta, fallbackSymbol: item.symbol, candles: intraday.candles)
-                        spark = Array(intraday.candles.map(\.close).filter { $0.isFinite }.suffix(48))
+                        spark = PriceLine(candles: intraday.candles, quote: quote)
                     } else {
                         // Market closed: the last session's close is the price, and the day before it is the reference.
                         quote = YahooService.lastSessionQuote(symbol: item.symbol, candles: yearCandles)
-                        spark = Array(yearCandles.map(\.close).filter { $0.isFinite }.suffix(48))
+                        spark = PriceLine(candles: yearCandles, quote: quote)
                     }
 
                     let rating = TechnicalAnalyzer.analyze(yearCandles)

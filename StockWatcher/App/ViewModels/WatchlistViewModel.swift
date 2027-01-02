@@ -6,7 +6,7 @@ import WidgetKit
 final class WatchlistViewModel: ObservableObject {
     @Published var items: [WatchItem] = []
     @Published var quotes: [String: Quote] = [:]
-    @Published var sparks: [String: [Double]] = [:]   // intraday closes per symbol
+    @Published var sparks: [String: PriceLine] = [:]
     @Published private(set) var holdings: [String: Holding] = [:]
     @Published var isLoading = false
     @Published var lastUpdated: Date?
@@ -68,18 +68,17 @@ final class WatchlistViewModel: ObservableObject {
         // One intraday request per symbol gives both an accurate *daily* quote
         // and the closes for the row's sparkline (so the app matches the widget).
         let service = self.service
-        let (results, failures) = await withTaskGroup(of: Result<(String, Quote, [Double])?, Error>.self) { group -> ([(String, Quote, [Double])], Int) in
+        let (results, failures) = await withTaskGroup(of: Result<(String, Quote, PriceLine)?, Error>.self) { group -> ([(String, Quote, PriceLine)], Int) in
             for symbol in symbols {
                 group.addTask {
                     let res: (candles: [Candle], meta: ChartResponse.Meta)
                     do { res = try await service.fetchCandles(symbol: symbol, range: .oneDay) } catch { return .failure(error) }
                     guard !res.candles.isEmpty else { return .success(nil) } // no trades yet today, which isn't a failure
                     let q = YahooService.quote(from: res.meta, fallbackSymbol: symbol, candles: res.candles)
-                    let spark = res.candles.map(\.close).filter { $0.isFinite }
-                    return .success((symbol, q, Array(spark.suffix(60))))
+                    return .success((symbol, q, PriceLine(candles: res.candles, quote: q)))
                 }
             }
-            var out: [(String, Quote, [Double])] = []
+            var out: [(String, Quote, PriceLine)] = []
             var failures = 0
             for await r in group {
                 switch r {

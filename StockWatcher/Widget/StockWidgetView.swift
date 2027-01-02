@@ -73,8 +73,8 @@ struct StockWidgetEntryView: View {
                         Spacer(minLength: 2)
                         changeBadge(row)
                     }
-                    if row.hasData && row.spark.count > 1 {
-                        MiniSparkline(values: row.spark, up: row.isUp)
+                    if row.hasData && row.spark.values.count > 1 {
+                        MiniSparkline(line: row.spark, up: row.isUp)
                             .frame(height: 15)
                     }
                 }
@@ -118,8 +118,8 @@ struct StockWidgetEntryView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            if row.hasData && row.spark.count > 1 {
-                MiniSparkline(values: row.spark, up: row.isUp)
+            if row.hasData && row.spark.values.count > 1 {
+                MiniSparkline(line: row.spark, up: row.isUp)
                     .frame(width: 40, height: 24)
             }
             ScoreLabel(score: row.score, band: row.band, isTechnicalOnly: row.isTechnicalOnly)
