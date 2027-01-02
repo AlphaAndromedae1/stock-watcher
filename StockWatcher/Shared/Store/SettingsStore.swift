@@ -18,6 +18,8 @@ public final class SettingsStore: @unchecked Sendable {
         static let wTarget = "settings.weight.target"
         static let alertsEnabled = "settings.alertsEnabled"
         static let vixAlertEnabled = "settings.vixAlertEnabled"
+        static let vixAlertLevel = "settings.vixAlertLevel"
+        static let vixAlertSent = "settings.vixAlertSent"
         static let lastVixAlert = "settings.lastVixAlert"
         static let featuredSymbol = "settings.featuredSymbol"
         static let accountSize = "settings.accountSize"
@@ -113,7 +115,45 @@ public final class SettingsStore: @unchecked Sendable {
 
     public var vixAlertEnabled: Bool {
         get { defaults.object(forKey: Key.vixAlertEnabled) as? Bool ?? false }
-        set { defaults.set(newValue, forKey: Key.vixAlertEnabled) }
+        set {
+            if newValue, !vixAlertEnabled { rearmVIXAlert() }
+            defaults.set(newValue, forKey: Key.vixAlertEnabled)
+        }
+    }
+
+    /// The levels the VIX alert can be set to, and where it starts: the bottom of Market Mood's Fearful band.
+    public static let vixAlertLevels = 10...80
+    public static let defaultVIXAlertLevel = 28
+
+    /// The VIX alert is sent at this level or higher.
+    public var vixAlertLevel: Int {
+        get { defaults.object(forKey: Key.vixAlertLevel) as? Int ?? Self.defaultVIXAlertLevel }
+        set {
+            let level = min(max(newValue, Self.vixAlertLevels.lowerBound), Self.vixAlertLevels.upperBound)
+            if level != vixAlertLevel { rearmVIXAlert() }
+            defaults.set(level, forKey: Key.vixAlertLevel)
+        }
+    }
+
+    /// Whether to send the VIX alert for this reading, and remembers it. It's sent once when the VIX reaches the level,
+    /// and again only after the VIX has been back under it, at most once a day.
+    public func takeVIXAlert(price: Double, now: Date = Date()) -> Bool {
+        guard vixAlertEnabled else { return false }
+        guard price >= Double(vixAlertLevel) else {
+            defaults.set(false, forKey: Key.vixAlertSent)
+            return false
+        }
+        if defaults.bool(forKey: Key.vixAlertSent) { return false }
+        if let last = lastVixAlert, now.timeIntervalSince(last) < 24 * 3600 { return false }
+        defaults.set(true, forKey: Key.vixAlertSent)
+        lastVixAlert = now
+        return true
+    }
+
+    /// A new level, or switching the alert on, starts fresh.
+    private func rearmVIXAlert() {
+        defaults.removeObject(forKey: Key.vixAlertSent)
+        lastVixAlert = nil
     }
 
     public var lastVixAlert: Date? {

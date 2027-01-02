@@ -22,6 +22,8 @@ final class NotificationManager: @unchecked Sendable {
     /// The core check. Safe to call often; it self-debounces.
     func checkAndNotify() async {
         guard SettingsStore.shared.alertsEnabled else { return }
+        // First, since it's one request and iOS can end a background check early.
+        await checkVIX()
         let store = AlertStore.shared
         let active = store.all().filter { $0.enabled }
 
@@ -54,7 +56,6 @@ final class NotificationManager: @unchecked Sendable {
             }
         }
 
-        await checkVIX()
         await checkHeld()
     }
 
@@ -92,15 +93,14 @@ final class NotificationManager: @unchecked Sendable {
     }
 
     private func checkVIX() async {
-        guard SettingsStore.shared.vixAlertEnabled else { return }
-        guard let vix = await CboeVIX.latest() else { return }
-        let band = MarketMood.band(for: vix.price)
-        guard band == .fearful || band == .panic else { return }
-        if let last = SettingsStore.shared.lastVixAlert,
-           Date().timeIntervalSince(last) < 24 * 3600 { return }
-        await fire(title: vix.changePercent > 0 ? "Market fear is rising" : "Market fear is still high",
-                   body: "VIX is \(Fmt.number(vix.price, decimals: 1)) — market mood is \(band.label). \(Fmt.signedPercent(vix.changePercent)) from the close before.")
-        SettingsStore.shared.lastVixAlert = Date()
+        let settings = SettingsStore.shared
+        guard settings.vixAlertEnabled else { return }
+        // Yahoo's VIX moves during the day, so the alert can come the same day. Market Mood's Cboe figure is the last close,
+        // which could send an alert for a level the VIX has already left, so it doesn't stand in when Yahoo fails.
+        guard let vix = try? await YahooService.shared.fetchQuote(symbol: "^VIX"), vix.price > 0,
+              settings.takeVIXAlert(price: vix.price) else { return }
+        await fire(title: "VIX is at or above \(settings.vixAlertLevel)",
+                   body: "It's \(Fmt.number(vix.price, decimals: 1)). Market mood: \(MarketMood.band(for: vix.price).label).")
     }
 
     private func fire(title: String, body: String) async {

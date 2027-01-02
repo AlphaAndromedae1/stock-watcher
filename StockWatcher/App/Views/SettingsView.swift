@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var showClearedAlert = false
     @State private var alertsOn = SettingsStore.shared.alertsEnabled
     @State private var vixOn = SettingsStore.shared.vixAlertEnabled
+    @State private var vixLevel = SettingsStore.shared.vixAlertLevel
     @State private var featured = SettingsStore.shared.featuredSymbol ?? ""
     @State private var taxAccount = SettingsStore.shared.taxAccount
 
@@ -110,6 +111,17 @@ struct SettingsView: View {
                         .disabled(!alertsOn)
                         .onChange(of: vixOn) { _, v in store.vixAlertEnabled = v }
                         .cardRow()
+                    if alertsOn && vixOn {
+                        Stepper(value: $vixLevel, in: SettingsStore.vixAlertLevels) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Notify at \(vixLevel) or higher").monospacedDigit()
+                                Text("Market mood: \(MarketMood.band(for: Double(vixLevel)).label)")
+                                    .font(.caption).foregroundStyle(.soft)
+                            }
+                        }
+                        .onChange(of: vixLevel) { _, v in store.vixAlertLevel = v }
+                        .cardRow()
+                    }
                     NavigationLink {
                         AlertsListView()
                     } label: {
@@ -119,7 +131,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Alerts")
                 } footer: {
-                    Text("Price and rating alerts are checked in the background and delivered as notifications. Add them from any stock's detail screen.")
+                    Text("Price and rating alerts are checked in the background and delivered as notifications. Add them from any stock's detail screen. The VIX alert comes once when the VIX reaches your level, and again only after it has been back under it. iOS decides when background checks run, so an alert can be late.")
                 }
 
                 BackupSection()

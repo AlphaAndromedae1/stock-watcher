@@ -19,6 +19,8 @@ public struct AppBackup: Codable, Equatable, Sendable {
         var featuredSymbol: String?
         var alertsEnabled: Bool
         var vixAlertEnabled: Bool
+        /// Nil in files saved before the level could be changed.
+        var vixAlertLevel: Int?
     }
 
     public enum Problem: LocalizedError, Equatable {
@@ -86,7 +88,8 @@ public struct AppBackup: Codable, Equatable, Sendable {
                 tickerLinks: store.tickerLinks, foreignMarks: store.foreignMarks,
                 weights: weights == .default ? nil : [weights.technical, weights.fundamental, weights.analyst, weights.target],
                 refreshMinutes: store.refreshMinutes, defaultRange: store.defaultRange, featuredSymbol: store.featuredSymbol,
-                alertsEnabled: store.alertsEnabled, vixAlertEnabled: store.vixAlertEnabled))
+                alertsEnabled: store.alertsEnabled, vixAlertEnabled: store.vixAlertEnabled,
+                vixAlertLevel: store.vixAlertLevel))
     }
 
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }
@@ -148,6 +151,7 @@ public struct AppBackup: Codable, Equatable, Sendable {
         target.featuredSymbol = settings.featuredSymbol
         target.alertsEnabled = settings.alertsEnabled
         target.vixAlertEnabled = settings.vixAlertEnabled
+        target.vixAlertLevel = settings.vixAlertLevel ?? SettingsStore.defaultVIXAlertLevel
     }
 
     /// What the file holds, for the question before it replaces anything.
